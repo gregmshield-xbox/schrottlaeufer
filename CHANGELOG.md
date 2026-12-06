@@ -1,0 +1,30 @@
+# Versionsverlauf
+
+## 0.90006
+- Eigenes Design für Menü und Intro: Stahl, Grünspan und Bernstein-Glut, Tunnelbögen, Schablonen-Schrift, neues Logo, Lichtschacht im Intro
+- Die Maschinen heißen jetzt Ernter, das Material Glutkern
+
+## 0.90005
+- Controller-Erkennung: Es zählt der Controller, an dem man drückt; Status-Anzeige unter Mehr → Controller; Hinweis beim Verbinden und Trennen
+
+## 0.90004
+- Neue Handy-Steuerung: schnelleres Umsehen, Auto-Feuer auf erfasste Ziele, kleine Knöpfe am Rand, bessere Leistung
+
+## 0.90003
+- Mehr Vibration: Abzug-Vibration, Treffer, Explosionen, Sprint, Raid-Ende; Stärke einstellbar mit Test-Knopf
+
+## 0.90002
+- Treffer-Richtungsanzeige, Markierung des Schützen, Treffermarker
+- Weniger Bäume und Objekte auf den Karten, kürzere Texte
+
+## 0.90001
+- Zielhilfe (Abbremsen, Mitziehen, Einrasten); auf Touch schießt Tippen oder Halten irgendwo rechts
+
+## 0.90000
+- Erste nummerierte Version
+
+## Vor 0.90000
+- Prototyp in 2D, dann 3D mit Schulterkamera, Grafik mit Himmel und Licht
+- Controller-Steuerung, Zielen über die Schulter, Heilen, vier Waffen mit Sound
+- Menü mit Bereichen, Story, Raid-Protokoll, sechs Gebiete, Schleichen, Sprinten, Läuferstufe
+- Intro mit Nebelwand-Logo, Menümusik, andere Läufer mit Sprachausgabe, Menü für Handys
