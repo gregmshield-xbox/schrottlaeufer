@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 0.90018
+- Godot-Fassung: Springen mit A (Controller), Leertaste (PC) oder Touch-Knopf, mit Sprung-Animation; Landung macht Geräusch; A schießt nicht mehr
+- Basis-Menü: Waffen als eigener Bereich neben der Werkstatt
+
 ## 0.90017
 - Godot-Fassung: feindliche Läufer können getötet werden – Trefferprüfung entlang der Flugbahn (schnelle Kugeln flogen vorher oft durch), Sturz-Animation und liegender Körper, Zielhilfe auch für angreifende Feinde
 

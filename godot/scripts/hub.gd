@@ -4,8 +4,8 @@ extends Control
 signal start_raid
 signal open_story(i: int)
 
-const TABS := ["raid", "werk", "gesch", "log", "opt"]
-const TAB_N := {"raid": "Raid", "werk": "Werkstatt", "gesch": "Story", "log": "Log", "opt": "Mehr"}
+const TABS := ["raid", "werk", "waff", "gesch", "log", "opt"]
+const TAB_N := {"raid": "Raid", "werk": "Werkstatt", "waff": "Waffen", "gesch": "Story", "log": "Log", "opt": "Mehr"}
 
 var cur_tab := "raid"
 var col: VBoxContainer
@@ -179,6 +179,7 @@ func refresh(keep_focus := true) -> void:
 	match cur_tab:
 		"raid": _raid_tab()
 		"werk": _werk_tab()
+		"waff": _waff_tab()
 		"gesch": _story_tab()
 		"log": _log_tab()
 		"opt": _opt_tab()
@@ -301,7 +302,28 @@ func _werk_tab() -> void:
 			bb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(bb)
 		v.add_child(row)
-	# Waffen
+	# Händler
+	var h := UI.card(content, "Händler")
+	h.add_child(UI.lbl("Tausch 3 : 1.", "Note"))
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	for pr in [["s", "e"], ["s", "k"], ["e", "s"], ["e", "k"], ["k", "s"], ["k", "e"]]:
+		var b := UI.btn("3 %s → 1 %s" % [Data.MN[pr[0]], Data.MN[pr[1]]], _trade.bind(pr[0], pr[1]), "", "t" + pr[0] + pr[1])
+		b.disabled = S.mat[pr[0]] < 3
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(b)
+	h.add_child(g)
+	h.add_child(UI.lbl("Notluken-Schlüssel", "H3"))
+	h.add_child(UI.lbl("Öffnet die Notluke sofort.", "Note"))
+	var kb := UI.btn(("Schlüssel im Gepäck (%d) · weiteren kaufen: 120 Credits" % S.key) if S.key else "Schlüssel kaufen · 120 Credits", _buy_key, "", "keyBtn")
+	kb.disabled = S.cr < 120
+	h.add_child(kb)
+
+func _waff_tab() -> void:
+	var S := Data.S
+	var first := true
 	var w := UI.card(content, "Waffen")
 	w.add_child(UI.lbl("Zwei Waffen mitnehmen, im Raid mit Y wechseln.", "Note"))
 	first = true
@@ -333,24 +355,6 @@ func _werk_tab() -> void:
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(b)
 		w.add_child(row)
-	# Händler
-	var h := UI.card(content, "Händler")
-	h.add_child(UI.lbl("Tausch 3 : 1.", "Note"))
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
-	for pr in [["s", "e"], ["s", "k"], ["e", "s"], ["e", "k"], ["k", "s"], ["k", "e"]]:
-		var b := UI.btn("3 %s → 1 %s" % [Data.MN[pr[0]], Data.MN[pr[1]]], _trade.bind(pr[0], pr[1]), "", "t" + pr[0] + pr[1])
-		b.disabled = S.mat[pr[0]] < 3
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		g.add_child(b)
-	h.add_child(g)
-	h.add_child(UI.lbl("Notluken-Schlüssel", "H3"))
-	h.add_child(UI.lbl("Öffnet die Notluke sofort.", "Note"))
-	var kb := UI.btn(("Schlüssel im Gepäck (%d) · weiteren kaufen: 120 Credits" % S.key) if S.key else "Schlüssel kaufen · 120 Credits", _buy_key, "", "keyBtn")
-	kb.disabled = S.cr < 120
-	h.add_child(kb)
 
 func _ziel(id: String) -> void:
 	Data.S.ziel = id
@@ -565,10 +569,10 @@ func _opt_tab() -> void:
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Stufe", "Jedes Kapitel gibt +15 Leben und +20 Ausdauer."],
-		["Controller", "L3 Sprint · R3 Ducken · LT Zielen · RT Feuer · X Laden · Y Waffe · B Heilen · Start Pause · LB/RB Menü"],
+		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT Feuer · X Laden · Y Waffe · B Heilen · Start Pause · LB/RB Menü"],
 		["Vibration", "Schüsse, Treffer, Explosionen, Sprint und Flucht. Stärke unter Mehr."],
-		["Touch", "Links laufen (ganz durchdrücken = Sprint) · rechts ziehen = umsehen · Auto-Feuer schießt auf erfasste Ziele, tippen/halten schießt auch · Rand rechts: ✚ Heilen, ⇄ Waffe, ⤓ Ducken"],
-		["PC", "WASD · Maus · Shift Sprint · C Ducken · R Laden · 1/2 Waffe · H Heilen · P Pause"],
+		["Touch", "Links laufen (ganz durchdrücken = Sprint) · rechts ziehen = umsehen · Auto-Feuer schießt auf erfasste Ziele, tippen/halten schießt auch · Rand rechts: ✚ Heilen, ⇄ Waffe, ⤓ Ducken, ⤒ Springen"],
+		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · C Ducken · R Laden · 1/2 Waffe · H Heilen · P Pause"],
 	]
 	var t := ""
 	for x in rules:

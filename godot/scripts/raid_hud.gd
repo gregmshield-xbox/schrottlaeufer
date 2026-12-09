@@ -88,7 +88,7 @@ func _ready() -> void:
 	pad_hud = PanelContainer.new()
 	pad_hud.theme_type_variation = "Pill"
 	pad_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pl := UI.lbl("🎮 L3 Sprint · R3 Ducken · LT Zielen · RT Feuer · B Heilen", "")
+	var pl := UI.lbl("🎮 L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT Feuer · B Heilen", "")
 	pl.add_theme_font_size_override("font_size", 12)
 	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad_hud.add_child(pl)
@@ -139,6 +139,9 @@ func wb() -> Vector2:
 
 func cb() -> Vector2:
 	return Vector2(_vs().x - 34, _by() + 112)
+
+func jb() -> Vector2:
+	return Vector2(_vs().x - 34, _by() + 168)
 
 func fbp() -> Vector2:
 	return Vector2(_vs().x - 76, _vs().y - 74)
@@ -373,7 +376,7 @@ func _draw() -> void:
 			draw_circle(f, 36, Color(1, 0.54, 0.16, 0.73 if on else 0.27))
 			draw_arc(f, 36, 0, TAU, 40, Color("#ff8a2a"), 2, true)
 			_txt(f, "Feuer", 13, Color.WHITE, false)
-		var btns := [[hb(), "✚%d" % R.heals, R.heal_t > 0], [cb(), "⤓", p.crouch]]
+		var btns := [[hb(), "✚%d" % R.heals, R.heal_t > 0], [cb(), "⤓", p.crouch], [jb(), "⤒", R.jz > 0.0]]
 		if R.slots.size() > 1:
 			btns.append([wb(), "⇄", false])
 		for b in btns:

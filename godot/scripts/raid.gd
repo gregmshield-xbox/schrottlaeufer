@@ -221,6 +221,13 @@ var unpause_t := 0.0
 var _fired_frame := false
 var _phit := false
 var pv_speed := 0.0
+## Sprung: Höhe über dem Boden, Steiggeschwindigkeit
+var jz := 0.0
+var jv := 0.0
+var jump_cd := 0.0
+var t_jump := false
+const JUMP_V := 165.0
+const GRAV := 720.0
 
 # Eingabe
 var mouse_d := Vector2.ZERO
@@ -789,7 +796,7 @@ func rig_c() -> Dictionary:
 	var sa := sin(p.ang)
 	var dir := Vector3(ca * cp, sin(p.pitch), sa * cp)
 	var A := ads
-	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr, p.y + ca * (30 + 12 * A))
+	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr + jz * 0.85, p.y + ca * (30 + 12 * A))
 	var mb := 120.0 - 48 * A
 	var bd := mb
 	var d := 14.0
@@ -810,7 +817,7 @@ static func seg_d3(ax: float, az: float, ah: float, bx: float, bz: float, bh: fl
 
 ## Trifft die Kugel (Flugbahn vom letzten Bild bis jetzt) eine stehende Figur?
 ## Figur = senkrechte Säule mit Radius r und Höhe top.
-static func hit_body(ax: float, az: float, ah: float, b, px: float, pz: float, r: float, top: float) -> bool:
+static func hit_body(ax: float, az: float, ah: float, b, px: float, pz: float, r: float, top: float, bottom := 0.0) -> bool:
 	var dx: float = b.x - ax
 	var dz: float = b.y - az
 	var l2 := dx * dx + dz * dz
@@ -818,7 +825,7 @@ static func hit_body(ax: float, az: float, ah: float, b, px: float, pz: float, r
 	var cx := ax + dx * t
 	var cz := az + dz * t
 	var ch: float = ah + (b.h - ah) * t
-	return hyp(px - cx, pz - cz) < r and ch < top and ch > 0.0
+	return hyp(px - cx, pz - cz) < r and ch < top and ch > bottom
 
 ## Ziele als {x, y, h, r, e}
 func aim_targets() -> Array:
@@ -864,7 +871,7 @@ func fire_p(w: Dictionary) -> void:
 	var dd := hyp3(ap.x - x0, ap.z - z0, ap.y - 34)
 	var off: float = dd * w.spr * (1 - 0.7 * ads)
 	for i in w.pel:
-		shoot3(x0, z0, 34 - 12 * cr, ap.x + rnd(-off, off), ap.z + rnd(-off, off), ap.y + rnd(-off, off) * 0.7, w.spd, w.dmg * p.dm, true, w.range / w.spd)
+		shoot3(x0, z0, 34 - 12 * cr + jz, ap.x + rnd(-off, off), ap.z + rnd(-off, off), ap.y + rnd(-off, off) * 0.7, w.spd, w.dmg * p.dm, true, w.range / w.spd)
 
 # ---------- Eingabe ----------
 func _unhandled_input(e: InputEvent) -> void:
@@ -933,6 +940,8 @@ func _touch(e: InputEventScreenTouch) -> void:
 			swap_w()
 		elif pos.distance_to(hud.cb()) < 30:
 			crouch()
+		elif pos.distance_to(hud.jb()) < 30:
+			t_jump = true
 		elif am == null:
 			o.fire = hud.show_fire() and pos.distance_to(hud.fbp()) < 44
 			am = o
@@ -951,7 +960,7 @@ func _pad() -> Dictionary:
 	var d := Sfx.pad_dev
 	var l := _dz(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y), 0.18)
 	var r := _dz(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y), 0.15)
-	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.3 or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER) or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
+	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.3 or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)
 	return {"lx": l.x, "ly": l.y, "rx": signf(r.x) * r.x * r.x * 1.2 + r.x * 0.2, "ry": signf(r.y) * r.y * r.y * 1.1 + r.y * 0.2,
 		"fire": fire, "ads": Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.3}
 
@@ -1103,6 +1112,26 @@ func step(dt: float) -> void:
 			br_t = 0.95
 			Sfx.play("breath")
 			Sfx.rumble(0.15, 0, 120)
+	# Springen (Leertaste, A am Controller, Touch-Knopf)
+	jump_cd = maxf(0.0, jump_cd - dt)
+	var want_jump := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pad_jump") or t_jump
+	t_jump = false
+	if want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6:
+		jv = JUMP_V
+		p.crouch = false
+		sta -= 6
+		sta_d = 0.6
+		Sfx.play("swap")
+	if jz > 0.0 or jv > 0.0:
+		jv -= GRAV * dt
+		jz += jv * dt
+		if jz <= 0.0:
+			# Landung: Geräusch lockt Gegner in der Nähe an
+			jz = 0.0
+			jv = 0.0
+			jump_cd = 0.18
+			Sfx.rumble(0.25, 0.1, 70)
+			noise_at(130.0)
 	if sprint and Sfx.pad_on:
 		step_t -= dt
 		if step_t <= 0:
@@ -1196,7 +1225,7 @@ func step(dt: float) -> void:
 		for i in 2:
 			en.append(mk(spot(700, Vector2(p.x, p.y)), "d"))
 	# Ernter
-	var PH := 22.0 if p.crouch else 42.0
+	var PH := (22.0 if p.crouch else 42.0) + jz
 	var moving := il > 0.1
 	var bush := in_bush(p.x, p.y)
 	for e in en:
@@ -1267,7 +1296,7 @@ func step(dt: float) -> void:
 					break
 			if b.life <= 0:
 				continue
-		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, 36.0 if p.crouch else 54.0):
+		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, (36.0 if p.crouch else 54.0) + jz, jz):
 			p.hp -= b.dmg
 			p.hit = 0.15
 			if prun:
@@ -2831,7 +2860,8 @@ func _draw3d(dt: float) -> void:
 	cr += ((1.0 if p.crouch else 0.0) - cr) * minf(1, dt * 8)
 	pv_speed += ((mvd / maxf(dt, 0.001)) - pv_speed) * minf(1, dt * 12)
 	prun.update(pv_speed, fx2, spr, cr, 0.0 if spr else 1.0, dt)
-	pm.position = Vector3(p.x, gp, p.y)
+	pm.position = Vector3(p.x, gp + jz, p.y)
+	prun.set_air(jz / 5.0 if jv != 0.0 or jz > 0.0 else 0.0)
 	pm.rotation.y = -p.ang
 	prun.set_hit(p.hit > 0)
 	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + (0.25 if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))

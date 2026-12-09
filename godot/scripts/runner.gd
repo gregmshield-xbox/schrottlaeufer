@@ -137,11 +137,16 @@ func _build_tree() -> void:
 	bt.add_node("crouch", AnimationNodeBlend2.new())
 	bt.connect_node("crouch", 0, "ms")
 	bt.connect_node("crouch", 1, "cs")
+	# Sprung: Ganzkörper-Pose in der Luft
+	bt.add_node("air", AnimationNodeBlend2.new())
+	bt.add_node("jumpanim", _anim("Jump"))
+	bt.connect_node("air", 0, "crouch")
+	bt.connect_node("air", 1, "jumpanim")
 	var up := AnimationNodeBlend2.new()
 	_filter(up)
 	bt.add_node("up", up)
 	bt.add_node("aim", _anim("Pistol_Aim_Neutral"))
-	bt.connect_node("up", 0, "crouch")
+	bt.connect_node("up", 0, "air")
 	bt.connect_node("up", 1, "aim")
 	var rel := AnimationNodeOneShot.new()
 	rel.fadein_time = 0.15
@@ -199,6 +204,11 @@ func update(speed: float, fwd: float, sprint: bool, crouch: float, aim: float, d
 	tree.set("parameters/cs/scale", clampf(speed / 50.0, 0.7, 1.8) * (-1.0 if fwd < -0.2 else 1.0))
 	tree.set("parameters/crouch/blend_amount", crouch)
 	tree.set("parameters/up/blend_amount", aim)
+
+## 0 = am Boden, 1 = in der Luft
+func set_air(a: float) -> void:
+	if tree and not dead:
+		tree.set("parameters/air/blend_amount", clampf(a, 0.0, 1.0))
 
 func reload() -> void:
 	if tree and not dead:
