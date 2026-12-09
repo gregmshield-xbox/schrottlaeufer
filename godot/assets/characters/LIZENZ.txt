@@ -1,0 +1,5 @@
+Figuren und Animationen: Quaternius – Universal Base Characters [Standard] und Universal Animation Library [Standard]
+Lizenz: CC0 1.0 (gemeinfrei), https://creativecommons.org/publicdomain/zero/1.0/
+https://quaternius.com
+
+Für Schrottläufer aufbereitet: Texturen verkleinert, Kleidungsmaske ergänzt, nur benötigte Animationen übernommen.

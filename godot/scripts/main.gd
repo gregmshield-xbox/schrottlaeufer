@@ -99,6 +99,8 @@ func _go_back() -> void:
 
 func _intro_closed() -> void:
 	Sfx.music_start()
+	if raid:
+		return
 	if Data.S.seen.is_empty() and not Data.S.raids:
 		hub._tab("gesch", false)
 		open_story(0)

@@ -104,6 +104,7 @@ class Ent:
 	var say_t := 0
 	var lab: Label3D
 	var jm: ShaderMaterial
+	var run: Runner
 	var px := 0.0
 	var py := 0.0
 	var wk := 0.0
@@ -214,6 +215,7 @@ var quit_arm := 0
 var unpause_t := 0.0
 var _fired_frame := false
 var _phit := false
+var pv_speed := 0.0
 
 # Eingabe
 var mouse_d := Vector2.ZERO
@@ -230,6 +232,8 @@ var world: Node3D
 var pm: Node3D
 var pmat: ShaderMaterial
 var rig := {}
+var prun: Runner
+var gun_node: Node3D
 var mf: MeshInstance3D
 var pl: OmniLight3D
 var mast_l: StandardMaterial3D
@@ -710,6 +714,8 @@ func reload() -> void:
 	if ammo[w.id] >= w.mag:
 		return
 	rel_t = w.rel
+	if prun:
+		prun.reload()
 	Sfx.play("reload_a")
 	get_tree().create_timer(w.rel * 0.7).timeout.connect(func():
 		if is_instance_valid(self) and not over:
@@ -1185,6 +1191,8 @@ func step(dt: float) -> void:
 		if b.team != "p" and hyp(p.x - b.x, p.y - b.y) < 14 and b.h < (36.0 if p.crouch else 54.0):
 			p.hp -= b.dmg
 			p.hit = 0.15
+			if prun:
+				prun.hit()
 			var sx := b.src.x if b.src else b.ox
 			var sz := b.src.y if b.src else b.oz
 			dmg_list.append({"x": sx, "y": sz, "t": 1.6})
@@ -1203,6 +1211,8 @@ func step(dt: float) -> void:
 			if h.hp > 0 and team(h) != b.team and hyp(h.x - b.x, h.y - b.y) < 12 and b.h < 54:
 				h.hp -= b.dmg
 				h.hit = 0.15
+				if h.run:
+					h.run.hit()
 				b.life = 0
 				spark(b.x, b.y, 0xff4a2a, 4, b.h)
 				if b.mine:
@@ -1498,6 +1508,8 @@ func end(ok: bool, why := "") -> void:
 	if over:
 		return
 	over = true
+	if not ok and why == "Ausgeschaltet" and prun:
+		prun.die()
 	Sfx.hush()
 	Sfx.rumble(0.4 if ok else 0.2, 0.5 if ok else 1.0, 500 if ok else 700)
 	if hum:
@@ -2003,87 +2015,43 @@ func _label(txt: String, pos: Vector3) -> void:
 func _build_player() -> void:
 	pm = Node3D.new()
 	world.add_child(pm)
-	var up := Node3D.new()
-	pm.add_child(up)
-	var skin := fig(0xc69c7d)
-	pmat = fig(0xa8834a)
-	var jacket := pmat
-	var pants := fig(0x4a4a3f)
-	var boot := fig(0x2c2620)
-	var vest := fig(0x55603f)
-	var helm := fig(0xb9b2a0, 0.4)
-	var glove := fig(0x2e2a25)
 	G.gun = fig(0x262626, 0.8)
 	G.wood = fig(0x7a4a2a)
-	for side in [["l", -3.4], ["r", 3.4]]:
-		var hip := Node3D.new()
-		hip.position = Vector3(0, 26, side[1])
-		pm.add_child(hip)
-		addm(cy(2.9, 2.3, 12.5), pants, 0, -6.2, 0, hip)
-		addm(sph(2.4), pants, 0, -12.4, 0, hip)
-		var knee := Node3D.new()
-		knee.position = Vector3(0, -12.4, 0)
-		hip.add_child(knee)
-		addm(cy(2.3, 1.8, 11.5), pants, 0, -5.8, 0, knee)
-		addm(cy(2.2, 2.3, 4), boot, 0, -10.4, 0, knee)
-		addm(bx(6.4, 2.6, 4.2), boot, 1.4, -12.3, 0, knee)
-		rig["h" + side[0]] = hip
-		rig["k" + side[0]] = knee
-	addm(cy(5.4, 5.8, 6, 14), pants, 0, 27, 0, up).scale = Vector3(0.85, 1, 1.25)
-	var torso := addm(cy(6.6, 5.2, 15, 18), jacket, 0, 36, 0, up)
-	torso.scale = Vector3(0.82, 1, 1.3)
-	addm(cy(6.1, 5.6, 7, 18), vest, 0.3, 32, 0, up).scale = Vector3(0.9, 1, 1.32)
-	addm(bx(1.2, 6, 5), fig(0x3e4530), 5.2, 33, -2.8, up)
-	addm(bx(1.2, 6, 5), fig(0x3e4530), 5.2, 33, 2.8, up)
-	addm(tor(3.4, 1.4), fig(0xa8352a), 0, 43.2, 0, up)
-	addm(cy(1.8, 2, 3), skin, 0.4, 44.6, 0, up)
-	var head := Node3D.new()
-	head.position = Vector3(0.6, 48.6, 0)
-	up.add_child(head)
-	addm(sph(4.3), skin, 0, 0, 0, head).scale = Vector3(1, 1.08, 0.95)
-	addm(bx(1.4, 1.6, 1.4), skin, 4.2, -0.6, 0, head)
-	addm(sph(4.9, 18, 12, true), helm, -0.2, 0.6, 0, head)
-	addm(tor(4.6, 0.55, 24, 6), fig(0x3a352e), 0, 0.9, 0, head)
-	for z in [-1.6, 1.6]:
-		addm(cy(1.2, 1.2, 1.4, 12), glow(0xff8a2a, 2.0), 4.3, 1.9, z, head, false).rotation.z = PI / 2
-	addm(bx(9, 15, 12), fig(0x6a5a3e), -8, 36.5, 0, up)
-	addm(bx(3, 10, 8), fig(0x5a4c34), -12.8, 34, 0, up)
-	addm(cy(3.4, 3.4, 14), fig(0x8a3b2a), -8.5, 45.8, 0, up).rotation.x = PI / 2
-	rig.ar = _arm(up, 6.6, 0.1, 0.45, 1.45, jacket, glove)
-	rig.al = _arm(up, -6.6, 0.71, -0.79, 0.32, jacket, glove)
-	var gg := Node3D.new()
-	gg.position = Vector3(8, 33.5, 2.2)
-	up.add_child(gg)
-	rig.up = up
-	rig.gg = gg
-	rig.head = head
-	mf = addm(sph(2.6, 8, 6), _m_tr if _m_tr else glow(0xffd98a, 2.5), 29, 34.1, 2.2, pm, false)
+	prun = Runner.new()
+	pm.add_child(prun)
+	prun.setup(false, {"jacket": Data.hexcol(0xa8834a), "pants": Data.hexcol(0x4a4a3f), "boots": Data.hexcol(0x2c2620), "gloves": Data.hexcol(0x2e2a25)})
+	_gear(prun, 0xb9b2a0, 0x6a5a3e, 0x8a3b2a, 0xa8352a, true)
+	gun_node = Node3D.new()
+	prun.hand_pt.add_child(gun_node)
+	mf = addm(sph(2.6, 8, 6), _m_tr if _m_tr else glow(0xffd98a, 2.5), 0, 0, 0, prun.hand_pt, false)
 	mf.visible = false
 	pl = OmniLight3D.new()
 	pl.light_color = Data.hexcol(0xffc070)
 	pl.omni_range = 180
 	pl.light_energy = 0
-	pl.position = Vector3(31, 35, 2.2)
-	pm.add_child(pl)
+	prun.hand_pt.add_child(pl)
 	_build_gun()
 
-func _arm(up: Node3D, z: float, s1: float, x1: float, e1: float, jacket: Material, glove: Material) -> Node3D:
-	var sh := Node3D.new()
-	sh.position = Vector3(0.4, 41.2, z)
-	up.add_child(sh)
-	addm(sph(2.6), jacket, 0, 0, 0, sh)
-	addm(cy(2.2, 1.9, 10), jacket, 0, -5, 0, sh)
-	var el := Node3D.new()
-	el.position.y = -10
-	sh.add_child(el)
-	addm(cy(1.9, 1.5, 9), jacket, 0, -4.5, 0, el)
-	addm(sph(1.7), glove, 0, -9.4, 0, el)
-	sh.rotation = Vector3(x1, 0, s1)
-	el.rotation.z = e1
-	return sh
+## Ausrüstung der Läufer: Helm mit Lampen, Rucksack mit Schlafrolle, Halstuch, Weste
+func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps: bool) -> void:
+	var helm := fig(helm_c, 0.4)
+	addm(sph(3.9, 18, 10, true), helm, 0, 2.9, 0, r.head_pt)
+	addm(tor(3.75, 0.45, 24, 6), fig(0x3a352e), 0, 3.0, 0, r.head_pt)
+	if lamps:
+		for z in [-1.3, 1.3]:
+			addm(cy(0.9, 0.9, 1.2, 10), glow(0xff8a2a, 2.0), 3.6, 4.2, z, r.head_pt, false).rotation.z = PI / 2
+	else:
+		addm(bx(1.0, 1.4, 4.6), fig(0x1d2224, 0.8), 3.7, 3.6, 0, r.head_pt, false)
+	addm(bx(6.5, 12, 9), fig(pack_c), -6.2, 0.5, 0, r.back_pt)
+	addm(bx(2.4, 8, 6.5), fig(pack_c), -9.6, -0.5, 0, r.back_pt)
+	addm(cy(2.6, 2.6, 10.5), fig(roll_c), -6.2, 7.6, 0, r.back_pt).rotation.x = PI / 2
+	addm(tor(2.4, 1.1), fig(scarf_c), 0.3, 0.6, 0, r.neck_pt)
+	var vest := fig(0x55603f if lamps else pack_c)
+	addm(bx(1.0, 5.5, 4.2), vest, 3.4, -2.0, -2.4, r.back_pt)
+	addm(bx(1.0, 5.5, 4.2), vest, 3.4, -2.0, 2.4, r.back_pt)
 
 func _build_gun() -> void:
-	var gg: Node3D = rig.gg
+	var gg: Node3D = gun_node
 	for c in gg.get_children():
 		c.queue_free()
 	var w := cur_w()
@@ -2109,8 +2077,8 @@ func _build_gun() -> void:
 		_:
 			C.call(0.7, 22, 18, 1, 0); B.call(14, 3.4, 2.4, 2, 0, 0); C.call(1.6, 10, 4, 4.4, 0, fig(0x1d2a30, 0.9))
 			B.call(10, 3.6, 2.4, -9, -0.8, 0, wd); B.call(2.2, 4, 2, -1, -3.4, 0)
-	mf.position = Vector3(8 + w.mz, 34.1, 2.2)
-	pl.position = Vector3(10 + w.mz, 35, 2.2)
+	mf.position = Vector3(w.mz, 0.6, 0)
+	pl.position = Vector3(w.mz + 2, 1, 0)
 	mf.scale = Vector3.ONE * (1.8 if (w.pel > 1 or w.id == "sn") else 1.0)
 
 func _crate_mesh(c: Crate) -> void:
@@ -2132,48 +2100,17 @@ func _crate_mesh(c: Crate) -> void:
 func _human_mesh(h: Ent) -> void:
 	var g := Node3D.new()
 	var cl := h.cl
-	h.jm = fig(cl[0])
-	var jacket := h.jm
-	var pants := mat(cl[1], 0.9, 0.0, true)
-	var helm := mat(cl[2], 0.5, 0.2, true)
-	var skin := mat(cl[3], 0.7, 0.0, true)
-	var dk := mat(0x2c2620, 0.85, 0.0, true)
+	var r := Runner.new()
+	g.add_child(r)
+	var skin: Color = Data.hexcol(cl[3])
+	r.setup(Data.FEM.has(h.n), {"jacket": Data.hexcol(cl[0]), "pants": Data.hexcol(cl[1]), "boots": Data.hexcol(0x2c2620),
+		"gloves": Data.hexcol(0x2e2a25), "skin_tint": Color(skin.r / 0.776, skin.g / 0.612, skin.b / 0.49).clamp(Color(0.4, 0.4, 0.4), Color(1.25, 1.25, 1.25))})
+	_gear(r, cl[2], cl[4], cl[4], cl[0], false)
 	var gun := mat(0x262626, 0.4, 0.8, true)
-	h.legs = []
-	for z in [-3.4, 3.4]:
-		var hip := Node3D.new()
-		hip.position = Vector3(0, 26, z)
-		g.add_child(hip)
-		addm(cy(2.8, 2.2, 12.5, 10), pants, 0, -6.2, 0, hip)
-		var kn := Node3D.new()
-		kn.position.y = -12.4
-		hip.add_child(kn)
-		addm(cy(2.2, 1.8, 11.5, 10), pants, 0, -5.8, 0, kn)
-		addm(bx(6.2, 2.6, 4.2), dk, 1.4, -12.3, 0, kn)
-		hip.set_meta("kn", kn)
-		h.legs.append(hip)
-	addm(cy(5.4, 5.8, 6, 12), pants, 0, 27, 0, g).scale = Vector3(0.85, 1, 1.25)
-	addm(cy(6.4, 5.2, 15, 14), jacket, 0, 35.5, 0, g).scale = Vector3(0.82, 1, 1.3)
-	addm(bx(9, 14, 11), mat(cl[4], 0.9, 0.0, true), -8, 36, 0, g)
-	addm(cy(1.8, 2, 3, 8), skin, 0.4, 44.4, 0, g)
-	addm(sph(4.3, 14, 10), skin, 0.6, 48.4, 0, g).scale = Vector3(1, 1.08, 0.95)
-	addm(sph(4.9, 14, 10, true), helm, 0.4, 49, 0, g)
-	addm(bx(1.2, 1.6, 5.4), mat(0x1d2224, 0.3, 0.8, true), 4.6, 49.2, 0, g, false)
-	for q in [[6.4, 0.45, 0.1, 1.45], [-6.4, -0.79, 0.71, 0.32]]:
-		var sh := Node3D.new()
-		sh.position = Vector3(0.4, 41, q[0])
-		g.add_child(sh)
-		addm(cy(2.1, 1.8, 10, 8), jacket, 0, -5, 0, sh)
-		var e := Node3D.new()
-		e.position.y = -10
-		sh.add_child(e)
-		addm(cy(1.8, 1.4, 9, 8), jacket, 0, -4.5, 0, e)
-		addm(sph(1.6, 8, 6), dk, 0, -9.2, 0, e)
-		sh.rotation = Vector3(q[1], 0, q[2])
-		e.rotation.z = q[3]
 	var gl := 24.0 if h.w == "sg" else (15.0 if h.w == "smg" else 21.0)
-	addm(bx(gl, 3.4, 2.4), gun, 8 + gl / 2, 33.5, 2.2, g)
-	addm(bx(2, 5, 2), gun, 12, 30, 2.2, g)
+	addm(bx(gl, 3.4, 2.4), gun, gl / 2 - 6, 0, 0, r.hand_pt)
+	addm(bx(2, 5, 2), gun, -1, -3, 0, r.hand_pt)
+	h.run = r
 	h.lab = Label3D.new()
 	h.lab.font = UI.f_inter_b
 	h.lab.font_size = 34
@@ -2303,35 +2240,13 @@ func _draw3d(dt: float) -> void:
 	var fx2 := (p.x - lpx) * ca + (p.y - lpy) * sa
 	lpx = p.x
 	lpy = p.y
-	mov += ((1.0 if mvd > 0.2 else 0.0) - mov) * minf(1, dt * 10)
-	var mo := mov
-	walk += mvd * 0.075
-	var ph := walk
 	sp2 += ((1.0 if spr else 0.0) - sp2) * minf(1, dt * 6)
-	var dirf := -1.0 if fx2 < -0.05 else 1.0
-	var sL := sin(ph) * 0.62 * (1 + 0.45 * sp2) * mo * dirf
-	rig.hl.rotation.z = sL
-	rig.hr.rotation.z = -sL
-	rig.kl.rotation.z = -(0.06 + 0.85 * maxf(0, -cos(ph)) * mo)
-	rig.kr.rotation.z = -(0.06 + 0.85 * maxf(0, cos(ph)) * mo)
-	rig.up.rotation.y = sin(ph) * 0.07 * mo
-	rig.up.position.y = -absf(cos(ph)) * 1.1 * mo + sin(t * 2.2) * 0.25
-	rig.up.rotation.z = -0.05 * mo + p.pitch * 0.22 - 0.24 * sp2
-	rig.head.rotation.z = 0.05 * mo
 	cr += ((1.0 if p.crouch else 0.0) - cr) * minf(1, dt * 8)
-	rig.hl.rotation.z += cr * 0.9
-	rig.hr.rotation.z += cr * 0.9
-	rig.kl.rotation.z -= cr * 1.6
-	rig.kr.rotation.z -= cr * 1.6
-	rig.hl.position.y = 26 - 8.3 * cr
-	rig.hr.position.y = 26 - 8.3 * cr
-	rig.up.position.y -= cr * 8.3
-	pm.position = Vector3(p.x, absf(sin(ph)) * 0.9 * mo * (1 - cr * 0.6), p.y)
+	pv_speed += ((mvd / maxf(dt, 0.001)) - pv_speed) * minf(1, dt * 12)
+	prun.update(pv_speed, fx2, spr, cr, 0.0 if spr else 1.0, dt)
+	pm.position = Vector3(p.x, 0, p.y)
 	pm.rotation.y = -p.ang
-	var phit := p.hit > 0
-	if phit != _phit:
-		_phit = phit
-		pmat.set_shader_parameter("albedo", Data.hexcol(0xff5a4d if phit else 0xa8834a))
+	prun.set_hit(p.hit > 0)
 	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + (0.25 if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))
 	flash -= dt
 	mf.visible = flash > 0
@@ -2392,19 +2307,15 @@ func _draw3d(dt: float) -> void:
 		if h.node == null:
 			_human_mesh(h)
 		var mvh := hyp(h.x - h.px, h.y - h.py) if h.px != 0.0 else 0.0
+		var hf := ((h.x - h.px) * cos(h.fa) + (h.y - h.py) * sin(h.fa)) if h.px != 0.0 else 0.0
 		h.px = h.x
 		h.py = h.y
-		h.wk += mvh * 0.075
-		var on2 := 1.0 if mvh > 0.15 else 0.0
-		var sw := sin(h.wk) * 0.6 * on2
-		h.legs[0].rotation.z = sw
-		h.legs[1].rotation.z = -sw
-		h.legs[0].get_meta("kn").rotation.z = -(0.06 + 0.8 * maxf(0, -cos(h.wk)) * on2)
-		h.legs[1].get_meta("kn").rotation.z = -(0.06 + 0.8 * maxf(0, cos(h.wk)) * on2)
-		h.node.position = Vector3(h.x, absf(sin(h.wk)) * 0.8 * on2, h.y)
+		h.wk += ((mvh / maxf(dt, 0.001)) - h.wk) * minf(1, dt * 10)
+		var armed := h.st == "hunt" or h.arc != null or (h.rev and h.disp == "freund")
+		h.run.update(h.wk, hf, false, 0.0, 1.0 if armed else 0.35, dt)
+		h.node.position = Vector3(h.x, 0, h.y)
 		h.node.rotation.y = -h.fa
-		h.jm.set_shader_parameter("emission", Data.hexcol(0x661111))
-		h.jm.set_shader_parameter("emission_energy", 1.0 if h.hit > 0 else 0.0)
+		h.run.set_hit(h.hit > 0)
 		var key := h.disp if h.rev else "?"
 		if h.lk != key:
 			h.lk = key

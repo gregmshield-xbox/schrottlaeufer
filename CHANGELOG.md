@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90009
+- Godot-Fassung: Spielfigur und andere Läufer sind jetzt echte, animierte Menschen (Quaternius Universal Base Characters und Universal Animation Library) mit Kleidung, Helm, Rucksack und Waffe in der Hand; Mann und Frau; Animationen für Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
+
 ## 0.90008
 - Godot-Fassung: Grafik an Aethervale angepasst (Toon-Schattierung mit Lichtkante, Verlaufs-Himmel, Himmelslicht, Kontrast und Sättigung, Dunst, Vignette mit Treffer-Rot, Konturen an Figuren)
 

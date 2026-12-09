@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90008** · ein Spiel von **Nebelwand**
+Version **0.90009** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Echte Menschen statt Klötzchen-Figuren: Spielfigur und andere Läufer aus den Quaternius-Paketen (Universal Base Characters, Universal Animation Library) mit Kleidung, Helm, Rucksack und Animationen fürs Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
 
 - Echte App statt Webseite: läuft ohne Internet, schneller auf dem Handy
@@ -70,12 +71,15 @@ Neu in Godot:
 | `scripts/hub.gd` | Basis-Menü |
 | `scripts/main.gd` | verbindet alles, Story-, Pause- und Ergebnisfenster |
 | `scripts/raid.gd` | der Raid: Welt, Ernter, Läufer, Waffen |
+| `scripts/runner.gd` | animierte Menschen-Figur (Kleidung, Ausrüstung, Animationen) |
 | `scripts/raid_hud.gd` | Anzeigen im Raid |
 | `shaders/` | Toon-Look, Kontur, Himmel, Vignette (aus Aethervale übernommen) |
+| `assets/characters/` | Figuren, Kleidungsmaske und Animationen von Quaternius (CC0) |
 | `assets/` | Schriften, Texturen, Logo, Töne und Musik |
 | `tests/` | automatische Tests (werden nicht mit exportiert) |
 
 Die Töne und die Menümusik sind aus den Klangformeln der Web-Fassung erzeugt, die Texturen aus deren Zeichenroutinen.
+Figuren und Animationen: Quaternius, Universal Base Characters und Universal Animation Library (CC0, quaternius.com).
 Schriften: Inter, Barlow Condensed, Big Shoulders Stencil, Chakra Petch (SIL Open Font License, siehe `assets/fonts/OFL.txt`).
 
 Der Spielstand der Web-Fassung (Browser) wird nicht übernommen; die App beginnt mit einem neuen Spielstand.
