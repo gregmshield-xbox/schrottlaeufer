@@ -1,7 +1,7 @@
 # Schrottläufer
 
 Ein 3D-Extraction-Spiel von **Nebelwand** für Browser, Handy und Controller.
-Aktuelle Version: **0.90023**
+Aktuelle Version: **0.90024**
 
 Vor vierzig Jahren kamen die Ernter, Maschinen, die alles holen, was Strom trägt. Die Menschen leben seitdem in den Tunneln von Tiefstadt. Als Läufer gehst du nach oben, plünderst Material und versuchst, lebend zurückzukommen.
 

@@ -55,15 +55,18 @@ static func make_theme() -> Theme:
 	var hv := box(Color("#2e2720"), Data.C_LINE, 1, 3, 6)
 	var pr := box(Color("#382e23"), Data.C_ACC, 1, 3, 6)
 	var ds := box(Color("#241f1a99"), Color("#3d332899"), 1, 3, 6)
+	# Auswahl mit dem Controller: heller Rahmen, leichte Füllung, Leuchten (pulsiert, siehe pulse)
 	focus_box = StyleBoxFlat.new()
-	focus_box.draw_center = false
-	focus_box.border_color = Data.C_ACC
+	focus_box.draw_center = true
+	focus_box.bg_color = Color(1.0, 0.86, 0.55, 0.16)
+	focus_box.border_color = Color("#fff1cf")
 	focus_box.set_border_width_all(3)
-	focus_box.set_corner_radius_all(8)
-	focus_box.expand_margin_left = 3
-	focus_box.expand_margin_right = 3
-	focus_box.expand_margin_top = 3
-	focus_box.expand_margin_bottom = 3
+	focus_box.set_corner_radius_all(5)
+	focus_box.shadow_color = Color(1.0, 0.7, 0.25, 0.55)
+	focus_box.shadow_size = 12
+	focus_box.anti_aliasing = true
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		focus_box.set_expand_margin(side, 4)
 	for st in [["normal", n], ["hover", hv], ["pressed", pr], ["disabled", ds], ["focus", focus_box]]:
 		t.set_stylebox(st[0], "Button", st[1])
 	t.set_font("font", "Button", f_inter_b)
@@ -170,6 +173,16 @@ static func _label(t: Theme, name: String, f: Font, size: int, col: Color) -> vo
 	t.set_font("font", name, f)
 	t.set_font_size("font_size", name, size)
 	t.set_color("font_color", name, col)
+
+## Fokusrahmen pulsieren lassen, damit die Auswahl sofort ins Auge fällt
+static func pulse(t: float) -> void:
+	if focus_box == null:
+		return
+	var k := 0.5 + 0.5 * sin(t * 5.0)
+	focus_box.border_color = Color("#fff1cf").lerp(Color("#ffb347"), k * 0.6)
+	focus_box.shadow_color = Color(1.0, 0.7, 0.25, 0.35 + 0.35 * k)
+	focus_box.shadow_size = int(8 + 8 * k)
+	focus_box.bg_color = Color(1.0, 0.86, 0.55, 0.1 + 0.1 * k)
 
 ## Fokusrahmen nur zeigen, wenn ein Controller benutzt wird
 static func show_focus(on: bool) -> void:

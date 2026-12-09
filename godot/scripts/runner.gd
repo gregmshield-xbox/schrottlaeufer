@@ -25,6 +25,7 @@ var head_pt: Node3D   ## Ausrüstung am Kopf (Spieleinheiten, +x vorne, +y oben,
 var back_pt: Node3D   ## am Rücken (spine_03)
 var neck_pt: Node3D   ## am Hals
 var hand_pt: Node3D   ## Waffe in der rechten Hand, Lauf zeigt nach +x
+var hip_pt: Node3D    ## am Becken (Gürtel, Taschen)
 var gait := 0.0
 var dead := false
 var _hit := false
@@ -64,6 +65,7 @@ func setup(female: bool, cols: Dictionary) -> void:
 	for k in ["jacket", "pants", "boots", "gloves", "skin_tint"]:
 		if cols.has(k):
 			body.set_shader_parameter(k, cols[k])
+	body.set_shader_parameter("cam_fill", 0.16)
 	body.next_pass = _outline
 	for mi in sk.get_children():
 		if mi is MeshInstance3D:
@@ -84,6 +86,8 @@ func setup(female: bool, cols: Dictionary) -> void:
 	head_pt = _attach("Head", Transform3D(gear_basis, Vector3.ZERO))
 	back_pt = _attach("spine_03", Transform3D(gear_basis, Vector3.ZERO))
 	neck_pt = _attach("neck_01", Transform3D(gear_basis, Vector3.ZERO))
+	if sk.find_bone("pelvis") >= 0:
+		hip_pt = _attach("pelvis", Transform3D(gear_basis, Vector3.ZERO))
 	var d := Transform3D(gear_basis, hand_pose.origin + Vector3(0, 0.06, 0.01))
 	hand_pt = _attach("hand_r", hand_pose.affine_inverse() * d)
 	_build_tree()

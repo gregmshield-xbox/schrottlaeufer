@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90024
+- Godot-Fassung: Auswahl im Menü (Controller) deutlich sichtbar mit hellem, pulsierendem Leuchtrahmen; Drohnen steigen über Gebäude und weichen zu hohen Hindernissen aus statt hängen zu bleiben; Heilen grün (grüner Bildrand, grünes Leuchten, aufsteigende Lichtpunkte, +12-Anzeigen, grüner Lebensbalken); natürlichere Suchscheinwerfer (weicher, auslaufender Lichtkegel mit Staub, Lichtfleck am Boden, langsames Schwenken); gefälligere Figuren (Aufhelllicht, Helm mit Krempe, Brille/Lampen, Rucksack mit Taschen und Riemen, Gürtel mit Taschen); Hochbeamen beim Verlassen mit Lichtsäule, Kamerafahrt und Lichtblitz; Ausgänge als Maschinen (Aufzug mit Gittertürmen, Seilrolle, Motorhaus, Warnlampen, Steuerpult; Bunkerluke mit Handrad) passend zum Gebiet
+
 ## 0.90023
 - Godot-Fassung: besseres Treffer-Feedback – Schadenszahlen, Aufblitzen und Ruck bei getroffenen Erntern, Vibration bei jedem eigenen Treffer, stärkere Vibration und Kamerawackeln bei eigenem Schaden, Herzschlag am Controller bei wenig Leben; Ernter mit Schadensmodell (Panzerplatten fallen ab, Rauch, Funken, Feuer, Hinken), Drohnen zerbrechen und stürzen rauchend ab, zerstörte Läufer, Türme und Koloss bleiben als brennende Wracks liegen; Infotafel beim Markieren kleiner
 

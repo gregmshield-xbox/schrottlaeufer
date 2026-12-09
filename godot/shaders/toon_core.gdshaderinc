@@ -13,6 +13,7 @@ uniform float rim_strength = 0.35;
 uniform float metal_sheen = 0.0;   // leichter Glanz für Metall
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
+uniform float cam_fill = 0.0;     // Aufhelllicht aus Kamerarichtung (Figuren nicht im Gegenlicht absaufen lassen)
 uniform float desat = 0.0;        // Farben dämpfen (0..1)
 uniform float grime = 0.0;        // Verfall: Schlieren, Dreck unten, Flecken, Brandspuren (0..1)
 uniform float grime_h = 1.0;      // Höhe des Sockeldrecks in Modell-Einheiten (x 0,35)
@@ -108,7 +109,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = emission.rgb * emission_energy;
+	EMISSION = emission.rgb * emission_energy + ALBEDO * cam_fill * pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
 }
 
 void light() {

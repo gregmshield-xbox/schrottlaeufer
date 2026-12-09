@@ -13,6 +13,7 @@ uniform vec4 gloves : source_color = vec4(0.18, 0.16, 0.15, 1.0);
 uniform float rim_strength = 0.35;
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
+uniform float cam_fill = 0.0;     // Aufhelllicht aus Kamerarichtung (Figuren nicht im Gegenlicht absaufen lassen)
 
 void fragment() {
 	vec3 base = texture(skin_tex, UV).rgb;
@@ -25,7 +26,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = emission.rgb * emission_energy;
+	EMISSION = emission.rgb * emission_energy + ALBEDO * cam_fill * pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
 }
 
 void light() {

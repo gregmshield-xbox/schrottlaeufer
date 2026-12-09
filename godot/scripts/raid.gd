@@ -83,7 +83,7 @@ class Ent:
 	var mark := 0.0
 	var node: Node3D
 	var em: StandardMaterial3D
-	var cone_m: StandardMaterial3D
+	var cone_m: ShaderMaterial
 	var legs: Array = []
 	var rot: Array = []
 	var burst := 0
@@ -106,6 +106,11 @@ class Ent:
 	var fire: CPUParticles3D
 	var spk_t := 0.0
 	var limp := 1.0
+	var climb := 0.0
+	var clt := 0.0
+	var stk := 0.0
+	var sx := 0.0
+	var sy := 0.0
 	var cone: MeshInstance3D
 	var vr := 0.0
 	var cl: Array = []
@@ -210,6 +215,15 @@ var parts: Array[Part] = []
 var debs: Array[Deb] = []
 var dnum: Array = []
 var hb_t := 0.0
+var heal_fx := 0.0
+var beam_t := 0.0
+var beam_n: Node3D
+var beam_m: Array = []
+var beam_ov: StandardMaterial3D
+var beam_bp := 0.0
+const BEAM_T := 2.0
+var heal_tick := 0.0
+var heal_ps: CPUParticles3D
 var hb2 := 0.0
 var _smk_m: StandardMaterial3D
 var _fire_m: StandardMaterial3D
@@ -303,6 +317,8 @@ var _bm_sp: BoxMesh
 var _m_tr: StandardMaterial3D
 var _m_eb: StandardMaterial3D
 var _sp_m := {}
+var _beam_sh: Shader
+var spots: Array[SpotLight3D] = []
 var G := {}
 
 # ---------- Hilfen ----------
@@ -828,6 +844,18 @@ func push_o(o, r: float, h := -1.0) -> void:
 	o.x = clampf(o.x, r, W - r)
 	o.y = clampf(o.y, r, W - r)
 
+## Höchste Wandoberkante im Umkreis r um (x, y), die auf Flughöhe h oder darüber
+## im Weg ist (0 = frei). Für das Ausweichen der Drohnen.
+func _obst_top(x: float, y: float, r: float, h: float) -> float:
+	var top := 0.0
+	for w in walls:
+		if w.hgt + r < h or w.y0 > h + r:
+			continue
+		if x + r < w.x or x - r > w.x + w.w or y + r < w.y or y - r > w.y + w.h:
+			continue
+		top = maxf(top, w.hgt)
+	return top
+
 func spot(min_d: float, from = null) -> Vector2:
 	for i in 300:
 		var q := Vector2(rnd(80, W - 80), rnd(80, W - 80))
@@ -1114,8 +1142,9 @@ func heal() -> void:
 	heals -= 1
 	heal_t = 1.2
 	Sfx.play("heal")
-	fx(p.x, p.y, "+ Heilung", "#3fd0b8")
+	fx(p.x, p.y, "+ Heilung", "#5fe08a")
 	Sfx.rumble(0.25, 0, 150)
+	heal_tick = 0.0
 
 func reload() -> void:
 	if rel_t > 0:
@@ -1351,6 +1380,9 @@ func _process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	t += dt
+	if beam_t > 0.0:
+		_beam_step(dt)
+		return
 	var ix := Input.get_action_strength("right") - Input.get_action_strength("left")
 	var iy := Input.get_action_strength("back") - Input.get_action_strength("fwd")
 	var look := 0.0
@@ -1509,6 +1541,12 @@ func step(dt: float) -> void:
 	if heal_t > 0:
 		heal_t -= dt
 		p.hp = minf(p.mx, p.hp + 40 * dt)
+		heal_tick -= dt
+		if heal_tick <= 0:
+			heal_tick = 0.3
+			dmg_num(p.x, p.y, 50.0 + jz, 12, "#5fe08a")
+			dnum[-1].txt = "+12"
+			Sfx.rumble(0.14, 0.0, 60)
 	cd -= dt
 	var W0 := cur_w()
 	if rel_t > 0:
@@ -1594,7 +1632,7 @@ func step(dt: float) -> void:
 					exit_l = L.n
 					if L.t == "luke":
 						used_key = not found_key
-					end(true)
+					start_beam(L)
 					return
 	# Verstärkung
 	rein -= dt
@@ -1805,13 +1843,43 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		var dy := e.ty - e.y
 		var l := maxf(0.001, hyp(dx, dy))
 		var sp := e.spd * (1.6 if hunt else (1.1 if e.st == "search" else (0.45 if e.st == "sus" else 0.6)))
+		# Hindernisse voraus: über Gebäude steigen, zu hohe umfliegen
+		var lk := 0.6 + e.r / maxf(30.0, hyp(e.vx, e.vy))
+		var top := _obst_top(e.x + dx / l * minf(l, maxf(40.0, sp * lk)), e.y + dy / l * minf(l, maxf(40.0, sp * lk)), e.r + 10, e.h)
+		e.clt -= dt
+		if top > 0.0:
+			e.climb = top + e.r + 26
+			e.clt = 1.4
+		elif e.clt <= 0.0:
+			e.climb = 0.0
+		if e.climb > 460.0:
+			# zu hoch (Mast, Turm): seitlich ausweichen
+			var a := atan2(dy, dx) + (PI / 2 if randf() < 0.5 else -PI / 2)
+			e.tx = e.x + cos(a) * 160; e.ty = e.y + sin(a) * 160
+			e.climb = 0.0
+			e.clt = 0.0
+			dx = e.tx - e.x; dy = e.ty - e.y; l = maxf(0.001, hyp(dx, dy))
+		var want_h := maxf(e.th, e.climb)
+		if e.climb > 0.0 and e.h < e.climb - 8.0:
+			sp *= 0.2
 		var k := minf(1.0, dt * 2.5)
 		e.vx += (dx / l * sp - e.vx) * k
 		e.vy += (dy / l * sp - e.vy) * k
 		e.x += e.vx * dt
 		e.y += e.vy * dt
-		e.h += clampf(e.th - e.h, -80 * dt, 80 * dt)
+		e.h += clampf(want_h - e.h, -80 * dt, 150 * dt)
 		push_o(e, e.r, e.h)
+		# festgefahren? neues Ziel
+		e.stk += dt
+		if e.stk > 2.0:
+			if hyp(e.x - e.sx, e.y - e.sy) < 18.0 and l > 40.0:
+				var a := rnd(0, TAU)
+				e.tx = e.x + cos(a) * 200; e.ty = e.y + sin(a) * 200
+				e.th = maxf(e.th, e.h + 60.0)
+				e.ot = rnd(1.5, 3.0)
+			e.stk = 0.0
+			e.sx = e.x
+			e.sy = e.y
 		fa_t = to_p if (hunt or e.st == "sus") else (e.fa + dt * 2 if e.st == "search" else atan2(e.vy, e.vx))
 	elif e.t == "t":
 		if hunt or e.st == "sus" or e.st == "search":
@@ -2249,6 +2317,7 @@ func mat(col: int, rough := 0.85, metal := 0.0, fig := false) -> ShaderMaterial:
 		return _mats[key]
 	var m := toon(Data.hexcol(col), 0.0 if fig else 0.6, metal)
 	if fig:
+		m.set_shader_parameter("cam_fill", 0.16)
 		m.next_pass = _outline
 	_mats[key] = m
 	return m
@@ -2270,6 +2339,7 @@ func toon(col: Color, paint := 0.6, metal := 0.0, double := false) -> ShaderMate
 
 func fig(col: int, metal := 0.0) -> ShaderMaterial:
 	var m := toon(Data.hexcol(col), 0.0, metal)
+	m.set_shader_parameter("cam_fill", 0.12)
 	m.next_pass = _outline
 	return m
 
@@ -2611,7 +2681,7 @@ func _build3d() -> void:
 	env.fog_aerial_perspective = 0.45
 	env.fog_sun_scatter = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.18
+	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.15
 	if hi:
 		env.glow_enabled = true
@@ -2856,13 +2926,12 @@ func _build3d() -> void:
 		_crate_mesh(c)
 	# Ausgänge
 	var metal := mat(0x77736b, 0.45, 0.6)
-	var frame := mat(0xd8d2c4, 0.5, 0.3)
 	for L in lifts:
 		var gn := _gnode(minf(gh(L.x, L.y), gh(L.x + 50, L.y + 50)) - 2)
 		L.mat = StandardMaterial3D.new()
 		L.mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		L.mat.albedo_color = Data.hexcol(0x6b655a)
-		var ring := addm(tor(67, 3, 56, 4), L.mat, L.x, 1.2, L.y, gn, false)
+		var ring := addm(tor(50.0 if L.t == "luke" else 84.0, 3, 56, 4), L.mat, L.x, 1.6, L.y, gn, false)
 		ring.scale = Vector3(1, 0.2, 1)
 		L.bm = StandardMaterial3D.new()
 		L.bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -2874,20 +2943,7 @@ func _build3d() -> void:
 		L.bm.albedo_color = Color(Data.hexcol(0x6b655a), 0.18)
 		addm(cy(4, 30, 900, 16, false), L.bm, L.x, 450, L.y, gn, false)
 		L.bc = glow(0x6b655a, 2.0)
-		if L.t == "luke":
-			addm(cy(32, 34, 6, 28), metal, L.x, 3, L.y, gn)
-			addm(cy(22, 22, 7, 20), frame, L.x, 4, L.y, gn)
-			addm(sph(5, 12, 8), L.bc, L.x + 28, 12, L.y, gn, false)
-			_label(L.n, Vector3(L.x, 70 + gn.position.y, L.y))
-		else:
-			addm(cy(54, 58, 8, 32), metal, L.x, 4, L.y, gn)
-			for q in [[-44, -44], [44, -44], [-44, 44], [44, 44]]:
-				addm(bx(7, 130, 7), frame, L.x + q[0], 65, L.y + q[1], gn)
-			for q in [[0, -44, 95, 6], [0, 44, 95, 6], [-44, 0, 6, 95], [44, 0, 6, 95]]:
-				addm(bx(q[2], 7, q[3]), frame, L.x + q[0], 130, L.y + q[1], gn)
-			addm(bx(14, 10, 14), dark, L.x + 44, 138, L.y + 44, gn)
-			addm(sph(8, 14, 10), L.bc, L.x, 140, L.y, gn, false)
-			_label(L.n, Vector3(L.x, 175 + gn.position.y, L.y))
+		_lift_mesh(L, gn, metal, dark)
 	# Generator
 	gm = glow(0x2a2a2a, 1.0)
 	var gg := _gnode(gh(gen.x, gen.y) - 2)
@@ -2929,7 +2985,7 @@ func _build_player() -> void:
 	prun = Runner.new()
 	pm.add_child(prun)
 	prun.setup(false, {"jacket": Data.hexcol(0xa8834a), "pants": Data.hexcol(0x4a4a3f), "boots": Data.hexcol(0x2c2620), "gloves": Data.hexcol(0x2e2a25)})
-	_gear(prun, 0xb9b2a0, 0x6a5a3e, 0x8a3b2a, 0xa8352a, true)
+	_gear(prun, 0xb9b2a0, 0x6a5a3e, 0x733826, 0xa8352a, true)
 	gun_node = Node3D.new()
 	prun.hand_pt.add_child(gun_node)
 	mf = addm(sph(2.6, 8, 6), _m_tr if _m_tr else glow(0xffd98a, 2.5), 0, 0, 0, prun.hand_pt, false)
@@ -2944,20 +3000,58 @@ func _build_player() -> void:
 ## Ausrüstung der Läufer: Helm mit Lampen, Rucksack mit Schlafrolle, Halstuch, Weste
 func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps: bool) -> void:
 	var helm := fig(helm_c, 0.4)
-	addm(sph(3.9, 18, 10, true), helm, 0, 2.9, 0, r.head_pt)
-	addm(tor(3.75, 0.45, 24, 6), fig(0x3a352e), 0, 3.0, 0, r.head_pt)
+	var strap := fig(0x2b2620)
+	var buckle := fig(0x9a8f78, 0.6)
+	var pack := fig(pack_c)
+	var pack_d := fig(Data.hexcol(pack_c).darkened(0.25).to_rgba32() >> 8)
+	# Helm: Schale, Krempe, Kinnriemen, Brille oder Stirnlampen
+	addm(sph(3.95, 20, 10, true), helm, 0.15, 2.75, 0, r.head_pt).scale = Vector3(1.04, 0.82, 1.0)
+	var brim := addm(tor(3.95, 0.42, 26, 6), fig(0x3a352e), 0.2, 3.0, 0, r.head_pt)
+	brim.scale = Vector3(1.08, 1, 1)
+	addm(bx(0.5, 4.2, 0.5), strap, 0.4, 0.8, -3.35, r.head_pt).rotation.x = 0.12
+	addm(bx(0.5, 4.2, 0.5), strap, 0.4, 0.8, 3.35, r.head_pt).rotation.x = -0.12
+	var band := addm(tor(3.9, 0.38, 26, 4), strap, 0.1, 3.85, 0, r.head_pt)
+	band.rotation.z = -0.12
 	if lamps:
-		for z in [-1.3, 1.3]:
-			addm(cy(0.9, 0.9, 1.2, 10), glow(0xff8a2a, 2.0), 3.6, 4.2, z, r.head_pt, false).rotation.z = PI / 2
+		for z in [-1.4, 1.4]:
+			addm(cy(1.05, 1.05, 1.2, 12), fig(0x2e2a25), 3.4, 4.5, z, r.head_pt).rotation.z = PI / 2
+			addm(cy(0.8, 0.8, 0.3, 12), glow(0xffb84a, 2.2), 4.05, 4.5, z, r.head_pt, false).rotation.z = PI / 2
 	else:
-		addm(bx(1.0, 1.4, 4.6), fig(0x1d2224, 0.8), 3.7, 3.6, 0, r.head_pt, false)
-	addm(bx(6.5, 12, 9), fig(pack_c), -6.2, 0.5, 0, r.back_pt)
-	addm(bx(2.4, 8, 6.5), fig(pack_c), -9.6, -0.5, 0, r.back_pt)
-	addm(cy(2.6, 2.6, 10.5), fig(roll_c), -6.2, 7.6, 0, r.back_pt).rotation.x = PI / 2
-	addm(tor(2.4, 1.1), fig(scarf_c), 0.3, 0.6, 0, r.neck_pt)
+		for z in [-1.3, 1.3]:
+			addm(cy(1.1, 1.1, 1.0, 12), fig(0x2a2f33, 0.8), 3.3, 4.6, z, r.head_pt, false).rotation.z = PI / 2
+	# Rucksack: Hauptfach mit Deckel, Seitentaschen, Schlafrolle, Riemen
+	var mainb := addm(bx(6.2, 11.5, 8.8), pack, -6.2, 0.4, 0, r.back_pt)
+	mainb.rotation.z = 0.05
+	var lid := addm(flat(sph(4.6, 10, 4, true)), pack_d, -6.4, 6.0, 0, r.back_pt)
+	lid.scale = Vector3(0.75, 0.42, 1.0)
+	addm(bx(1.0, 6.5, 6.6), pack_d, -9.6, -0.8, 0, r.back_pt)
+	addm(bx(0.5, 1.4, 1.4), buckle, -10.1, 1.2, 0, r.back_pt)
+	for z in [-5.0, 5.0]:
+		var sp := addm(cy(1.9, 1.9, 7.5, 12), pack_d, -6.0, -1.2, z, r.back_pt)
+		sp.scale = Vector3(1, 1, 0.75)
+		addm(bx(0.4, 1.6, 2.2), strap, -6.0, 1.6, z * 1.06, r.back_pt)
+	addm(cy(2.5, 2.5, 11.5, 14), fig(roll_c), -6.4, 8.1, 0, r.back_pt).rotation.x = PI / 2
+	for z in [-3.0, 3.0]:
+		addm(tor(2.65, 0.3, 14, 4), strap, -6.4, 8.1, z, r.back_pt).rotation.x = PI / 2
+	# Schulterriemen bis vorn auf die Brust
 	var vest := fig(0x55603f if lamps else pack_c)
-	addm(bx(1.0, 5.5, 4.2), vest, 3.4, -2.0, -2.4, r.back_pt)
-	addm(bx(1.0, 5.5, 4.2), vest, 3.4, -2.0, 2.4, r.back_pt)
+	for z in [-2.5, 2.5]:
+		_seg(Vector3(-3.3, 4.6, z), Vector3(1.0, 5.6, z), 0.9, strap, r.back_pt)
+		_seg(Vector3(1.0, 5.6, z), Vector3(3.4, -1.0, z * 0.95), 0.9, strap, r.back_pt)
+		addm(bx(1.0, 5.2, 3.6), vest, 3.5, -2.2, z, r.back_pt)
+		addm(bx(0.6, 1.6, 2.6), fig(0x3d4430), 4.1, -1.2, z, r.back_pt)
+	addm(bx(0.6, 0.7, 5.4), strap, 3.9, 1.0, 0, r.back_pt)
+	# Halstuch
+	addm(tor(2.4, 1.1, 18, 8), fig(scarf_c), 0.3, 0.6, 0, r.neck_pt)
+	# Gürtel mit Taschen und Holster
+	if r.hip_pt:
+		var belt := addm(tor(4.5, 0.55, 24, 4), strap, 0, 1.4, 0, r.hip_pt)
+		belt.scale = Vector3(0.95, 1, 1.12)
+		addm(bx(0.6, 1.3, 1.6), buckle, 4.4, 1.4, 0, r.hip_pt)
+		for z in [-2.6, 2.6]:
+			addm(bx(1.6, 2.4, 2.0), pack_d, 3.6, 0.6, z, r.hip_pt)
+		addm(bx(2.2, 3.4, 1.4), strap, 0.6, -1.0, 5.2, r.hip_pt)
+		addm(bx(2.6, 2.6, 1.8), pack, -3.8, 0.6, -3.6, r.hip_pt)
 
 func _build_gun() -> void:
 	var gg: Node3D = gun_node
@@ -3307,13 +3401,13 @@ func _enemy_mesh(e: Ent) -> void:
 	pivot.rotation.z = (PI / 2 - 0.12) if e.t != "d" else 0.95
 	e.aim.add_child(pivot)
 	var ch: float = {"w": 220.0, "t": 260.0, "b": 260.0}.get(e.t, 200.0)
-	e.cone_m = StandardMaterial3D.new()
-	e.cone_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	e.cone_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	e.cone_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	e.cone_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	e.cone_m.disable_fog = true
-	e.cone_m.albedo_color = Color(Data.hexcol(0x5ad8ff), 0.06)
+	if _beam_sh == null:
+		_beam_sh = load("res://shaders/beam.gdshader")
+	e.cone_m = ShaderMaterial.new()
+	e.cone_m.shader = _beam_sh
+	e.cone_m.set_shader_parameter("len", ch)
+	e.cone_m.set_shader_parameter("t_off", randf() * 50.0)
+	e.cone_m.set_shader_parameter("col", Data.hexcol(0x5ad8ff))
 	var cmi := MeshInstance3D.new()
 	cmi.mesh = cy(0, {"w": 46.0, "t": 40.0, "b": 80.0}.get(e.t, 62.0), ch, 20, false)
 	cmi.material_override = e.cone_m
@@ -3430,6 +3524,40 @@ func smoke_fx(parent: Node3D, pos: Vector3, size: float, dark: float, fire := fa
 	parent.add_child(c)
 	return c
 
+## grüne, aufsteigende Lichtpunkte um die Figur beim Heilen
+func _heal_particles() -> CPUParticles3D:
+	_mats_fx()
+	var c := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.2, 3.2)
+	q.material = _fire_m
+	c.mesh = q
+	c.emitting = false
+	c.amount = 40
+	c.lifetime = 1.0
+	c.local_coords = false
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	c.emission_ring_axis = Vector3.UP
+	c.emission_ring_radius = 16.0
+	c.emission_ring_inner_radius = 8.0
+	c.emission_ring_height = 40.0
+	c.position = Vector3(0, 26, 0)
+	c.direction = Vector3.UP
+	c.spread = 8
+	c.gravity = Vector3(0, 30, 0)
+	c.initial_velocity_min = 20
+	c.initial_velocity_max = 45
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.4))
+	sc.add_point(Vector2(0.3, 1.0))
+	sc.add_point(Vector2(1, 0.0))
+	c.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.set_color(0, Color(0.6, 1.0, 0.6, 1.0))
+	g.set_color(1, Color(0.1, 0.9, 0.35, 0.0))
+	c.color_ramp = g
+	return c
+
 ## Ein Teil abtrennen und als Trümmer fliegen lassen
 func detach(n: Node3D, v: Vector3, life := 18.0) -> Deb:
 	if n == null or not is_instance_valid(n) or n.get_parent() == null:
@@ -3488,7 +3616,8 @@ func enemy_hit(e: Ent, dir: Vector3) -> void:
 	var top: float = {"d": 6.0, "w": 16.0, "t": 10.0, "b": 30.0}.get(e.t, 10.0)
 	if lv >= 2 and e.smoke == null:
 		e.smoke = smoke_fx(body, Vector3(-sz * 0.3, top, 0), sz, 0.45)
-		fx(e.x, e.y, "Beschädigt", "#f5c51a")
+		if lv == 2:
+			fx(e.x, e.y, "Beschädigt", "#f5c51a")
 	if lv >= 3:
 		if e.smoke:
 			e.smoke.queue_free()
@@ -3579,6 +3708,290 @@ func enemy_die(e: Ent, dir: Vector3) -> void:
 		debs.append(d)
 	e.node = null
 
+## Extraktion: Lichtsäule über dem Ausgang, die Figur leuchtet auf, hebt ab und
+## löst sich in einem Lichtblitz auf; danach der Ergebnisbildschirm.
+func start_beam(L: Lift) -> void:
+	if beam_t > 0.0 or over:
+		return
+	beam_t = BEAM_T
+	beam_bp = 0.0
+	at = null
+	heal_t = 0.0
+	mv = null
+	am = null
+	mouse_down = false
+	_mats_fx()
+	var col := Data.hexcol(0x6ff5e0)
+	beam_n = Node3D.new()
+	beam_n.position = Vector3(p.x, gh(p.x, p.y), p.y)
+	world.add_child(beam_n)
+	var outer := StandardMaterial3D.new()
+	outer.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outer.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	outer.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	outer.cull_mode = BaseMaterial3D.CULL_DISABLED
+	outer.disable_fog = true
+	outer.albedo_color = Color(col, 0.0)
+	var inner := outer.duplicate() as StandardMaterial3D
+	inner.albedo_color = Color(1, 1, 1, 0.0)
+	var o := addm(cy(24, 24, 1400, 24, false), outer, 0, 700, 0, beam_n, false)
+	var i2 := addm(cy(7, 7, 1400, 16, false), inner, 0, 700, 0, beam_n, false)
+	var ring := addm(tor(34, 3, 40, 6), outer, 0, 2, 0, beam_n, false)
+	ring.scale = Vector3(1, 0.25, 1)
+	beam_m = [outer, inner, o, i2, ring]
+	# aufsteigende Lichtfunken
+	var c := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.0, 3.0)
+	q.material = _fire_m
+	c.mesh = q
+	c.amount = 90
+	c.lifetime = 1.4
+	c.local_coords = false
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	c.emission_ring_axis = Vector3.UP
+	c.emission_ring_radius = 26.0
+	c.emission_ring_inner_radius = 4.0
+	c.emission_ring_height = 6.0
+	c.direction = Vector3.UP
+	c.spread = 4
+	c.gravity = Vector3(0, 160, 0)
+	c.initial_velocity_min = 40
+	c.initial_velocity_max = 120
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(0.85, 1.0, 0.98, 1.0))
+	g2.set_color(1, Color(0.2, 0.95, 0.85, 0.0))
+	c.color_ramp = g2
+	beam_n.add_child(c)
+	# Figur aufleuchten lassen
+	beam_ov = StandardMaterial3D.new()
+	beam_ov.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_ov.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_ov.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beam_ov.albedo_color = Color(col, 0.0)
+	var ms: Array = []
+	_meshes(pm, ms, null)
+	for m in ms:
+		m.material_overlay = beam_ov
+	Sfx.play("beep")
+	Sfx.play_at(self, "heal", Vector3(p.x, 40, p.y), 1.0)
+	if hum:
+		hum.stop()
+
+func _beam_step(dt: float) -> void:
+	beam_t -= dt
+	var k := clampf(1.0 - beam_t / BEAM_T, 0.0, 1.0)
+	var col := Data.hexcol(0x6ff5e0)
+	var outer: StandardMaterial3D = beam_m[0]
+	var inner: StandardMaterial3D = beam_m[1]
+	# Säule fährt herunter und wird heller
+	var grow := smoothstep(0.0, 0.25, k)
+	outer.albedo_color = Color(col, 0.16 * grow + 0.14 * smoothstep(0.7, 1.0, k))
+	inner.albedo_color = Color(1, 1, 1, 0.3 * grow + 0.3 * smoothstep(0.7, 1.0, k))
+	(beam_m[2] as Node3D).scale = Vector3(1.0 + 0.15 * sin(t * 18.0), grow, 1.0 + 0.15 * sin(t * 18.0))
+	(beam_m[2] as Node3D).position.y = 1400 - 700 * grow
+	(beam_m[3] as Node3D).scale = Vector3(1, grow, 1)
+	(beam_m[3] as Node3D).position.y = 1400 - 700 * grow
+	(beam_m[4] as Node3D).scale = Vector3(1.0 + k * 0.8, 0.25, 1.0 + k * 0.8)
+	# Figur: leuchtet auf, hebt ab, wird schmal und verschwindet
+	beam_ov.albedo_color = Color(col.lerp(Color.WHITE, k), minf(0.95, k * 1.4))
+	jz = 60.0 * smoothstep(0.35, 1.0, k)
+	var sq := 1.0 - smoothstep(0.75, 0.97, k)
+	pm.scale = Vector3(maxf(0.02, sq), 1.0 + 0.6 * smoothstep(0.75, 1.0, k), maxf(0.02, sq))
+	post.material.set_shader_parameter("flash", smoothstep(0.82, 1.0, k) * 0.9)
+	# Ton und Vibration steigern sich
+	beam_bp -= dt
+	if beam_bp <= 0.0:
+		beam_bp = lerpf(0.3, 0.07, k)
+		Sfx.play("beep")
+		Sfx.rumble(0.15 + 0.5 * k, 0.1 + 0.6 * k, 70)
+	if beam_t <= 0.0:
+		pm.visible = false
+		end(true)
+
+## Ausgang als Maschine: Aufzug mit Gittertürmen, Seilrolle, Motorhaus, Warnlampen und
+## Steuerpult; Notluke als Bunkerluke mit Handrad. Farben und Bewuchs passend zum Gebiet.
+func _lift_mesh(L: Lift, gn: Node3D, metal: Material, dark: Material) -> void:
+	var biome: String = M.get("biome", "temperate")
+	var conc := mat({"snow": 0xa4a8ad, "desert": 0xb49e78, "jungle": 0x6c7262}.get(biome, 0x86827a), 0.9)
+	var paint := mat({"snow": 0xb8452e, "desert": 0xa8874a, "jungle": 0x6f7a3a}.get(biome, 0xc29a36), 0.55, 0.35)
+	var rust := mat(0x6e4430, 0.9, 0.2)
+	var steel := mat(0x4a4d50, 0.5, 0.7)
+	var yel := mat(0xe0b12b, 0.6)
+	var blk := mat(0x1e1d1b, 0.8)
+	var x := L.x
+	var z := L.y
+	var g := Node3D.new()
+	g.position = Vector3(x, 0, z)
+	gn.add_child(g)
+	var A := func(mesh: Mesh, m: Material, px: float, py: float, pz: float, cast := true) -> MeshInstance3D:
+		return addm(mesh, m, px, py, pz, g, cast)
+	if L.t == "luke":
+		# Betonkragen mit Warnstreifen
+		A.call(cy(40, 47, 10, 8), conc, 0, 5, 0)
+		for i in 16:
+			var a := i / 16.0 * TAU
+			var st: MeshInstance3D = A.call(bx(14, 1.2, 6), yel if i % 2 == 0 else blk, cos(a) * 36, 10.4, sin(a) * 36, false)
+			st.rotation.y = -a + PI / 2
+		# Stahlluke mit Rand, Handrad und Scharnier
+		A.call(cy(27, 29, 5, 20), steel, 0, 12, 0)
+		A.call(tor(28, 1.8, 24, 6), metal, 0, 14.5, 0)
+		var lid: MeshInstance3D = A.call(flat(sph(24, 16, 4, true)), steel, 0, 14.5, 0)
+		lid.scale = Vector3(1, 0.18, 1)
+		A.call(tor(11, 1.4, 20, 6), paint, 0, 22, 0)
+		for i in 4:
+			var sp: MeshInstance3D = A.call(bx(22, 1.6, 1.6), paint, 0, 22, 0)
+			sp.rotation.y = i * PI / 4
+		A.call(cy(3, 3, 4, 10), dark, 0, 21, 0)
+		A.call(bx(10, 7, 16), rust, -31, 14, 0)
+		A.call(cy(2.2, 2.2, 18, 8), metal, -34, 17, 0).rotation.x = PI / 2
+		# Lüftungsrohre mit Hauben
+		for q in [[28.0, -26.0], [24.0, 30.0]]:
+			A.call(cy(4, 4.5, 34, 10), rust, q[0], 17, q[1])
+			A.call(cy(7, 5, 5, 10), steel, q[0], 36, q[1])
+			A.call(tor(4.6, 0.8, 12, 4), dark, q[0], 26, q[1])
+		# Lampenmast
+		A.call(cy(1.8, 2.2, 56, 8), steel, -26, 28, -28)
+		A.call(tor(5.5, 0.7, 12, 4), dark, -26, 58, -28)
+		A.call(sph(4.5, 12, 8), L.bc, -26, 58, -28, false)
+		if biome == "snow":
+			A.call(flat(sph(30, 10, 3, true)), mat(0xf2f5f8, 0.9), 6, 10, 0).scale = Vector3(1.4, 0.12, 1.2)
+		_label(L.n, Vector3(x, 80 + gn.position.y, z))
+		return
+	# ---- Aufzug ----
+	# Fundament und Plattform mit Warnstreifen
+	A.call(cy(70, 76, 5, 8), conc, 0, 2.5, 0)
+	A.call(cy(56, 56, 2, 24), steel, 0, 5.5, 0)
+	for i in 28:
+		var a := i / 28.0 * TAU
+		var st: MeshInstance3D = A.call(bx(12, 1.4, 7), yel if i % 2 == 0 else blk, cos(a) * 63, 5.4, sin(a) * 63, false)
+		st.rotation.y = -a + PI / 2
+	for k in [-36.0, -18.0, 0.0, 18.0, 36.0]:
+		A.call(bx(104, 1.6, 2.2), dark, 0, 6.8, k)
+		A.call(bx(2.2, 1.6, 104), dark, k, 6.8, 0)
+	# Geländer an zwei Seiten
+	for sgn in [-1.0, 1.0]:
+		A.call(bx(3, 26, 3), paint, sgn * 50, 19, -50)
+		A.call(bx(3, 26, 3), paint, sgn * 50, 19, 50)
+		A.call(bx(2, 2, 100), paint, sgn * 50, 31, 0)
+		A.call(bx(2, 2, 100), paint, sgn * 50, 20, 0)
+	# Gittertürme an den Ecken
+	var TH := 160.0
+	for q in [[-50.0, -50.0], [50.0, -50.0], [-50.0, 50.0], [50.0, 50.0]]:
+		var cx: float = q[0]
+		var cz: float = q[1]
+		var o := 5.0
+		var rails := [Vector2(cx - o, cz - o), Vector2(cx + o, cz - o), Vector2(cx + o, cz + o), Vector2(cx - o, cz + o)]
+		for r in rails:
+			A.call(bx(2.4, TH + 6, 2.4), paint, r.x, TH / 2 + 7, r.y)
+		var yy := 14.0
+		var side := 0
+		while yy < TH:
+			var a2: Vector2 = rails[side % 4]
+			var b2: Vector2 = rails[(side + 1) % 4]
+			_seg(Vector3(a2.x, yy, a2.y), Vector3(b2.x, yy + 18, b2.y), 1.4, paint, g, false)
+			A.call(bx(o * 2, 1.4, 1.4) if side % 2 == 0 else bx(1.4, 1.4, o * 2), paint, cx, yy, cz, false)
+			yy += 18.0
+			side += 1
+		A.call(bx(o * 2 + 4, 3, o * 2 + 4), steel, cx, TH + 11, cz)
+		# Warnlampe mit Schutzkorb
+		A.call(sph(3.6, 12, 8), L.bc, cx, TH + 17, cz, false)
+		A.call(tor(4.2, 0.6, 12, 4), dark, cx, TH + 17, cz, false)
+	# Kopfträger, Seilrolle, Seile
+	for sgn in [-1.0, 1.0]:
+		A.call(bx(110, 6, 6), paint, 0, TH + 8, sgn * 50)
+		A.call(bx(6, 6, 110), paint, sgn * 50, TH + 8, 0)
+	A.call(bx(110, 7, 8), steel, 0, TH + 8, 0)
+	var wheel: MeshInstance3D = A.call(tor(15, 2.6, 24, 6), dark, 0, TH - 4, 0)
+	wheel.rotation.x = PI / 2
+	A.call(cy(3, 3, 10, 10), metal, 0, TH - 4, 0).rotation.x = PI / 2
+	for i in 4:
+		var sp: MeshInstance3D = A.call(bx(28, 1.6, 1.6), steel, 0, TH - 4, 0)
+		sp.rotation.z = i * PI / 4
+	for q in [[-36.0, -36.0], [36.0, -36.0], [-36.0, 36.0], [36.0, 36.0]]:
+		_seg(Vector3(q[0] * 0.15, TH - 6, q[1] * 0.15), Vector3(q[0], 8, q[1]), 0.9, blk, g, false)
+		A.call(cy(2.4, 2.4, 3, 8), steel, q[0], 8, q[1])
+	# Motorhaus mit Auspuff und Lüftergitter
+	A.call(bx(34, 20, 24), steel, -30, TH + 21, 0)
+	A.call(bx(35, 3, 25), paint, -30, TH + 28, 0)
+	A.call(bx(1, 10, 14), dark, -12.6, TH + 20, 0)
+	for k in [-4.0, 0.0, 4.0]:
+		A.call(bx(1.2, 1.2, 14), metal, -12, TH + 20 + k, 0)
+	A.call(cy(2.4, 2.4, 22, 8), rust, -42, TH + 40, -8)
+	A.call(cy(3.2, 2.4, 3, 8), dark, -42, TH + 52, -8)
+	# Steuerpult mit Bildschirm (zeigt den Zustand) und Kabel zur Plattform
+	A.call(bx(14, 34, 12), steel, 82, 17, 34)
+	var scr: MeshInstance3D = A.call(bx(1.4, 9, 9), L.mat, 75, 30, 34, false)
+	scr.rotation.z = 0.35
+	A.call(bx(15, 3, 13), paint, 82, 35, 34)
+	A.call(sph(1.6, 8, 6), L.bc, 76, 22, 30, false)
+	A.call(bx(3, 3, 3), mat(0xc83a2a, 0.6), 76, 22, 38)
+	_seg(Vector3(80, 2, 34), Vector3(60, 2, 22), 1.6, blk, g, false)
+	_seg(Vector3(60, 2, 22), Vector3(46, 10, 12), 1.6, blk, g, false)
+	# Kabeltrommel und Kisten daneben
+	var drum: MeshInstance3D = A.call(cy(9, 9, 8, 14), rust, -76, 9, 46)
+	drum.rotation.x = PI / 2
+	A.call(cy(5, 5, 9, 10), blk, -76, 9, 46).rotation.x = PI / 2
+	A.call(bx(16, 12, 14), mat(0x5a5a3a, 0.9), -80, 6, -46)
+	# Gebietsdetails
+	match biome:
+		"snow":
+			var sn := mat(0xf2f5f8, 0.9)
+			for sgn in [-1.0, 1.0]:
+				A.call(bx(112, 2.5, 8), sn, 0, TH + 12.5, sgn * 50)
+				A.call(bx(8, 2.5, 112), sn, sgn * 50, TH + 12.5, 0)
+			A.call(bx(36, 2.5, 26), sn, -30, TH + 31, 0)
+			A.call(flat(sph(30, 10, 3, true)), sn, 58, 8, -60).scale = Vector3(1.6, 0.25, 1.0)
+		"desert":
+			var sd := mat(0xd8bd88, 1.0)
+			for q in [[64.0, -40.0, 1.6], [-50.0, 66.0, 1.2], [-70.0, -30.0, 1.0]]:
+				A.call(flat(sph(26, 10, 3, true)), sd, q[0], 4, q[1]).scale = Vector3(q[2], 0.35, 1.0)
+		"jungle":
+			var vn := mat(0x3f6a2a, 0.9)
+			for q in [[-50.0, -50.0], [50.0, 50.0], [50.0, -50.0]]:
+				for k in 3:
+					var y0 := 30.0 + k * 40.0
+					_seg(Vector3(q[0] - 6, y0, q[1] - 6), Vector3(q[0] + 6, y0 + 34, q[1] + 6), 2.0, vn, g, false)
+				A.call(flat(sph(10, 8, 4)), vn, q[0], 12, q[1]).scale = Vector3(1.4, 0.8, 1.4)
+	_label(L.n, Vector3(x, TH + 60 + gn.position.y, z))
+
+## Echte Lichtflecken am Boden für die nächsten Suchscheinwerfer (wenige, wegen der Leistung)
+func _spots() -> void:
+	var n := 4 if hi else 2
+	if spots.is_empty():
+		for i in n:
+			var s := SpotLight3D.new()
+			s.shadow_enabled = false
+			s.light_energy = 0.0
+			s.spot_attenuation = 0.6
+			s.spot_angle_attenuation = 1.6
+			s.light_specular = 0.0
+			world.add_child(s)
+			spots.append(s)
+	var list: Array = []
+	for e in en:
+		if e.node and e.cone and e.hp > 0:
+			var d := dist_p(e)
+			if d < 1100.0:
+				list.append([d, e])
+	list.sort_custom(func(a, b): return a[0] < b[0])
+	for i in spots.size():
+		var s := spots[i]
+		if i >= list.size():
+			s.visible = false
+			continue
+		var e: Ent = list[i][1]
+		var pv: Node3D = e.cone.get_parent()
+		var ch: float = e.cone_m.get_shader_parameter("len")
+		var rr: float = (e.cone.mesh as CylinderMesh).bottom_radius
+		s.visible = true
+		s.global_transform = Transform3D(pv.global_basis.orthonormalized() * Basis(Vector3.RIGHT, -PI / 2), pv.global_position)
+		s.spot_range = ch * 1.5
+		s.spot_angle = rad_to_deg(atan(rr / ch)) * 1.1
+		var c: Color = e.cone_m.get_shader_parameter("col")
+		s.light_color = c
+		s.light_energy = (7.0 if e.st == "hunt" else 4.5) * (1.0 - smoothstep(800.0, 1100.0, float(list[i][0])))
+
 ## Trümmer und Wracks pro Bild bewegen
 func _debris(dt: float) -> void:
 	var keep: Array[Deb] = []
@@ -3656,6 +4069,14 @@ func _draw3d(dt: float) -> void:
 		cam.look_at(tgt, Vector3.UP)
 	var fv: float = (78.0 if vs.x < vs.y else 62.0) * (1 - cur_w().zoom * ads) * (1 + 0.08 * sp2)
 	cam.fov = fv
+	if beam_t > 0.0 or (over and beam_n != null):
+		# Hochbeamen: Kamera fährt zurück und kreist langsam um die Lichtsäule
+		var kb := clampf(1.0 - beam_t / BEAM_T, 0.0, 1.0)
+		var bc := beam_n.position
+		var a := PI + kb * 0.7
+		cam.position = bc + Vector3(cos(a) * (170.0 + 40.0 * kb), 95.0 + 70.0 * kb, sin(a) * (170.0 + 40.0 * kb))
+		cam.look_at(bc + Vector3(0, 40.0 + 50.0 * kb, 0), Vector3.UP)
+		cam.fov = 60.0
 	if shake > 0:
 		var k := shake * 0.35
 		cam.position += Vector3(rnd(-k, k), rnd(-k, k), rnd(-k, k))
@@ -3687,6 +4108,16 @@ func _draw3d(dt: float) -> void:
 	prun.set_air(jz / 5.0 if jv != 0.0 or jz > 0.0 else 0.0)
 	pm.rotation.y = -p.ang
 	prun.set_hit(p.hit > 0)
+	# Heilen: grüner Schimmer am Bildrand, grünes Leuchten der Figur, aufsteigende Funken
+	heal_fx = 1.0 if heal_t > 0 else maxf(0.0, heal_fx - dt * 2.0)
+	var hp2 := heal_fx * (0.75 + 0.25 * sin(t * 9.0))
+	post.material.set_shader_parameter("heal", hp2)
+	prun.body.set_shader_parameter("emission", Color(0.3, 1.0, 0.5))
+	prun.body.set_shader_parameter("emission_energy", hp2 * 0.28)
+	if heal_ps == null:
+		heal_ps = _heal_particles()
+		pm.add_child(heal_ps)
+	heal_ps.emitting = heal_t > 0
 	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + ((0.2 + 0.15 * maxf(0.0, sin(t * 6.5))) if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))
 	flash -= dt
 	mf.visible = flash > 0
@@ -3750,7 +4181,17 @@ func _draw3d(dt: float) -> void:
 			e.node.rotation.y = -e.fa
 		var col := 0xff2a1a if hunt else (0xffc21a if (e.st == "sus" or e.st == "search") else 0x5ad8ff)
 		e.em.emission = Data.hexcol(col)
-		e.cone_m.albedo_color = Color(Data.hexcol(col), 0.09 if hunt else 0.06)
+		e.cone_m.set_shader_parameter("col", Data.hexcol(col))
+		e.cone_m.set_shader_parameter("strength", 0.5 if hunt else 0.32)
+		# Scheinwerfer schwenkt beim Absuchen langsam hin und her
+		if e.cone:
+			var pv: Node3D = e.cone.get_parent()
+			var sw := 0.0
+			if e.st == "patrol":
+				sw = sin(t * 0.7 + e.x * 0.013) * 0.38
+			elif e.st == "search" or e.st == "sus":
+				sw = sin(t * 1.6 + e.y * 0.01) * 0.5
+			pv.rotation.y += (sw - pv.rotation.y) * minf(1.0, dt * 3.0)
 		# Treffer: Aufblitzen und Ruck
 		if e.hit > 0:
 			e.hit -= dt
@@ -3775,6 +4216,7 @@ func _draw3d(dt: float) -> void:
 				if e.t != "t":
 					var bd2: Node3D = e.legs[0]
 					bd2.rotation.x += 0.07 if e.t != "d" else sin(t * 5.0) * 0.12
+	_spots()
 	# Läufer
 	for h in hu:
 		if h.hp <= 0:

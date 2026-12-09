@@ -166,7 +166,7 @@ func _process(_dt: float) -> void:
 	var hpw := 130.0 if small else 180.0
 	hp_bg.custom_minimum_size.x = hpw
 	hp_bar.size = Vector2(hpw * clampf(p.hp / p.mx, 0, 1), 12)
-	hp_bar.color = Data.C_BAD if p.hp / p.mx < 0.3 else Data.C_OK
+	hp_bar.color = Color("#5fe08a").lerp(Color.WHITE, 0.3 + 0.3 * sin(raid.t * 9.0)) if raid.heal_t > 0 else (Data.C_BAD if p.hp / p.mx < 0.3 else Data.C_OK)
 	var stw: float = (110.0 if small else 150.0) * raid.sta_max / 100.0
 	st_bg.custom_minimum_size.x = stw
 	st_bar.size = Vector2(stw * raid.sta / raid.sta_max, 7)
@@ -389,7 +389,9 @@ func _draw() -> void:
 		draw_line(Vector2(cx.x + 8, cx.y), Vector2(cx.x + r, cx.y), lc, 2)
 		draw_line(Vector2(cx.x, cx.y + 8), Vector2(cx.x, cx.y + r), lc, 2)
 	if R.heal_t > 0:
-		draw_rect(Rect2(5, 5, vs.x - 10, vs.y - 10), Color(0.247, 0.816, 0.722, 0.45), false, 10)
+		var hk := 0.45 + 0.25 * sin(R.t * 9.0)
+		draw_rect(Rect2(5, 5, vs.x - 10, vs.y - 10), Color(0.33, 0.9, 0.45, hk), false, 10)
+		_txt(Vector2(vs.x / 2, vs.y * 0.68), "✚ HEILT", 18, Color(0.45, 1.0, 0.55, 0.9))
 	# Touch
 	if R.touch_ui():
 		if show_fire():

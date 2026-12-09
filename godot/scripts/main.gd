@@ -307,6 +307,11 @@ func _process(_dt: float) -> void:
 		_focus_shown = Sfx.pad_on
 		UI.show_focus(Sfx.pad_on)
 		hub.refresh()
+	if Sfx.pad_on and (not raid or raid.over or raid.paused):
+		UI.pulse(Time.get_ticks_msec() / 1000.0)
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo:
+			fo.queue_redraw()
 	if Sfx.pad_on and Sfx.pad_dev >= 0 and (not raid or raid.over or raid.paused):
 		var ry := Input.get_joy_axis(Sfx.pad_dev, JOY_AXIS_RIGHT_Y)
 		if absf(ry) > 0.2:

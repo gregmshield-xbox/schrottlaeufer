@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90023** · ein Spiel von **Nebelwand**
+Version **0.90024** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,13 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Hochbeamen beim Verlassen: Lichtsäule über dem Ausgang, die Figur leuchtet auf, hebt ab und verschwindet im Lichtblitz, die Kamera fährt dabei um die Säule
+- Ausgänge als Maschinen: Aufzüge mit vier Gittertürmen, Seilrolle, Seilen, Motorhaus, Warnlampen, Steuerpult mit Statusanzeige und Warnstreifen; Notluke als Bunkerluke mit Handrad, Lüftungsrohren und Lampe; Schnee, Sandverwehungen oder Ranken je nach Gebiet
+- Heilen grün: grüner Bildrand, grünes Leuchten der Figur, aufsteigende Lichtpunkte, „+12“-Anzeigen, grüner Lebensbalken
+- Suchscheinwerfer der Drohnen: weicher, nach vorn auslaufender Lichtkegel mit treibendem Staub, echter Lichtfleck am Boden, langsames Schwenken beim Absuchen
+- Drohnen steigen über Gebäude und weichen zu hohen Hindernissen aus
+- Menüauswahl mit dem Controller: heller, pulsierender Leuchtrahmen
+- Figuren: Aufhelllicht aus Kamerarichtung (kein Absaufen im Gegenlicht), Helm mit Krempe und Kinnriemen, Rucksack mit Deckel, Seitentaschen und Riemen, Gürtel mit Taschen und Holster
 - Treffer-Feedback: Schadenszahlen über dem Ziel (gelb = Überraschungstreffer ×1,5, rot = tödlich), getroffene Ernter blitzen auf und rucken, kurze Vibration bei jedem eigenen Treffer; eigener Schaden lässt Bild und Controller stärker wackeln, bei wenig Leben pocht ein Herzschlag im Controller und der rote Bildrand pulsiert
 - Schadensmodell der Ernter: mit sinkendem Leben fallen Panzerplatten ab, ab halbem Leben Rauch und Funken, ab einem Viertel schwarzer Rauch, Feuer, flackerndes Auge, Läufer und Koloss hinken; zerstörte Drohnen zerbrechen (Rotoren und Teile fliegen weg) und stürzen mit Rauchfahne ab, zerstörte Läufer und Koloss sacken zusammen, Türme knicken ein – alle bleiben als brennende Wracks liegen
 - Ziele markieren: LT halten und RB drücken (PC: F oder Mausrad-Klick) – das anvisierte Ziel bekommt 10 s eine Markierung, eine Infotafel zeigt Typ, Leben, Entfernung, Zustand, Waffe, Beute und einen Kampftipp; bei Läufern steht Freund oder Feind nur, wenn er sich schon verraten hat
