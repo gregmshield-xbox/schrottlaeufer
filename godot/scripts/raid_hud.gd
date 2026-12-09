@@ -250,7 +250,6 @@ func _draw() -> void:
 	var dt := minf(0.05, get_process_delta_time())
 	var p = R.p
 	var cx := vs / 2
-	draw_texture_rect(vig, Rect2(Vector2.ZERO, vs), false)
 	for c in R.crates:
 		if c.prog > 0 and not c.open:
 			var s: Dictionary = R.proj(c.x, 36, c.y)
@@ -299,11 +298,6 @@ func _draw() -> void:
 	R.dmg_list = keep
 	if R.dmg_f > 0:
 		R.dmg_f -= dt
-		var a: float = R.dmg_f * 1.1
-		for i in 6:
-			var k := i / 6.0
-			var m := vs * (0.5 - k * 0.08)
-			draw_rect(Rect2(cx - m - Vector2(4, 4), (m + Vector2(4, 4)) * 2), Color(1, 0.12, 0.08, a * 0.14), false, maxf(vs.x, vs.y) * 0.04)
 	for e in R.en + R.hu:
 		if e.mark <= 0 or e.hp <= 0:
 			continue

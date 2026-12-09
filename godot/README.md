@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90007** · ein Spiel von **Nebelwand**
+Version **0.90008** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,8 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
+
 - Echte App statt Webseite: läuft ohne Internet, schneller auf dem Handy
 - Android-Zurück-Taste: im Raid Pause, im Menü schließen
 - Wenn das Handy in den Hintergrund geht, pausiert der Raid automatisch
@@ -69,6 +71,7 @@ Neu in Godot:
 | `scripts/main.gd` | verbindet alles, Story-, Pause- und Ergebnisfenster |
 | `scripts/raid.gd` | der Raid: Welt, Ernter, Läufer, Waffen |
 | `scripts/raid_hud.gd` | Anzeigen im Raid |
+| `shaders/` | Toon-Look, Kontur, Himmel, Vignette (aus Aethervale übernommen) |
 | `assets/` | Schriften, Texturen, Logo, Töne und Musik |
 | `tests/` | automatische Tests (werden nicht mit exportiert) |
 

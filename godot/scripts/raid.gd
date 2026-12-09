@@ -103,7 +103,7 @@ class Ent:
 	var bc := 0
 	var say_t := 0
 	var lab: Label3D
-	var jm: StandardMaterial3D
+	var jm: ShaderMaterial
 	var px := 0.0
 	var py := 0.0
 	var wk := 0.0
@@ -213,6 +213,7 @@ var g_on := false
 var quit_arm := 0
 var unpause_t := 0.0
 var _fired_frame := false
+var _phit := false
 
 # Eingabe
 var mouse_d := Vector2.ZERO
@@ -227,7 +228,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var world: Node3D
 var pm: Node3D
-var pmat: StandardMaterial3D
+var pmat: ShaderMaterial
 var rig := {}
 var mf: MeshInstance3D
 var pl: OmniLight3D
@@ -235,6 +236,7 @@ var mast_l: StandardMaterial3D
 var gm: StandardMaterial3D
 var hum: AudioStreamPlayer3D
 var hud: Control
+var post: ColorRect
 var hi := true
 var _mats := {}
 var _bm_tr: BoxMesh
@@ -875,6 +877,10 @@ func _pad() -> Dictionary:
 	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.3 or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER) or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
 	return {"lx": l.x, "ly": l.y, "rx": signf(r.x) * r.x * r.x * 1.2 + r.x * 0.2, "ry": signf(r.y) * r.y * r.y * 1.1 + r.y * 0.2,
 		"fire": fire, "ads": Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.3}
+
+static func _lin(c: Color) -> Vector3:
+	var l := c.srgb_to_linear()
+	return Vector3(l.r, l.g, l.b)
 
 static func _dz(x: float, y: float, d: float) -> Vector2:
 	var m := hyp(x, y)
@@ -1540,15 +1546,35 @@ func end(ok: bool, why := "") -> void:
 	ended.emit(ok, "Entkommen" if ok else why, txt)
 
 # ---------- 3D-Aufbau ----------
-func mat(col: int, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
-	var key := "%x_%.2f_%.2f" % [col, rough, metal]
+## Gemalter Toon-Look aus Aethervale. fig = Figur mit feiner Kontur.
+func mat(col: int, rough := 0.85, metal := 0.0, fig := false) -> ShaderMaterial:
+	var key := "%x_%.2f_%.2f_%s" % [col, rough, metal, fig]
 	if _mats.has(key):
 		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Data.hexcol(col)
-	m.roughness = rough
-	m.metallic = metal
+	var m := toon(Data.hexcol(col), 0.0 if fig else 0.6, metal)
+	if fig:
+		m.next_pass = _outline
 	_mats[key] = m
+	return m
+
+static var _toon_sh: Shader
+static var _toon2_sh: Shader
+var _outline: ShaderMaterial
+
+func toon(col: Color, paint := 0.6, metal := 0.0, double := false) -> ShaderMaterial:
+	if _toon_sh == null:
+		_toon_sh = load("res://shaders/toon.gdshader")
+		_toon2_sh = load("res://shaders/toon_double.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = _toon2_sh if double else _toon_sh
+	m.set_shader_parameter("albedo", col)
+	m.set_shader_parameter("paint", paint)
+	m.set_shader_parameter("metal_sheen", metal * 0.8)
+	return m
+
+func fig(col: int, metal := 0.0) -> ShaderMaterial:
+	var m := toon(Data.hexcol(col), 0.0, metal)
+	m.next_pass = _outline
 	return m
 
 func glow(col: int, energy := 1.6) -> StandardMaterial3D:
@@ -1609,7 +1635,7 @@ static func flat(m: PrimitiveMesh) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-func inst(mesh: Mesh, m: StandardMaterial3D, list: Array, cast: bool) -> void:
+func inst(mesh: Mesh, m: ShaderMaterial, list: Array, cast: bool) -> void:
 	if list.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -1626,8 +1652,8 @@ func inst(mesh: Mesh, m: StandardMaterial3D, list: Array, cast: bool) -> void:
 		mm.set_instance_color(i, Data.hexcol(q.c) if q.has("c") else Color.WHITE)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var mt := m.duplicate() as StandardMaterial3D
-	mt.vertex_color_use_as_albedo = true
+	var mt := m.duplicate() as ShaderMaterial
+	mt.set_shader_parameter("use_vertex_color", true)
 	mi.material_override = mt
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast and hi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(mi)
@@ -1667,38 +1693,53 @@ func _build3d() -> void:
 	# Umgebung
 	env = Environment.new()
 	var sky := Sky.new()
-	var sm := PhysicalSkyMaterial.new()
-	sm.turbidity = M.sky[0]
-	sm.rayleigh_coefficient = M.sky[1]
-	sm.mie_coefficient = 0.005
-	sm.mie_eccentricity = 0.82
-	sm.ground_color = Data.hexcol(M.fog[0])
-	sm.energy_multiplier = 1.0
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/sky.gdshader")
+	var bg := Data.hexcol(M.bg)
+	var fogc := Data.hexcol(M.fog[0])
+	var top := Color.from_hsv(bg.h, minf(bg.s * 1.4 + 0.15, 0.55), bg.v * 0.8)
+	var hor := fogc.lerp(bg, 0.35).lightened(0.08)
+	var sun_c := Data.hexcol(M.sun.col)
+	sm.set_shader_parameter("top_color", _lin(top))
+	sm.set_shader_parameter("horizon_color", _lin(hor))
+	sm.set_shader_parameter("sun_color", _lin(sun_c))
+	sm.set_shader_parameter("sun_dir", SUN.normalized())
+	sm.set_shader_parameter("night", 0.45 if el < 0.06 else 0.0)
 	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# Umgebungslicht aus dem Himmel: weiche, gemalte Schatten (wie Aethervale)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.55
 	env.ambient_light_color = Data.hexcol(M.hemi[0]).lerp(Data.hexcol(M.hemi[1]), 0.35)
-	env.ambient_light_energy = M.hemi[2] * 0.9
+	env.ambient_light_energy = 0.55 + M.hemi[2] * 0.45 + (0.35 if el < 0.25 else 0.0) + (0.35 if el < 0.06 else 0.0)
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = M.exp * 1.1
+	env.tonemap_exposure = M.exp * 0.9
 	env.fog_enabled = true
-	env.fog_light_color = Data.hexcol(M.fog[0])
+	env.fog_light_color = hor.lerp(top, 0.15)
 	env.fog_density = M.fog[1] * M.fog[1] * 700.0
-	env.fog_sky_affect = 0.25
-	env.fog_aerial_perspective = 0.0
+	env.fog_sky_affect = 0.0
+	env.fog_aerial_perspective = 0.45
+	env.fog_sun_scatter = 0.25
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.18
+	env.adjustment_saturation = 1.15
 	if hi:
 		env.glow_enabled = true
-		env.glow_intensity = 0.7
-		env.glow_bloom = 0.05
-		env.glow_hdr_threshold = 0.95
+		env.glow_intensity = 0.55
+		env.glow_strength = 1.1
+		env.glow_bloom = 0.04
+		env.glow_hdr_threshold = 1.1
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Data.hexcol(M.sun.col)
-	sun.light_energy = M.sun.i * 0.62
+	sun.light_energy = M.sun.i * 0.52
+	sun.light_angular_distance = 0.8
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 750.0 if hi else 450.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if hi else DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -1706,6 +1747,18 @@ func _build3d() -> void:
 	add_child(sun)
 	sun.look_at_from_position(SUN * 1000.0, Vector3.ZERO, Vector3.UP)
 	RenderingServer.directional_shadow_atlas_set_size(4096 if (hi and not Data.touch_dev) else 2048, true)
+	var pl_layer := CanvasLayer.new()
+	pl_layer.layer = 1
+	add_child(pl_layer)
+	post = ColorRect.new()
+	post.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post.material = ShaderMaterial.new()
+	post.material.shader = load("res://shaders/vignette.gdshader")
+	post.material.set_shader_parameter("warmth", {3: 0.5, 5: -0.35, 4: -0.15, 1: 0.15}.get(int(Data.S.map), 0.0))
+	pl_layer.add_child(post)
+	_outline = ShaderMaterial.new()
+	_outline.shader = load("res://shaders/outline.gdshader")
 	cam = Camera3D.new()
 	cam.near = 3
 	cam.far = 9000
@@ -1713,17 +1766,17 @@ func _build3d() -> void:
 	add_child(cam)
 	cam.current = true
 	# Boden
-	var grm := StandardMaterial3D.new()
-	grm.albedo_texture = tex("res://assets/textures/ground.png")
-	grm.uv1_scale = Vector3(6, 6, 6)
-	grm.roughness = 1.0
-	grm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var grm := toon(Color.WHITE, 0.8)
+	grm.set_shader_parameter("use_tex", true)
+	grm.set_shader_parameter("albedo_tex", tex("res://assets/textures/ground.png"))
+	grm.set_shader_parameter("tex_scale", Vector2(6, 6))
+	grm.set_shader_parameter("rim_strength", 0.0)
 	var pmesh := PlaneMesh.new()
 	pmesh.size = Vector2(W, W)
 	addm(pmesh, grm, W / 2, 0, W / 2, null, false)
-	var om := grm.duplicate() as StandardMaterial3D
-	om.uv1_scale = Vector3(40, 40, 40)
-	om.albedo_color = Data.hexcol(0xd8d0bc)
+	var om := grm.duplicate() as ShaderMaterial
+	om.set_shader_parameter("tex_scale", Vector2(40, 40))
+	om.set_shader_parameter("albedo", Data.hexcol(0xd8d0bc))
 	var po := PlaneMesh.new()
 	po.size = Vector2(16000, 16000)
 	addm(po, om, W / 2, -1.5, W / 2, null, false)
@@ -1749,20 +1802,17 @@ func _build3d() -> void:
 	# Gebäude und Wracks
 	var fmats := []
 	for i in 3:
-		var fm := StandardMaterial3D.new()
-		fm.albedo_texture = tex("res://assets/textures/facade_%d.png" % ri(0, 3))
-		fm.albedo_color = Data.hexcol(M.fac[i])
-		fm.uv1_triplanar = true
-		fm.uv1_world_triplanar = true
-		fm.uv1_scale = Vector3(1.0 / 130.0, -1.0 / 120.0, 1.0 / 130.0)
-		fm.roughness = 0.95
+		var fm := toon(Data.hexcol(M.fac[i]), 0.5)
+		fm.set_shader_parameter("use_tex", true)
+		fm.set_shader_parameter("tex_world", true)
+		fm.set_shader_parameter("albedo_tex", tex("res://assets/textures/facade_%d.png" % ri(0, 3)))
+		fm.set_shader_parameter("tex_scale", Vector2(1.0 / 130.0, 1.0 / 120.0))
 		fmats.append(fm)
-	var roof := StandardMaterial3D.new()
-	roof.albedo_texture = tex("res://assets/textures/roof.png")
-	roof.uv1_triplanar = true
-	roof.uv1_world_triplanar = true
-	roof.uv1_scale = Vector3(1.0 / 130.0, 1.0 / 130.0, 1.0 / 130.0)
-	roof.roughness = 1.0
+	var roof := toon(Color.WHITE, 0.6)
+	roof.set_shader_parameter("use_tex", true)
+	roof.set_shader_parameter("tex_world", true)
+	roof.set_shader_parameter("albedo_tex", tex("res://assets/textures/roof.png"))
+	roof.set_shader_parameter("tex_scale", Vector2(1.0 / 130.0, 1.0 / 130.0))
 	var rust := mat(0x9a5a32, 0.7, 0.3)
 	var dark := mat(0x3a3631, 0.8, 0.4)
 	var car_cols := [0x6f8a8c, 0xa4553a, 0xc9b48a, 0x59614e, 0x8c3f2f]
@@ -1816,7 +1866,7 @@ func _build3d() -> void:
 			addm(bx(14, 1, 16), rust, 10, 21.2, 4, g, false)
 			continue
 		var h := w.hgt
-		var mt: StandardMaterial3D = pick(fmats)
+		var mt: ShaderMaterial = pick(fmats)
 		addm(bx(w.w, h, w.h), mt, cxw, h / 2, czw)
 		addm(bx(w.w + 0.6, 0.8, w.h + 0.6), roof, cxw, h + 0.4, czw, null, false)
 		addm(bx(w.w + 3, 5, w.h + 3), rust, cxw, round(h / 60) * 30 + 2, czw, null, false)
@@ -1955,18 +2005,16 @@ func _build_player() -> void:
 	world.add_child(pm)
 	var up := Node3D.new()
 	pm.add_child(up)
-	var skin := mat(0xc69c7d, 0.7)
-	pmat = StandardMaterial3D.new()
-	pmat.albedo_color = Data.hexcol(0xa8834a)
-	pmat.roughness = 0.9
+	var skin := fig(0xc69c7d)
+	pmat = fig(0xa8834a)
 	var jacket := pmat
-	var pants := mat(0x4a4a3f, 0.9)
-	var boot := mat(0x2c2620, 0.8)
-	var vest := mat(0x55603f, 0.85)
-	var helm := mat(0xb9b2a0, 0.5, 0.15)
-	var glove := mat(0x2e2a25, 0.8)
-	G.gun = mat(0x262626, 0.35, 0.65)
-	G.wood = mat(0x7a4a2a, 0.7)
+	var pants := fig(0x4a4a3f)
+	var boot := fig(0x2c2620)
+	var vest := fig(0x55603f)
+	var helm := fig(0xb9b2a0, 0.4)
+	var glove := fig(0x2e2a25)
+	G.gun = fig(0x262626, 0.8)
+	G.wood = fig(0x7a4a2a)
 	for side in [["l", -3.4], ["r", 3.4]]:
 		var hip := Node3D.new()
 		hip.position = Vector3(0, 26, side[1])
@@ -1985,9 +2033,9 @@ func _build_player() -> void:
 	var torso := addm(cy(6.6, 5.2, 15, 18), jacket, 0, 36, 0, up)
 	torso.scale = Vector3(0.82, 1, 1.3)
 	addm(cy(6.1, 5.6, 7, 18), vest, 0.3, 32, 0, up).scale = Vector3(0.9, 1, 1.32)
-	addm(bx(1.2, 6, 5), mat(0x3e4530), 5.2, 33, -2.8, up)
-	addm(bx(1.2, 6, 5), mat(0x3e4530), 5.2, 33, 2.8, up)
-	addm(tor(3.4, 1.4), mat(0xa8352a, 0.9), 0, 43.2, 0, up)
+	addm(bx(1.2, 6, 5), fig(0x3e4530), 5.2, 33, -2.8, up)
+	addm(bx(1.2, 6, 5), fig(0x3e4530), 5.2, 33, 2.8, up)
+	addm(tor(3.4, 1.4), fig(0xa8352a), 0, 43.2, 0, up)
 	addm(cy(1.8, 2, 3), skin, 0.4, 44.6, 0, up)
 	var head := Node3D.new()
 	head.position = Vector3(0.6, 48.6, 0)
@@ -1995,12 +2043,12 @@ func _build_player() -> void:
 	addm(sph(4.3), skin, 0, 0, 0, head).scale = Vector3(1, 1.08, 0.95)
 	addm(bx(1.4, 1.6, 1.4), skin, 4.2, -0.6, 0, head)
 	addm(sph(4.9, 18, 12, true), helm, -0.2, 0.6, 0, head)
-	addm(tor(4.6, 0.55, 24, 6), mat(0x3a352e), 0, 0.9, 0, head)
+	addm(tor(4.6, 0.55, 24, 6), fig(0x3a352e), 0, 0.9, 0, head)
 	for z in [-1.6, 1.6]:
 		addm(cy(1.2, 1.2, 1.4, 12), glow(0xff8a2a, 2.0), 4.3, 1.9, z, head, false).rotation.z = PI / 2
-	addm(bx(9, 15, 12), mat(0x6a5a3e, 0.9), -8, 36.5, 0, up)
-	addm(bx(3, 10, 8), mat(0x5a4c34), -12.8, 34, 0, up)
-	addm(cy(3.4, 3.4, 14), mat(0x8a3b2a, 0.95), -8.5, 45.8, 0, up).rotation.x = PI / 2
+	addm(bx(9, 15, 12), fig(0x6a5a3e), -8, 36.5, 0, up)
+	addm(bx(3, 10, 8), fig(0x5a4c34), -12.8, 34, 0, up)
+	addm(cy(3.4, 3.4, 14), fig(0x8a3b2a), -8.5, 45.8, 0, up).rotation.x = PI / 2
 	rig.ar = _arm(up, 6.6, 0.1, 0.45, 1.45, jacket, glove)
 	rig.al = _arm(up, -6.6, 0.71, -0.79, 0.32, jacket, glove)
 	var gg := Node3D.new()
@@ -2059,7 +2107,7 @@ func _build_gun() -> void:
 			C.call(1.3, 20, 13, 0.8, 0); B.call(12, 3.6, 2.8, 1, -0.6, 0); B.call(7, 2.6, 3, 9, -1.6, 0, wd)
 			B.call(9, 3.6, 2.6, -8, -1.2, 0, wd); B.call(2.2, 4, 2, -1, -3.6, 0)
 		_:
-			C.call(0.7, 22, 18, 1, 0); B.call(14, 3.4, 2.4, 2, 0, 0); C.call(1.6, 10, 4, 4.4, 0, mat(0x1d2a30, 0.3, 0.7))
+			C.call(0.7, 22, 18, 1, 0); B.call(14, 3.4, 2.4, 2, 0, 0); C.call(1.6, 10, 4, 4.4, 0, fig(0x1d2a30, 0.9))
 			B.call(10, 3.6, 2.4, -9, -0.8, 0, wd); B.call(2.2, 4, 2, -1, -3.4, 0)
 	mf.position = Vector3(8 + w.mz, 34.1, 2.2)
 	pl.position = Vector3(10 + w.mz, 35, 2.2)
@@ -2084,15 +2132,13 @@ func _crate_mesh(c: Crate) -> void:
 func _human_mesh(h: Ent) -> void:
 	var g := Node3D.new()
 	var cl := h.cl
-	h.jm = StandardMaterial3D.new()
-	h.jm.albedo_color = Data.hexcol(cl[0])
-	h.jm.roughness = 0.85
+	h.jm = fig(cl[0])
 	var jacket := h.jm
-	var pants := mat(cl[1], 0.9)
-	var helm := mat(cl[2], 0.5)
-	var skin := mat(cl[3], 0.7)
-	var dk := mat(0x2c2620)
-	var gun := mat(0x262626, 0.4, 0.6)
+	var pants := mat(cl[1], 0.9, 0.0, true)
+	var helm := mat(cl[2], 0.5, 0.2, true)
+	var skin := mat(cl[3], 0.7, 0.0, true)
+	var dk := mat(0x2c2620, 0.85, 0.0, true)
+	var gun := mat(0x262626, 0.4, 0.8, true)
 	h.legs = []
 	for z in [-3.4, 3.4]:
 		var hip := Node3D.new()
@@ -2108,11 +2154,11 @@ func _human_mesh(h: Ent) -> void:
 		h.legs.append(hip)
 	addm(cy(5.4, 5.8, 6, 12), pants, 0, 27, 0, g).scale = Vector3(0.85, 1, 1.25)
 	addm(cy(6.4, 5.2, 15, 14), jacket, 0, 35.5, 0, g).scale = Vector3(0.82, 1, 1.3)
-	addm(bx(9, 14, 11), mat(cl[4], 0.9), -8, 36, 0, g)
+	addm(bx(9, 14, 11), mat(cl[4], 0.9, 0.0, true), -8, 36, 0, g)
 	addm(cy(1.8, 2, 3, 8), skin, 0.4, 44.4, 0, g)
 	addm(sph(4.3, 14, 10), skin, 0.6, 48.4, 0, g).scale = Vector3(1, 1.08, 0.95)
 	addm(sph(4.9, 14, 10, true), helm, 0.4, 49, 0, g)
-	addm(bx(1.2, 1.6, 5.4), mat(0x1d2224, 0.3, 0.5), 4.6, 49.2, 0, g, false)
+	addm(bx(1.2, 1.6, 5.4), mat(0x1d2224, 0.3, 0.8, true), 4.6, 49.2, 0, g, false)
 	for q in [[6.4, 0.45, 0.1, 1.45], [-6.4, -0.79, 0.71, 0.32]]:
 		var sh := Node3D.new()
 		sh.position = Vector3(0.4, 41, q[0])
@@ -2143,9 +2189,9 @@ func _human_mesh(h: Ent) -> void:
 func _enemy_mesh(e: Ent) -> void:
 	var g := Node3D.new()
 	var wk := e.t == "w"
-	var white := mat(0xe9e5dc, 0.35, 0.25)
-	var grey := mat(0x3a3d42, 0.5, 0.6)
-	var orange := mat(0xff6a1a, 0.5)
+	var white := mat(0xe9e5dc, 0.35, 0.5, true)
+	var grey := mat(0x3a3d42, 0.5, 0.7, true)
+	var orange := mat(0xff6a1a, 0.5, 0.0, true)
 	e.em = glow(0xffb14d, 2.2)
 	# Sichtkegel
 	var pivot := Node3D.new()
@@ -2282,7 +2328,11 @@ func _draw3d(dt: float) -> void:
 	rig.up.position.y -= cr * 8.3
 	pm.position = Vector3(p.x, absf(sin(ph)) * 0.9 * mo * (1 - cr * 0.6), p.y)
 	pm.rotation.y = -p.ang
-	pmat.albedo_color = Data.hexcol(0xff5a4d if p.hit > 0 else 0xa8834a)
+	var phit := p.hit > 0
+	if phit != _phit:
+		_phit = phit
+		pmat.set_shader_parameter("albedo", Data.hexcol(0xff5a4d if phit else 0xa8834a))
+	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + (0.25 if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))
 	flash -= dt
 	mf.visible = flash > 0
 	pl.light_energy = 2.5 if flash > 0 else 0.0
@@ -2353,8 +2403,8 @@ func _draw3d(dt: float) -> void:
 		h.legs[1].get_meta("kn").rotation.z = -(0.06 + 0.8 * maxf(0, cos(h.wk)) * on2)
 		h.node.position = Vector3(h.x, absf(sin(h.wk)) * 0.8 * on2, h.y)
 		h.node.rotation.y = -h.fa
-		h.jm.emission_enabled = h.hit > 0
-		h.jm.emission = Data.hexcol(0x661111)
+		h.jm.set_shader_parameter("emission", Data.hexcol(0x661111))
+		h.jm.set_shader_parameter("emission_energy", 1.0 if h.hit > 0 else 0.0)
 		var key := h.disp if h.rev else "?"
 		if h.lk != key:
 			h.lk = key

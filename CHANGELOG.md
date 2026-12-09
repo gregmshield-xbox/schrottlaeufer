@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90008
+- Godot-Fassung: Grafik an Aethervale angepasst (Toon-Schattierung mit Lichtkante, Verlaufs-Himmel, Himmelslicht, Kontrast und Sättigung, Dunst, Vignette mit Treffer-Rot, Konturen an Figuren)
+
 ## 0.90007
 - Godot-Fassung im Ordner `godot/`: das komplette Spiel als Godot-4.7-Projekt, bereit für den Export als Android-App
 - Töne, Musik und Texturen als Dateien; Android-Zurück-Taste; Pause, wenn die App in den Hintergrund geht
