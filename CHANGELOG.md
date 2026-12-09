@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90016
+- Godot-Fassung: Gegenstände überarbeitet und auf echte Größe gebracht – Autowracks (1940er-Limousinen), Güterwaggons auf den Gleisen (Normalspur), Holzkisten und Metallkoffer, Ölfässer, Felsen, Büsche, Grasbüschel, drei Baumarten inklusive toter Bäume
+
 ## 0.90015
 - Godot-Fassung: neue Gegner – Geschützturm bewacht Kisten (Salven aus vier Schüssen) und Koloss als Bossgegner (sechs Beine, Hauptkanone, Fünfersalven, Stoßwelle, Lebensbalken, große Beute); Läufer-Beine bewegen sich jetzt beim Gehen
 

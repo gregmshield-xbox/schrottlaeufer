@@ -7,6 +7,7 @@ signal ended(ok: bool, title: String, txt: String)
 signal pause_req(on: bool)
 
 const W := 2200.0
+const RAILS := [420.0, 760.0, 1440.0, 1780.0]
 const TS := {"langsam": 0.7, "normal": 1.0, "schnell": 1.45}
 
 # ---------- Datentypen ----------
@@ -19,6 +20,7 @@ class Wall:
 	var car := false
 	var wagon := false
 	var mast := false
+	var tip := 0
 
 class Crate:
 	var x := 0.0
@@ -421,13 +423,25 @@ func _place_cars(count: int, tries: int, wagon: bool) -> void:
 		w.car = true
 		w.wagon = wagon
 		if wagon:
-			w.x = rnd(80, W - 200); w.y = rnd(80, W - 200)
-			w.w = 34.0 if v else 124.0; w.h = 124.0 if v else 34.0; w.hgt = 46
+			# Güterwagen 7,2 x 2,25 x 2,9 m, auf den Gleisen oder umgekippt daneben
+			if M.get("rails", false):
+				var rz: float = pick(RAILS)
+				w.x = rnd(100, W - 300); w.w = 200.0
+				if randf() < 0.2:
+					w.tip = 1 if randf() < 0.5 else -1
+					w.h = 82.0; w.hgt = 64.0
+					w.y = rz + 34.0 if w.tip > 0 else rz - 34.0 - 82.0
+				else:
+					w.h = 62.0; w.hgt = 80.0; w.y = rz - 31.0
+			else:
+				w.x = rnd(80, W - 300); w.y = rnd(80, W - 300)
+				w.w = 62.0 if v else 200.0; w.h = 200.0 if v else 62.0; w.hgt = 80
 		else:
-			w.x = rnd(80, W - 140); w.y = rnd(80, W - 140)
-			w.w = 28.0 if v else 62.0; w.h = 62.0 if v else 28.0; w.hgt = 32
+			# Autowrack 4,2 x 1,7 x 1,5 m
+			w.x = rnd(80, W - 200); w.y = rnd(80, W - 200)
+			w.w = 46.0 if v else 116.0; w.h = 116.0 if v else 46.0; w.hgt = 40
 		var mind := 170.0 if wagon else 150.0
-		var gap := 50.0 if wagon else 40.0
+		var gap := 40.0 if wagon else 40.0
 		var bad := hyp(w.x - p.x, w.y - p.y) < mind or hyp(w.x - gen.x, w.y - gen.y) < mind
 		for l in lifts:
 			if hyp(w.x - l.x, w.y - l.y) < mind:
@@ -1886,7 +1900,7 @@ func inst(mesh: Mesh, m: ShaderMaterial, list: Array, cast: bool) -> void:
 		var s: float = q.get("s", 1.0)
 		b = b.scaled(Vector3(q.get("sx", s), q.get("sy", s), q.get("sz", s)))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(q.x, q.get("y", 0.0) + gh(q.x, q.z), q.z)))
-		mm.set_instance_color(i, Data.hexcol(q.c) if q.has("c") else Color.WHITE)
+		mm.set_instance_color(i, (q.c if q.c is Color else Data.hexcol(q.c)) if q.has("c") else Color.WHITE)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	var mt := m.duplicate() as ShaderMaterial
@@ -1921,6 +1935,43 @@ func free_spots(n: int, r: float) -> Array:
 func tex(path: String) -> Texture2D:
 	return load(path)
 
+## Toon-Material für Gegenstände mit Vertex-Farben, etwas verschmutzt
+var _pmat: ShaderMaterial
+func _prop_mat() -> ShaderMaterial:
+	if _pmat == null:
+		_pmat = toon(Color.WHITE, 0.5, 0.1)
+		_pmat.set_shader_parameter("use_vertex_color", true)
+		_pmat.set_shader_parameter("grime", 0.7)
+		_pmat.set_shader_parameter("grime_h", 60.0)
+		_pmat.set_shader_parameter("desat", 0.1)
+	return _pmat
+
+## Liste zufällig auf mehrere Varianten verteilen
+func _inst_var(meshes: Array, m: ShaderMaterial, list: Array, cast: bool) -> void:
+	var parts := []
+	for i in meshes.size():
+		parts.append([])
+	for q in list:
+		parts[randi() % meshes.size()].append(q)
+	for i in meshes.size():
+		inst(meshes[i], m, parts[i], cast)
+
+## Bäume: Kiefern, Laubbäume und tote Bäume
+var _tree_meshes: Array = []
+func _trees(list: Array, cast: bool) -> void:
+	if _tree_meshes.is_empty():
+		_tree_meshes = [[Props.pine(0.5), Props.pine(3.3)], [Props.broadleaf(1.1), Props.broadleaf(5.2)], [Props.dead_tree(2.0), Props.dead_tree(6.6)]]
+	var lists := [[], [], []]
+	for q in list:
+		var r := randf()
+		var k := 0 if r < 0.45 else (1 if r < 0.78 else 2)
+		var g := rnd(0.85, 1.08)
+		lists[k].append({"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.85, 1.25), "ry": rnd(0, 6.28), "c": Color(minf(1.0, g * rnd(0.95, 1.05)), minf(1.0, g), minf(1.0, g * rnd(0.92, 1.02)))})
+	var tm := _prop_mat().duplicate()
+	tm.set_shader_parameter("grime", 0.0)
+	for k in 3:
+		_inst_var(_tree_meshes[k], tm, lists[k], cast)
+
 ## Zerbombte Häuser (Ruins) für Block w; Schutt sammelt sich in rub.
 var _ruin_mat: ShaderMaterial
 
@@ -1942,9 +1993,8 @@ func _ruin_block(w, gn: Node3D, rub: Dictionary) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gn.add_child(mi)
 	# Schutt am Blockrand und innen (nur Optik)
-	if not rub.has("r"):
-		rub["r"] = []
-		rub["s"] = []
+	rub.get_or_add("r", [])
+	rub.get_or_add("s", [])
 	var rc := [0x6e6a62, 0x7d776c, 0x5e5850, 0x7a5a48, 0x6a5040]
 	var gy := gn.position.y
 	for q in r.extra_rubble:
@@ -2088,35 +2138,31 @@ func _build3d() -> void:
 			addm(sph(6, 12, 8), mast_l, cxw, 508, czw, gn, false)
 			continue
 		if w.wagon:
-			var g := Node3D.new()
-			g.position = Vector3(cxw, gh(cxw, czw), czw)
-			g.rotation.y = 0.0 if w.w > w.h else PI / 2
-			world.add_child(g)
-			var wm := mat(pick([0x8a3f2f, 0x3d6a7a, 0x6a6a3a, 0x9a7a4a]), 0.8, 0.35)
-			addm(bx(118, 34, 30), wm, 0, 27, 0, g)
-			var x := -50.0
-			while x <= 50:
-				addm(bx(2.5, 34, 31), dark, x, 27, 0, g, false)
-				x += 20
-			addm(bx(124, 5, 32), dark, 0, 8, 0, g)
-			for xx in [-44.0, 44.0]:
-				for zz in [-13.0, 13.0]:
-					var wh := addm(cy(6, 6, 4, 12), dark, xx, 6, zz, g)
-					wh.rotation.x = PI / 2
+			var mi := MeshInstance3D.new()
+			mi.mesh = Props.wagon()
+			mi.material_override = _prop_mat()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.add_child(mi)
+			if w.tip != 0:
+				mi.position = Vector3(cxw, gh(cxw, czw) + 33, w.y + 2 if w.tip > 0 else w.y + w.h - 2)
+				mi.rotation = Vector3(PI / 2 * w.tip, rnd(-0.03, 0.03), 0)
+			else:
+				mi.position = Vector3(cxw, gh(cxw, czw) + 3, czw)
+				mi.rotation.y = 0.0 if w.w > w.h else PI / 2
 			continue
 		if w.car:
-			var g := Node3D.new()
-			g.position = Vector3(cxw, gh(cxw, czw), czw)
-			g.rotation.y = rnd(-0.12, 0.12) if w.w > w.h else PI / 2 + rnd(-0.12, 0.12)
-			world.add_child(g)
-			var body := mat(pick(car_cols), 0.75, 0.35)
-			addm(bx(58, 14, 26), body, 0, 14, 0, g)
-			addm(bx(30, 12, 22), body, -4, 27, 0, g)
-			addm(bx(31, 7, 23), mat(0x1d2224, 0.3, 0.5), -4, 28, 0, g)
-			for q in [[-18, -13], [18, -13], [-18, 13], [18, 13]]:
-				var wh := addm(cy(7, 7, 5, 12), dark, q[0], 7, q[1], g)
-				wh.rotation.x = PI / 2
-			addm(bx(14, 1, 16), rust, 10, 21.2, 4, g, false)
+			var res := Props.car()
+			var mi := MeshInstance3D.new()
+			mi.mesh = res[0]
+			mi.material_override = _prop_mat()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.add_child(mi)
+			mi.position = Vector3(cxw, gh(cxw, czw) - float(res[3]), czw)
+			var yaw := (0.0 if w.w > w.h else PI / 2) + rnd(-0.07, 0.07) + (PI if randf() < 0.5 else 0.0)
+			mi.basis = Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(float(res[1]) + rnd(-0.02, 0.02), 0, float(res[2])))
+			# Glassplitter und Schutt daneben
+			for k in ri(1, 3):
+				bld.get_or_add("r", []).append({"x": cxw + rnd(-60, 60), "z": czw + rnd(-35, 35), "y": 0.0, "s": rnd(0.25, 0.5), "sy": rnd(0.1, 0.2), "ry": rnd(0, 3), "c": pick([0x3a3836, 0x5e5850])})
 			continue
 		var h := w.hgt
 		_ruin_block(w, gn, bld)
@@ -2134,39 +2180,62 @@ func _build3d() -> void:
 		var sl := []
 		for z in [420.0, 760.0, 1440.0, 1780.0]:
 			var segs := []
-			for o in [-9.0, 9.0]:
+			for o in [-20.0, 20.0]:
 				var sx := 22.0
 				while sx < W:
-					segs.append({"x": sx, "z": z + o, "y": 1.5})
+					segs.append({"x": sx, "z": z + o, "y": 3.2})
 					sx += 44
-			inst(bx(44.5, 3, 2.5), rm, segs, false)
+			inst(bx(44.5, 3.4, 2.2), rm, segs, false)
 			var x := 10.0
 			while x < W:
-				sl.append({"x": x, "z": z, "y": 0.8})
+				sl.append({"x": x, "z": z + rnd(-1.5, 1.5), "y": 0.8, "ry": rnd(-0.04, 0.04), "c": pick([0x4a3a2c, 0x54443a, 0x3f342a])})
 				x += 22
-		inst(bx(6, 1.6, 30), mat(0x4a3a2c), sl, false)
+		inst(bx(7, 2.4, 70), mat(0xffffff), sl, false)
 	# Pflanzen, Felsen, Fässer
 	var hiN := 1.0 if hi else 0.5
-	inst(cy(0, 2.6, 13, 3), mat(0xffffff, 1.0), free_spots(int(1500 * hiN * M.veg), 5).map(func(q): return {"x": q.x, "z": q.z, "y": 6.0, "s": rnd(0.7, 1.6), "ry": rnd(0, 3), "c": pick(M.grass)}), false)
+	var pm := _prop_mat()
+	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
+	var grs := [Props.grass(0.3), Props.grass(1.7), Props.grass(4.1)]
+	_inst_var(grs, gm2, free_spots(int(1500 * hiN * M.veg), 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
 	var bl := free_spots(roundi(90 * M.veg) + 30, 26).map(func(q):
 		var sc := rnd(1.1, 1.9)
-		return {"x": q.x, "z": q.z, "y": 9 * sc, "s": sc, "sy": sc * rnd(0.85, 1.1), "ry": rnd(0, 3), "c": pick([0x56652f, 0x66733a, 0x4c5a2b])})
+		return {"x": q.x, "z": q.z, "y": -1.0, "s": sc, "sy": sc * rnd(0.8, 1.05), "ry": rnd(0, 6.28), "c": pick([0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])})
 	for q in bl:
 		bushes.append({"x": q.x, "y": q.z, "r": 13 * q.s})
-	inst(flat(sph(13, 8, 5)), mat(0xffffff, 1.0), bl, true)
-	var tr := free_spots(M.trees, 48)
-	var half := roundi(M.trees / 2.0)
-	var cyp := tr.slice(0, half)
-	var rnd2 := tr.slice(half)
-	inst(cy(3, 5, 40, 6), mat(0x5a4631), tr.map(func(q): return {"x": q.x, "z": q.z, "y": 20.0}), true)
-	inst(flat(cy(0, 16, 110, 8)), mat(0xffffff, 1.0), cyp.map(func(q): return {"x": q.x, "z": q.z, "y": 85.0, "s": rnd(0.8, 1.25), "c": pick([0x3f5228, 0x4a5e2e])}), true)
-	inst(flat(sph(34, 8, 5)), mat(0xffffff, 1.0), rnd2.map(func(q):
-		var s := rnd(0.8, 1.3)
-		return {"x": q.x, "z": q.z, "y": 62.0, "s": s, "sy": s * rnd(0.7, 0.9), "c": pick([0x5c6d33, 0x6b7a3c, 0x748040])}), true)
-	inst(flat(sph(12, 6, 3)), mat(0xffffff, 0.95), free_spots(M.rocks, 14).map(func(q):
-		var s := rnd(0.6, 2)
-		return {"x": q.x, "z": q.z, "y": 3.0, "s": s, "sy": s * rnd(0.4, 0.9), "ry": rnd(0, 3), "rx": rnd(0, 0.4), "c": pick([0x8a8578, 0x9b9484, 0x777168])}), true)
-	inst(cy(7, 7, 20, 14), mat(0xffffff, 0.6, 0.4), free_spots(M.barrels, 10).map(func(q): return {"x": q.x, "z": q.z, "y": 10.0, "ry": rnd(0, 3), "c": pick([0x9a4a2a, 0x3d6a7a, 0x6a6a3a, 0xb08a3a])}), true)
+	_inst_var([Props.bush(0.0), Props.bush(2.2), Props.bush(4.4)], pm, bl, true)
+	_trees(free_spots(M.trees, 48), true)
+	var rocks := [Props.rock(1.0), Props.rock(7.3), Props.rock(13.9)]
+	var rl := []
+	for q in free_spots(M.rocks, 14):
+		var s := rnd(0.5, 1.8)
+		rl.append({"x": q.x, "z": q.z, "y": -s * 2.5, "s": s, "sy": s * rnd(0.6, 1.0), "ry": rnd(0, 6.28), "rx": rnd(-0.2, 0.2), "c": pick([0x8a8578, 0x9b9484, 0x777168, 0x86806f])})
+		for k in ri(0, 3):
+			var ss := s * rnd(0.2, 0.4)
+			rl.append({"x": q.x + rnd(-24, 24) * s, "z": q.z + rnd(-24, 24) * s, "y": -ss * 2.0, "s": ss, "ry": rnd(0, 6.28), "c": pick([0x8a8578, 0x777168])})
+	_inst_var(rocks, pm, rl, true)
+	# Fässer: einzeln oder in Gruppen, manche umgefallen
+	var bm := Props.barrel()
+	var stand := []
+	var lie := []
+	var bcol := [0x7a3a24, 0x3d5a66, 0x5a5a38, 0x8a6a2a, 0x4a4a46, 0x6a2e22]
+	for q in free_spots(M.barrels, 12):
+		var col: int = pick(bcol)
+		var n := ri(1, 3)
+		for k in n:
+			var bx2: float = q.x + (0.0 if k == 0 else rnd(-20, 20))
+			var bz2: float = q.z + (0.0 if k == 0 else rnd(-20, 20))
+			var c2: int = col if randf() < 0.7 else pick(bcol)
+			if randf() < 0.25:
+				lie.append({"x": bx2, "z": bz2, "y": 8.0, "rz": PI / 2, "ry": rnd(0, 6.28), "c": c2})
+			else:
+				stand.append({"x": bx2, "z": bz2, "y": 0.0, "ry": rnd(0, 6.28), "rx": rnd(-0.04, 0.04), "c": c2})
+	var bmat := _prop_mat().duplicate()
+	bmat.set_shader_parameter("metal_sheen", 0.3)
+	bmat.set_shader_parameter("grime_h", 40.0)
+	inst(bm, bmat, stand, true)
+	if lie.size() > 0:
+		# liegend: Achse waagerecht, Basis entlang -x verschoben
+		inst(bm, bmat, lie.map(func(q): return {"x": q.x - 12.0 * cos(q.ry), "z": q.z + 12.0 * sin(q.ry), "y": 8.0, "rz": PI / 2, "ry": q.ry, "c": q.c}), true)
 	# Bäume und Felsen auf den Hügeln rund um das Gebiet
 	if terrain:
 		var ot := []
@@ -2181,20 +2250,15 @@ func _build3d() -> void:
 			if d < 90 or d > 1400:
 				continue
 			if randf() < 0.3:
-				orc.append({"x": x, "z": z, "y": 2.0, "s": rnd(1.2, 3.5), "sy": rnd(0.5, 1.0), "ry": rnd(0, 3), "c": pick([0x8a8578, 0x9b9484, 0x777168])})
+				orc.append({"x": x, "z": z, "y": -4.0, "s": rnd(1.2, 3.5), "sy": rnd(0.5, 1.0), "ry": rnd(0, 3), "c": pick([0x8a8578, 0x9b9484, 0x777168])})
 			else:
 				ot.append({"x": x, "z": z})
-		var half_o := ot.size() / 2
-		inst(cy(3, 5, 40, 6), mat(0x5a4631), ot.map(func(q): return {"x": q.x, "z": q.z, "y": 20.0}), hi)
-		inst(flat(cy(0, 16, 110, 8)), mat(0xffffff, 1.0), ot.slice(0, half_o).map(func(q): return {"x": q.x, "z": q.z, "y": 85.0, "s": rnd(0.8, 1.4), "c": pick([0x3f5228, 0x4a5e2e])}), hi)
-		inst(flat(sph(34, 8, 5)), mat(0xffffff, 1.0), ot.slice(half_o).map(func(q):
-			var s := rnd(0.8, 1.4)
-			return {"x": q.x, "z": q.z, "y": 62.0, "s": s, "sy": s * rnd(0.7, 0.9), "c": pick([0x5c6d33, 0x6b7a3c, 0x748040])}), hi)
-		inst(flat(sph(12, 6, 3)), mat(0xffffff, 0.95), orc, hi)
+		_trees(ot, hi)
+		_inst_var(rocks, pm, orc, hi)
 	# Kisten
 	G.lid = bx(32, 4, 24)
 	G.cb = bx(30, 18, 22)
-	G.cs = bx(31, 3, 23)
+	G.cs = bx(30.8, 1.4, 22.8)
 	G.cN = mat(0x5e6b3a, 0.6, 0.35)
 	G.cR = mat(0x3d5f78, 0.5, 0.45)
 	G.sN = mat(0xe0b12b, 0.5)
@@ -2349,10 +2413,13 @@ func _crate_mesh(c: Crate) -> void:
 		addm(cy(2.5, 4, 6, 8), G.sack, 0, 16, 0, g)
 		c.st = addm(tor(3.6, 0.9, 12, 6), glow(0xf5c51a, 2.0), 0, 18, 0, g, false)
 	else:
-		var m: Material = G.cR if c.rare else G.cN
-		addm(G.cb, m, 0, 9, 0, g)
-		c.st = addm(G.cs, G.sR if c.rare else G.sN, 0, 12, 0, g, false)
-		c.lid = addm(G.lid, m, 0, 20, 0, g)
+		if not G.has("crb"):
+			G.crb = [Props.crate_body(false), Props.crate_body(true)]
+			G.crl = [Props.crate_lid(false), Props.crate_lid(true)]
+		var k := 1 if c.rare else 0
+		addm(G.crb[k], _prop_mat(), 0, 0, 0, g)
+		c.st = addm(G.cs, G.sR if c.rare else G.sN, 0, 12.2, 0, g, false)
+		c.lid = addm(G.crl[k], _prop_mat(), 0, 20, 0, g)
 	c.node = g
 
 func _human_mesh(h: Ent) -> void:
