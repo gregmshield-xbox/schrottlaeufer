@@ -79,6 +79,8 @@ class Ent:
 	var cone_m: StandardMaterial3D
 	var legs: Array = []
 	var rot: Array = []
+	var burst := 0
+	var aim: Node3D
 	# Läufer
 	var disp := ""
 	var n := ""
@@ -384,6 +386,29 @@ func _setup() -> void:
 	for i in M.dr + M.wk:
 		var q := spot(520, sp)
 		en.append(mk(q, "w" if i < M.wk else "d"))
+	# Geschütztürme bewachen Kisten
+	for i in M.get("tu", 0):
+		var q := spot(520, sp)
+		for tr in 60:
+			var c: Crate = crates[randi() % crates.size()]
+			var a := rnd(0, TAU)
+			var cand := Vector2(c.x + cos(a) * rnd(60, 110), c.y + sin(a) * rnd(60, 110))
+			if cand.distance_to(sp) > 480 and cand.x > 60 and cand.y > 60 and cand.x < W - 60 and cand.y < W - 60 and not in_wall(cand.x, cand.y, 40):
+				q = cand
+				break
+		var tu := mk(q, "t")
+		tu.fa = rnd(0, TAU)
+		tu.tx = tu.fa
+		en.append(tu)
+	# Koloss weit weg vom Start
+	if M.get("boss", false):
+		var q := spot(900, sp)
+		for tr in 200:
+			var cand := spot(900, sp)
+			if not in_wall(cand.x, cand.y, 80):
+				q = cand
+				break
+		en.append(mk(q, "b"))
 	_spawn_humans(sp)
 
 func _place_cars(count: int, tries: int, wagon: bool) -> void:
@@ -427,11 +452,22 @@ func mk(q: Vector2, ty: String) -> Ent:
 	e.h = 44.0 if ty == "w" else rnd(dh[0], dh[1])
 	e.th = rnd(dh[0], dh[1])
 	e.hp = 130.0 if ty == "w" else 32.0
-	e.mx = e.hp
 	e.cd = rnd(0.5, 1.5)
 	e.spd = 60.0 if ty == "w" else 95.0
 	e.r = 26.0 if ty == "w" else 16.0
+	if ty == "t":
+		# Geschützturm: steht fest, schwenkt und feuert Salven
+		e.h = 34.0; e.hp = 110.0; e.spd = 0.0; e.r = 20.0
+		e.tx = e.fa
+	elif ty == "b":
+		# Koloss: schwerer sechsbeiniger Läufer
+		e.h = 86.0; e.hp = 700.0; e.spd = 30.0; e.r = 46.0
+	e.mx = e.hp
 	return e
+
+## Kopfhöhe für Anzeigen über dem Ernter
+static func top_h(e) -> float:
+	return {"w": 40.0, "t": 34.0, "b": 78.0}.get(e.t, 30.0)
 
 func _spawn_humans(sp: Vector2) -> void:
 	var n: int = [3, 4, 4, 5, 5, 6][int(Data.S.map)]
@@ -664,7 +700,7 @@ func reveal(h: Ent) -> void:
 func see_p(e: Ent, d: float, PH: float, moving: bool, bush: bool) -> float:
 	if bush and p.crouch and d > 55:
 		return 0.0
-	var rng: float = (380.0 if e.t == "d" else 330.0) * M.get("vis", 1.0) * (0.6 if p.crouch else 1.0) * (0.5 if bush else 1.0) * (1.0 if moving else 0.8)
+	var rng: float = {"d": 380.0, "t": 460.0, "b": 430.0}.get(e.t, 330.0) * M.get("vis", 1.0) * (0.6 if p.crouch else 1.0) * (0.5 if bush else 1.0) * (1.0 if moving else 0.8)
 	if e.st == "hunt":
 		rng *= 1.5
 	var d3 := hyp(d, e.h - PH)
@@ -672,7 +708,7 @@ func see_p(e: Ent, d: float, PH: float, moving: bool, bush: bool) -> float:
 		return 0.0
 	if e.st != "hunt" and d > 45:
 		var a := absf(wrapa(atan2(p.y - e.y, p.x - e.x) - e.fa))
-		if a > (0.8 if e.t == "d" else 0.62):
+		if a > {"d": 0.8, "t": 0.55, "b": 0.85}.get(e.t, 0.62):
 			return 0.0
 	if not los(e.x, e.y, e.h, p.x, p.y, PH):
 		return 0.0
@@ -1177,8 +1213,13 @@ func step(dt: float) -> void:
 							hm_k = 0.4
 							Sfx.rumble(0.4, 0.3, 90)
 							kills += 1
-							var k := 2 if e.t == "w" else (1 if randf() < 0.5 else 0)
-							var el := 3 if e.t == "w" else 0
+							var k: int = {"w": 2, "t": 1, "b": 6}.get(e.t, 1 if randf() < 0.5 else 0)
+							var el: int = {"w": 3, "t": 2, "b": 8}.get(e.t, 0)
+							if e.t == "b":
+								fx(e.x, e.y - 40, "Koloss zerstört!", "#f5c51a")
+								for i in 4:
+									spark(e.x + rnd(-40, 40), e.y + rnd(-40, 40), 0xff7a2a, 20, e.h + rnd(-40, 30))
+								Sfx.rumble(0.9, 1.0, 600)
 							pouch.k += k
 							pouch.e += el
 							if k:
@@ -1315,13 +1356,20 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		e.h += clampf(e.th - e.h, -80 * dt, 80 * dt)
 		push_o(e, e.r, e.h)
 		fa_t = to_p if (hunt or e.st == "sus") else (e.fa + dt * 2 if e.st == "search" else atan2(e.vy, e.vx))
+	elif e.t == "t":
+		if hunt or e.st == "sus" or e.st == "search":
+			fa_t = to_p
+		else:
+			fa_t = e.tx + sin(t * 0.55 + e.x * 0.01) * 1.1
 	else:
 		var tx := e.x
 		var ty := e.y
 		var sf := 0.0
+		var x_before := e.x
+		var y_before := e.y
 		if hunt:
 			var dd := maxf(1.0, hyp(P0.x - e.x, P0.y - e.y))
-			var k := 1.0 if dd > 120 else -0.6
+			var k := (1.0 if dd > 120 else -0.6) if e.t == "w" else (1.0 if dd > 230 else -0.4)
 			tx = e.x + (P0.x - e.x) / dd * k * 50; ty = e.y + (P0.y - e.y) / dd * k * 50; sf = 1.15; fa_t = to_p
 		elif e.st == "sus":
 			fa_t = to_p
@@ -1347,12 +1395,47 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			push_o(e, e.r)
 			if e.st == "patrol" and absf(ox - e.x) + absf(oy - e.y) > 0.5:
 				e.tx = e.x; e.ty = e.y
-	e.fa += clampf(wrapa(fa_t - e.fa), -3 * dt, 3 * dt)
+		# Geschwindigkeit für die Gang-Animation
+		e.vx = (e.x - x_before) / maxf(dt, 0.001)
+		e.vy = (e.y - y_before) / maxf(dt, 0.001)
+		# Koloss: Stoßwelle im Nahkampf
+		if e.t == "b":
+			e.ot -= dt
+			if hunt and d < 125 and e.ot <= 0:
+				e.ot = 3.5
+				p.hp -= 22
+				p.hit = 0.25
+				if prun:
+					prun.hit()
+				dmg_list.append({"x": e.x, "y": e.y, "t": 1.6})
+				for i in 10:
+					var a := i / 10.0 * TAU
+					spark(e.x + cos(a) * 70, e.y + sin(a) * 70, 0xffb14d, 4, 6)
+				fx(p.x, p.y, "Stoßwelle!", "#ff5a4d")
+				Sfx.play_at(self, "boom", Vector3(e.x, 10, e.y), 0.8)
+				if Sfx.pad_on:
+					Sfx.rumble(0.7, 0.8, 300)
+	var turn: float = {"t": 1.8, "b": 1.1}.get(e.t, 3.0)
+	e.fa += clampf(wrapa(fa_t - e.fa), -turn * dt, turn * dt)
 	if hunt and e.vis > 0:
 		e.cd -= dt
-		if e.cd <= 0 and hyp(d, e.h - 30) < 500:
-			Sfx.play_at(self, "enemy_w" if e.t == "w" else "enemy_d", Vector3(e.x, e.h, e.y), 0.9)
-			if e.t == "w":
+		var reach := 620.0 if e.t == "b" else (560.0 if e.t == "t" else 500.0)
+		if e.cd <= 0 and hyp(d, e.h - 30) < reach:
+			Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.9)
+			if e.t == "t":
+				# Salve aus vier Schüssen, dann Pause
+				shoot_at(e, p, 0, 560, 8)
+				e.burst += 1
+				if e.burst >= 4:
+					e.burst = 0
+					e.cd = 2.3
+				else:
+					e.cd = 0.16
+			elif e.t == "b":
+				for i in [-2, -1, 0, 1, 2]:
+					shoot_at(e, p, i * 18, 460, 12)
+				e.cd = 2.4
+			elif e.t == "w":
 				for i in [-1, 0, 1]:
 					shoot_at(e, p, i * 16, 430, 11)
 				e.cd = 2
@@ -1372,10 +1455,10 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			e.fa = atan2(e.htg.y - e.y, e.htg.x - e.x)
 			e.cd -= dt
 			if e.cd <= 0:
-				shoot_at(e, e.htg, 0, 430, 9.0 if e.t == "w" else 6.0)
+				shoot_at(e, e.htg, 0, 430, {"w": 9.0, "t": 8.0, "b": 12.0}.get(e.t, 6.0))
 				e.cd = rnd(1.4, 2.2)
 				if dist_p(e) < 600:
-					Sfx.play_at(self, "enemy_w" if e.t == "w" else "enemy_d", Vector3(e.x, e.h, e.y), 0.7)
+					Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.7)
 
 func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 	var d := maxf(1.0, dist_p(h))
@@ -2432,6 +2515,126 @@ func _walker_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
 		e.legs.append(hip)
 		i += 1
 
+## Ernter-Geschützturm: Dreibein mit Ankerplatte, drehbarer Panzerkopf mit
+## Sensorauge und langem Doppellauf, gelber Kühlkanister hinten. Etwa 2,1 m hoch.
+func _turret_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
+	var gy := -e.h
+	# Ankerplatte und Dreibein
+	addm(cy(20, 23, 4, 6), dk, 0, gy + 2, 0, g)
+	for i in 3:
+		var a := i / 3.0 * TAU + 0.5
+		var foot := Vector3(cos(a) * 26, gy + 1, sin(a) * 26)
+		_seg(Vector3(cos(a) * 6, -6, sin(a) * 6), foot, 4.5, grey, g)
+		addm(cy(3, 4.5, 3, 8), dk, foot.x, foot.y + 1, foot.z, g)
+		addm(sph(3.2, 8, 6), yel, cos(a) * 6, -6, sin(a) * 6, g)
+	addm(cy(7, 9, -gy - 4, 10), grey, 0, gy / 2 - 2, 0, g)
+	addm(tor(9, 1.4, 16, 5), orange, 0, -4, 0, g, false)
+	# Kopf (dreht sich)
+	var hd: Node3D = e.aim
+	addm(bx(26, 16, 22), dk, 0, 0, 0, hd)
+	var top := addm(bx(28, 5, 24), white, -1, 9, 0, hd)
+	top.rotation.z = -0.12
+	var fr := addm(bx(8, 14, 24), white, 12, 1, 0, hd)
+	fr.rotation.z = 0.35
+	for zz in [-1.0, 1.0]:
+		var sp := addm(bx(22, 12, 3), white, -2, 1, zz * 12.5, hd)
+		sp.rotation.x = zz * 0.18
+	var eh := addm(cy(5.5, 6, 4, 14), dk, 15, 3, 0, hd)
+	eh.rotation.z = PI / 2
+	var lens := addm(cy(4.2, 4.2, 1.2, 14), e.em, 17.4, 3, 0, hd, false)
+	lens.rotation.z = PI / 2
+	for zz in [-3.2, 3.2]:
+		var bar := addm(cy(1.5, 1.5, 34, 8), dk, 28, -4, zz, hd)
+		bar.rotation.z = PI / 2
+	addm(bx(6, 5, 10), grey, 44, -4, 0, hd)
+	var can := addm(cy(4.5, 4.5, 16, 10), yel, -16, 4, 0, hd)
+	can.rotation.x = PI / 2
+	addm(sph(2.2, 8, 6), glow(0xff8a2a, 2.0), -21, 4, 0, hd, false)
+	_seg(Vector3(-8, 11, -6), Vector3(-12, 26, -8), 1.2, dk, hd, false)
+	e.legs = [hd]
+
+## Koloss: sechsbeiniger schwerer Ernter, etwa 5 m hoch. Großer Panzerrumpf,
+## Sensorkopf mit Hauptauge, Hauptkanone oben, zwei Armgeschütze, drei Glutkern-
+## Behälter hinten, rot glühender Kern unter dem Bauch, Beine mit gelben Gelenken.
+func _boss_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
+	var body := Node3D.new()
+	g.add_child(body)
+	addm(bx(104, 34, 66), dk, 0, 0, 0, body)
+	var p1 := addm(bx(96, 10, 74), white, -4, 21, 0, body)
+	p1.rotation.z = 0.05
+	var p2 := addm(bx(40, 10, 70), white, -46, 12, 0, body)
+	p2.rotation.z = -0.4
+	for zz in [-1.0, 1.0]:
+		var sp := addm(bx(84, 26, 5), white, 0, 4, zz * 36, body)
+		sp.rotation.x = zz * 0.22
+		addm(bx(80, 3, 6), orange, 0, -7, zz * 38, body, false)
+	var hump := addm(flat(sph(30, 7, 3, true)), white, -10, 25, 0, body)
+	hump.scale = Vector3(1.3, 0.55, 1.0)
+	# Kopf
+	var head := Node3D.new()
+	head.position = Vector3(52, 4, 0)
+	body.add_child(head)
+	addm(bx(30, 26, 40), grey, 6, 0, 0, head)
+	var visor := addm(bx(18, 7, 44), white, 12, 14, 0, head)
+	visor.rotation.z = -0.3
+	var eh := addm(cy(12, 13, 8, 18), dk, 22, 2, 0, head)
+	eh.rotation.z = PI / 2
+	var lens := addm(cy(9.5, 9.5, 1.6, 18), e.em, 26.5, 2, 0, head, false)
+	lens.rotation.z = PI / 2
+	for q in [[-11, 11], [-11, -11], [12, 13], [12, -13]]:
+		var sl := addm(cy(2.4, 2.4, 1.4, 8), e.em, 22.5, q[0] * 0.6, q[1], head, false)
+		sl.rotation.z = PI / 2
+	# Hauptkanone oben
+	var tur := Node3D.new()
+	tur.position = Vector3(14, 34, 0)
+	body.add_child(tur)
+	addm(cy(14, 17, 12, 10), grey, 0, 0, 0, tur)
+	addm(bx(26, 10, 22), white, 4, 8, 0, tur)
+	var bar := addm(cy(3.6, 3.6, 70, 10), dk, 46, 5, 0, tur)
+	bar.rotation.z = PI / 2
+	addm(cy(5, 5, 10, 10), dk, 80, 5, 0, tur).rotation.z = PI / 2
+	# Armgeschütze
+	for zz in [-1.0, 1.0]:
+		var pod := Node3D.new()
+		pod.position = Vector3(30, -10, zz * 44)
+		body.add_child(pod)
+		addm(bx(30, 16, 14), grey, 0, 0, 0, pod)
+		addm(bx(26, 4, 16), white, -1, 9, 0, pod)
+		for yy in [-4.0, 0.0, 4.0]:
+			var b := addm(cy(1.8, 1.8, 24, 8), dk, 25, yy, 0, pod)
+			b.rotation.z = PI / 2
+	# Glutkern-Behälter hinten
+	for zz in [-20.0, 0.0, 20.0]:
+		var core := addm(cy(9, 9, 30, 12), yel, -56, 20, zz, body)
+		core.rotation.z = PI / 2 - 0.35
+		addm(sph(4, 10, 8), glow(0xff8a2a, 2.4), -70, 15, zz, body, false)
+	# glühender Kern unter dem Bauch
+	addm(sph(13, 14, 10), glow(0xff3a1a, 2.6), 0, -20, 0, body, false)
+	addm(tor(15, 2.5, 18, 6), dk, 0, -20, 0, body)
+	# sechs Beine
+	e.legs = [body]
+	var i := 0
+	for xx in [34.0, 0.0, -34.0]:
+		for sz in [1.0, -1.0]:
+			var hip := Node3D.new()
+			hip.position = Vector3(xx, -6, sz * 30)
+			g.add_child(hip)
+			var fx: float = xx * 0.35
+			var knee := Vector3(fx, 44, sz * 54)
+			var foot := Vector3(fx * 1.6, -80, sz * 72)
+			addm(sph(10, 10, 8), yel, 0, 0, 0, hip)
+			_seg(Vector3.ZERO, knee, 11, grey, hip)
+			_seg(Vector3(0, 4, sz * 3), knee + Vector3(0, 4, 0), 6, white, hip)
+			addm(sph(8.5, 10, 8), yel, knee.x, knee.y, knee.z, hip)
+			_seg(knee, foot, 9, white, hip)
+			_seg(knee + Vector3(0, -6, sz * 4), knee.lerp(foot, 0.5) + Vector3(0, 0, sz * 4), 13, white, hip)
+			_seg(knee + Vector3(0, -12, sz * 2), foot + Vector3(0, 16, -sz * 2), 4, dk, hip)
+			addm(cy(5, 10, 7, 8), dk, foot.x, foot.y + 3, foot.z, hip)
+			hip.set_meta("ph", 0.0 if (i % 2 == 0) == (xx != 0.0) else PI)
+			hip.set_meta("sz", sz)
+			e.legs.append(hip)
+			i += 1
+
 func _enemy_mesh(e: Ent) -> void:
 	var g := Node3D.new()
 	var wk := e.t == "w"
@@ -2440,11 +2643,16 @@ func _enemy_mesh(e: Ent) -> void:
 	var orange := mat(0xff6a1a, 0.5, 0.0, true)
 	e.em = glow(0xffb14d, 2.2)
 	# Sichtkegel
+	e.aim = g
+	if e.t == "t":
+		e.aim = Node3D.new()
+		e.aim.position.y = 4.0
+		g.add_child(e.aim)
 	var pivot := Node3D.new()
-	pivot.position = Vector3(38.0, 11.0, 0) if wk else Vector3(e.r * 0.95, -1.0, 0)
-	pivot.rotation.z = (PI / 2 - 0.12) if wk else 0.95
-	g.add_child(pivot)
-	var ch := 220.0 if wk else 200.0
+	pivot.position = {"w": Vector3(38.0, 11.0, 0), "t": Vector3(22.0, 2.0, 0), "b": Vector3(80.0, 6.0, 0)}.get(e.t, Vector3(e.r * 0.95, -1.0, 0))
+	pivot.rotation.z = (PI / 2 - 0.12) if e.t != "d" else 0.95
+	e.aim.add_child(pivot)
+	var ch: float = {"w": 220.0, "t": 260.0, "b": 260.0}.get(e.t, 200.0)
 	e.cone_m = StandardMaterial3D.new()
 	e.cone_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	e.cone_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -2453,7 +2661,7 @@ func _enemy_mesh(e: Ent) -> void:
 	e.cone_m.disable_fog = true
 	e.cone_m.albedo_color = Color(Data.hexcol(0x5ad8ff), 0.06)
 	var cmi := MeshInstance3D.new()
-	cmi.mesh = cy(0, 46.0 if wk else 62.0, ch, 20, false)
+	cmi.mesh = cy(0, {"w": 46.0, "t": 40.0, "b": 80.0}.get(e.t, 62.0), ch, 20, false)
 	cmi.material_override = e.cone_m
 	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cmi.position.y = -ch / 2
@@ -2462,6 +2670,10 @@ func _enemy_mesh(e: Ent) -> void:
 	var dk := mat(0x24272b, 0.5, 0.75, true)
 	if wk:
 		_walker_mesh(e, g, white, grey, orange, yel, dk)
+	elif e.t == "t":
+		_turret_mesh(e, g, white, grey, orange, yel, dk)
+	elif e.t == "b":
+		_boss_mesh(e, g, white, grey, orange, yel, dk)
 	else:
 		_drone_mesh(e, g, white, grey, orange, yel, dk)
 	world.add_child(g)
@@ -2566,12 +2778,17 @@ func _draw3d(dt: float) -> void:
 		if e.node == null:
 			_enemy_mesh(e)
 		var hunt := e.st == "hunt"
-		var mv := clampf(hyp(e.vx, e.vy) / 60.0, 0.0, 1.0)
-		if e.t == "w":
-			e.node.position = Vector3(e.x, 44 + gh(e.x, e.y), e.y)
-			var ph2 := t * 6.5
+		var mv := clampf(hyp(e.vx, e.vy) / (60.0 if e.t == "d" else maxf(e.spd * 0.9, 1.0)), 0.0, 1.0)
+		if e.t == "t":
+			e.node.position = Vector3(e.x, e.h + gh(e.x, e.y), e.y)
+			e.node.rotation.y = 0.0
+			e.aim.rotation.y = -e.fa
+			e.aim.rotation.z = -0.06 if hunt else 0.0
+		elif e.t == "w" or e.t == "b":
+			e.node.position = Vector3(e.x, e.h + gh(e.x, e.y), e.y)
+			var ph2 := t * (6.5 if e.t == "w" else 3.4)
 			var body: Node3D = e.legs[0]
-			body.position.y = absf(sin(ph2)) * 1.6 * mv
+			body.position.y = absf(sin(ph2)) * (1.6 if e.t == "w" else 3.0) * mv
 			body.rotation.z = (-0.06 if hunt else 0.0) + sin(ph2 * 2.0) * 0.015 * mv
 			for li in range(1, e.legs.size()):
 				var l: Node3D = e.legs[li]
@@ -2585,7 +2802,8 @@ func _draw3d(dt: float) -> void:
 			var hull: Node3D = e.legs[0]
 			hull.rotation.z = -0.14 * mv - (0.08 if hunt else 0.0)
 			hull.rotation.x = sin(t * 2.1 + e.y * 0.01) * 0.05
-		e.node.rotation.y = -e.fa
+		if e.t != "t":
+			e.node.rotation.y = -e.fa
 		var col := 0xff2a1a if hunt else (0xffc21a if (e.st == "sus" or e.st == "search") else 0x5ad8ff)
 		e.em.emission = Data.hexcol(col)
 		e.cone_m.albedo_color = Color(Data.hexcol(col), 0.09 if hunt else 0.06)

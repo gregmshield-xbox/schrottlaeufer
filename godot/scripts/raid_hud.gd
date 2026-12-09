@@ -259,16 +259,25 @@ func _draw() -> void:
 		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
 		if s.ok:
 			_ring(s.p, 26, R.gen.prog / 3.0, Data.C_WARN, 5)
+	# Lebensbalken des Koloss oben, sobald er kämpft oder getroffen ist
+	for e in R.en:
+		if e.t == "b" and e.hp > 0 and (e.st == "hunt" or e.hp < e.mx):
+			var bw := minf(_vs().x * 0.42, 520.0)
+			var bp := Vector2(_vs().x / 2 - bw / 2, 26)
+			draw_rect(Rect2(bp - Vector2(3, 3), Vector2(bw + 6, 17)), Color(0, 0, 0, 0.72))
+			draw_rect(Rect2(bp, Vector2(bw * e.hp / e.mx, 11)), Data.C_BAD)
+			_txt(Vector2(_vs().x / 2, bp.y + 30), "KOLOSS", 17, Color("#f5c51a"))
+			break
 	for e in R.en:
 		if e.hp < e.mx:
-			var s: Dictionary = R.proj(e.x, e.h + 26, e.y)
-			if s.ok:
+			var s: Dictionary = R.proj(e.x, e.h + R.top_h(e) - 4, e.y)
+			if s.ok and e.t != "b":
 				draw_rect(Rect2(s.p.x - 20, s.p.y, 40, 5), Color(0, 0, 0, 0.67))
 				draw_rect(Rect2(s.p.x - 20, s.p.y, 40 * e.hp / e.mx, 5), Data.C_BAD)
 	for e in R.en:
 		if e.aw < 0.05 and e.st == "patrol":
 			continue
-		var s: Dictionary = R.proj(e.x, e.h + (40 if e.t == "w" else 30), e.y)
+		var s: Dictionary = R.proj(e.x, e.h + R.top_h(e), e.y)
 		if not s.ok:
 			continue
 		var hn: bool = e.st == "hunt"
@@ -302,7 +311,7 @@ func _draw() -> void:
 		if e.mark <= 0 or e.hp <= 0:
 			continue
 		e.mark -= dt
-		var s: Dictionary = R.proj(e.x, (e.h if e.t != "h" else 48.0) + (26 if e.t == "h" else (50 if e.t == "w" else 38)), e.y)
+		var s: Dictionary = R.proj(e.x, (e.h if e.t != "h" else 48.0) + (26.0 if e.t == "h" else R.top_h(e) + 8.0), e.y)
 		if not s.ok:
 			continue
 		var col := Color(1, 0.165, 0.1, minf(1, e.mark))

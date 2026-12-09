@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90015
+- Godot-Fassung: neue Gegner – Geschützturm bewacht Kisten (Salven aus vier Schüssen) und Koloss als Bossgegner (sechs Beine, Hauptkanone, Fünfersalven, Stoßwelle, Lebensbalken, große Beute); Läufer-Beine bewegen sich jetzt beim Gehen
+
 ## 0.90014
 - Godot-Fassung: neue Modelle für die Ernter – Drohne mit vier ummantelten Rotoren, Sensorauge, Doppellauf und Energiekanister; vierbeiniger Läufer mit Panzerrumpf, Spinnenbeinen, gelben Gelenken, Sensorkopf, Seitenkanonen und Glutkern; neue Gang- und Fluganimation
 

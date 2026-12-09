@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90014** · ein Spiel von **Nebelwand**
+Version **0.90015** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Zwei neue Ernter: Geschützturm (steht fest bei Kisten, schwenkt, feuert Viererfolgen, 1 Glutkern + 2 Elektronik) und Koloss (sechsbeiniger Boss, ca. 5 m, 700 Leben, Fünfersalven und Stoßwelle im Nahkampf, Lebensbalken oben, 6 Glutkerne + 8 Elektronik); Türme auf allen Gebieten, Koloss ab Bahnhof Tiefstadt-Nord
 - Neue Ernter im Stil von Kampfmaschinen: Drohne mit vier ummantelten Rotoren, großem Sensorauge, Doppellauf und gelbem Energiekanister; vierbeiniger Läufer (ca. 2,9 m) mit Panzerrumpf, Spinnenbeinen mit gelben Gelenken, Sensorkopf, zwei Seitenkanonen und leuchtendem Glutkern; Gang- und Flug-Animation, Sensorfarbe zeigt den Zustand (blau, gelb, rot)
 - Zerbombte Häuser wie im Zweiten Weltkrieg, aus Code gebaut: Putz- und Backsteinfassaden mit leeren Fensterhöhlen, Türen, Gesimsen, Natursteinsockel, abgebrochenen Mauerkronen, eingestürzten Ecken mit herausragenden Balken, vernagelten Fenstern und Schutt; Maße passend zur Spielfigur (Stockwerk 3,4 m, Fenster 1,1 × 1,6 m, Tür 1,25 × 2,4 m)
 - Echtes Gelände mit Terrain3D: sanfte Wellen im Spielfeld, Hügel und Berge rund um jedes Gebiet (je Gebiet eigene Form und Farben), Fels an steilen Hängen, Bäume und Felsen auf den Hügeln, der Zaun folgt dem Boden
