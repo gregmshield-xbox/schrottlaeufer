@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90017
+- Godot-Fassung: feindliche Läufer können getötet werden – Trefferprüfung entlang der Flugbahn (schnelle Kugeln flogen vorher oft durch), Sturz-Animation und liegender Körper, Zielhilfe auch für angreifende Feinde
+
 ## 0.90016
 - Godot-Fassung: Gegenstände überarbeitet und auf echte Größe gebracht – Autowracks (1940er-Limousinen), Güterwaggons auf den Gleisen (Normalspur), Holzkisten und Metallkoffer, Ölfässer, Felsen, Büsche, Grasbüschel, drei Baumarten inklusive toter Bäume
 

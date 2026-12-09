@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90016** · ein Spiel von **Nebelwand**
+Version **0.90017** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Feindliche Läufer lassen sich zuverlässig erschießen: Treffer werden entlang der ganzen Flugbahn geprüft (keine durchfliegenden Kugeln mehr), besiegte Läufer stürzen und bleiben liegen, die Zielhilfe erfasst auch angreifende Feinde
 - Natürlichere Gegenstände in echter Größe: Autowracks als Limousinen der 1940er (4,2 m, teils ausgebrannt, Räder fehlen, Motorhaube offen), Güterwaggons (7,2 m) auf den Gleisen oder umgekippt daneben, Normalspur 1,435 m, Holz-Nachschubkisten und Metallkoffer, Ölfässer mit Reifen (teils umgefallen, in Gruppen), kantige Felsen mit Geröll, Büsche aus mehreren Laubballen, Grasbüschel, Kiefern, Laubbäume und tote Bäume (6-10 m)
 - Zwei neue Ernter: Geschützturm (steht fest bei Kisten, schwenkt, feuert Viererfolgen, 1 Glutkern + 2 Elektronik) und Koloss (sechsbeiniger Boss, ca. 5 m, 700 Leben, Fünfersalven und Stoßwelle im Nahkampf, Lebensbalken oben, 6 Glutkerne + 8 Elektronik); Türme auf allen Gebieten, Koloss ab Bahnhof Tiefstadt-Nord
 - Neue Ernter im Stil von Kampfmaschinen: Drohne mit vier ummantelten Rotoren, großem Sensorauge, Doppellauf und gelbem Energiekanister; vierbeiniger Läufer (ca. 2,9 m) mit Panzerrumpf, Spinnenbeinen mit gelben Gelenken, Sensorkopf, zwei Seitenkanonen und leuchtendem Glutkern; Gang- und Flug-Animation, Sensorfarbe zeigt den Zustand (blau, gelb, rot)

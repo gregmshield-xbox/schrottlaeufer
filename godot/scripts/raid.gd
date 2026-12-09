@@ -107,6 +107,7 @@ class Ent:
 	var bc := 0
 	var say_t := 0
 	var lab: Label3D
+	var dead_t := -1.0
 	var jm: ShaderMaterial
 	var run: Runner
 	var px := 0.0
@@ -799,6 +800,26 @@ func rig_c() -> Dictionary:
 		d += 7
 	return {"dir": dir, "pv": pv, "cam": Vector3(pv.x - dir.x * bd, maxf(8.0, pv.y - dir.y * bd), pv.z - dir.z * bd)}
 
+## Abstand eines Punktes zur Flugbahn a->b (3D)
+static func seg_d3(ax: float, az: float, ah: float, bx: float, bz: float, bh: float, px: float, pz: float, ph: float) -> float:
+	var a := Vector3(ax, ah, az)
+	var d := Vector3(bx, bh, bz) - a
+	var l2 := d.length_squared()
+	var t := 0.0 if l2 < 1e-6 else clampf((Vector3(px, ph, pz) - a).dot(d) / l2, 0.0, 1.0)
+	return (a + d * t).distance_to(Vector3(px, ph, pz))
+
+## Trifft die Kugel (Flugbahn vom letzten Bild bis jetzt) eine stehende Figur?
+## Figur = senkrechte Säule mit Radius r und Höhe top.
+static func hit_body(ax: float, az: float, ah: float, b, px: float, pz: float, r: float, top: float) -> bool:
+	var dx: float = b.x - ax
+	var dz: float = b.y - az
+	var l2 := dx * dx + dz * dz
+	var t := 0.0 if l2 < 1e-6 else clampf(((px - ax) * dx + (pz - az) * dz) / l2, 0.0, 1.0)
+	var cx := ax + dx * t
+	var cz := az + dz * t
+	var ch: float = ah + (b.h - ah) * t
+	return hyp(px - cx, pz - cz) < r and ch < top and ch > 0.0
+
 ## Ziele als {x, y, h, r, e}
 func aim_targets() -> Array:
 	var L := []
@@ -806,8 +827,8 @@ func aim_targets() -> Array:
 		if e.hp > 0:
 			L.append({"x": e.x, "y": e.y, "h": e.h, "r": e.r, "e": e})
 	for h in hu:
-		if h.hp > 0 and h.rev and h.disp != "freund":
-			L.append({"x": h.x, "y": h.y, "h": 34.0, "r": 12.0, "e": h})
+		if h.hp > 0 and (h.rev or h.st == "hunt") and h.disp != "freund":
+			L.append({"x": h.x, "y": h.y, "h": 34.0, "r": 13.0, "e": h})
 	return L
 
 func aim_t(rc: Dictionary) -> Dictionary:
@@ -1194,6 +1215,9 @@ func step(dt: float) -> void:
 			stl = 3
 	# Geschosse
 	for b in bul:
+		var bx0 := b.x
+		var by0 := b.y
+		var bh0 := b.h
 		b.x += b.vx * dt
 		b.y += b.vy * dt
 		b.h += b.vh * dt
@@ -1204,7 +1228,7 @@ func step(dt: float) -> void:
 			continue
 		if b.team != "a":
 			for e in en:
-				if e.hp > 0 and hyp3(e.x - b.x, e.y - b.y, e.h - b.h) < e.r + 5:
+				if e.hp > 0 and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, e.x, e.y, e.h) < e.r + 5:
 					if b.mine:
 						hm = 0.16
 						var sb := 1.5 if e.st != "hunt" else 1.0
@@ -1243,7 +1267,7 @@ func step(dt: float) -> void:
 					break
 			if b.life <= 0:
 				continue
-		if b.team != "p" and hyp(p.x - b.x, p.y - b.y) < 14 and b.h < (36.0 if p.crouch else 54.0):
+		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, 36.0 if p.crouch else 54.0):
 			p.hp -= b.dmg
 			p.hit = 0.15
 			if prun:
@@ -1263,7 +1287,7 @@ func step(dt: float) -> void:
 				return
 			continue
 		for h in hu:
-			if h.hp > 0 and team(h) != b.team and hyp(h.x - b.x, h.y - b.y) < 12 and b.h < 54:
+			if h.hp > 0 and team(h) != b.team and hit_body(bx0, by0, bh0, b, h.x, h.y, 14.0, 56.0):
 				h.hp -= b.dmg
 				h.hit = 0.15
 				if h.run:
@@ -2878,9 +2902,16 @@ func _draw3d(dt: float) -> void:
 	for h in hu:
 		if h.hp <= 0:
 			if h.node:
-				h.node.queue_free()
-				h.lab.queue_free()
-				h.node = null
+				if h.dead_t < 0.0:
+					# Sturz-Animation, Name ausblenden, Körper bleibt liegen
+					h.dead_t = 0.0
+					if h.run:
+						h.run.set_hit(false)
+						h.run.die()
+					if h.lab:
+						h.lab.queue_free()
+						h.lab = null
+				h.dead_t += dt
 			continue
 		if h.node == null:
 			_human_mesh(h)
