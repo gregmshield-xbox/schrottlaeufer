@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90022
+- Godot-Fassung: Ziele markieren – beim Zielen (LT) mit RB, am PC mit F oder Mausrad-Klick; das anvisierte Ziel wird 10 s markiert und in einer Infotafel beschrieben (Typ, Leben, Entfernung, Zustand, Waffe, Beute, Tipp)
+
 ## 0.90021
 - Godot-Fassung: größere Karten mit eigenem Klima – Stadt mit Bahnhofshalle, Stadt im Schnee (Frostheim), Wüste mit Bunkern (Glutsand), Dschungel (Grünschlund); größere, begehbare Häuser mit Möbeln und Beute; Bunker begehbar; neue Pflanzen (Palmen, Farne, verschneite Kiefern), Panzersperren, Wetter (Schnee, Sand, Pollen)
 

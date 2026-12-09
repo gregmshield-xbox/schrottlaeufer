@@ -233,6 +233,11 @@ var jz := 0.0
 var jv := 0.0
 var jump_cd := 0.0
 var t_jump := false
+## Markieren: Infotafel zum anvisierten Ziel
+var scan_info := {}
+var scan_t := 0.0
+var scan_cd := 0.0
+var rb_prev := false
 const JUMP_V := 165.0
 const GRAV := 720.0
 
@@ -943,6 +948,76 @@ func say_fx(h: Ent, txt: String) -> void:
 	fx(h.x, h.y, "%s: „%s“" % [h.n, txt], "#5fe08a" if h.disp == "freund" else "#ff8a7a")
 	say(h, txt)
 
+## Markieren: Ziel unter dem Fadenkreuz suchen, hervorheben und beschreiben
+const SCAN_N := {"d": "ERNTER-DROHNE", "w": "ERNTER-LÄUFER", "t": "GESCHÜTZTURM", "b": "KOLOSS"}
+const SCAN_W := {"d": "Energieschuss, Einzelfeuer", "w": "Doppelkanonen, Dreiersalve", "t": "Viererfolge, große Reichweite", "b": "Fünfersalve, Stoßwelle im Nahkampf"}
+const SCAN_L := {"d": "manchmal 1 Glutkern", "w": "2 Glutkern, 3 Elektronik", "t": "1 Glutkern, 2 Elektronik", "b": "6 Glutkern, 8 Elektronik"}
+const SCAN_TIP := {"d": "Wenig Panzerung – ein paar Treffer reichen.", "w": "In Deckung bleiben, zwischen den Salven feuern.", "t": "Bewegt sich nicht – außerhalb des Sichtkegels umgehen.", "b": "Abstand halten, nicht in die Stoßwelle laufen."}
+
+func scan() -> void:
+	if over or paused or scan_cd > 0.0:
+		return
+	scan_cd = 0.4
+	var rc := rig_c()
+	var c: Vector3 = rc.cam
+	var dv: Vector3 = rc.dir
+	var best = null
+	var bs := 1e9
+	var cands := []
+	for e in en:
+		if e.hp > 0:
+			cands.append([e, e.h, e.r])
+	for h in hu:
+		if h.hp > 0:
+			cands.append([h, 34.0, 14.0])
+	for q in cands:
+		var e = q[0]
+		var v := Vector3(e.x - c.x, q[1] - c.y, e.y - c.z)
+		var tt := v.dot(dv)
+		if tt < 20 or tt > 1200:
+			continue
+		var perp := (v - dv * tt).length()
+		if perp > q[2] + 12 + tt * 0.035:
+			continue
+		var sc := perp / tt
+		if sc < bs and los(c.x, c.z, c.y, e.x, e.y, q[1]):
+			bs = sc
+			best = e
+	Sfx.play("beep")
+	if best == null:
+		scan_info = {"title": "KEIN ZIEL", "col": Data.C_MUTE, "lines": ["Fadenkreuz auf einen Ernter oder Läufer richten."]}
+		scan_t = 1.6
+		return
+	var e = best
+	e.mark = 10.0
+	var dm := int(round(hyp(e.x - p.x, e.y - p.y) / 27.6))
+	var lines := []
+	if e.t == "h":
+		var known: bool = e.rev
+		var fr: bool = e.disp == "freund"
+		scan_info = {"title": ("LÄUFER · " + e.n.to_upper()) if known else "LÄUFER · UNBEKANNT",
+			"col": (Data.C_OK if fr else Data.C_BAD) if known else Data.C_WARN}
+		lines.append("Haltung: " + (("freundlich" if fr else "feindlich") if known else "unbekannt – ansprechen oder beobachten"))
+		lines.append("Leben %d / %d · Entfernung %d m" % [ceili(e.hp), int(e.mx), dm])
+		lines.append("Waffe: " + str(Data.WP.get(e.w, {"n": "?"}).n))
+		lines.append("Wenn besiegt: Tasche mit Schrott und Elektronik")
+		if known and not fr:
+			lines.append("Ein Treffer macht ihn sofort aggressiv.")
+	else:
+		var st: String = {"hunt": "greift an (rot)", "sus": "misstrauisch (gelb)", "search": "sucht dich (gelb)"}.get(e.st, "Patrouille (blau)")
+		scan_info = {"title": SCAN_N.get(e.t, "ERNTER"), "col": Data.C_ACC}
+		lines.append("Leben %d / %d · Entfernung %d m" % [ceili(e.hp), int(e.mx), dm])
+		lines.append("Zustand: " + st)
+		lines.append("Waffe: " + SCAN_W.get(e.t, "?"))
+		lines.append("Beute: " + SCAN_L.get(e.t, "?"))
+		if e.st != "hunt":
+			lines.append("Unbemerkt getroffen: Schaden ×1,5")
+		lines.append(SCAN_TIP.get(e.t, ""))
+	scan_info["lines"] = lines
+	scan_t = 6.0
+	if Sfx.pad_on:
+		Sfx.rumble(0.15, 0.05, 60)
+
 func reveal(h: Ent) -> void:
 	if h.rev:
 		return
@@ -1139,6 +1214,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and not paused:
 		if e.button_index == MOUSE_BUTTON_RIGHT:
 			mouse_ads = e.pressed
+		elif e.button_index == MOUSE_BUTTON_MIDDLE and e.pressed:
+			scan()
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			mouse_down = e.pressed
 			if e.pressed and not Data.touch_dev and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -1166,6 +1243,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		swap_w()
 	elif e.is_action_pressed("slot1") and cur != 0:
 		swap_w()
+	elif e.is_action_pressed("scan"):
+		scan()
 	elif e.is_action_pressed("slot2") and cur != 1:
 		swap_w()
 
@@ -1207,9 +1286,12 @@ func _pad() -> Dictionary:
 	var d := Sfx.pad_dev
 	var l := _dz(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y), 0.18)
 	var r := _dz(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y), 0.15)
-	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.3 or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)
+	var ads := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.3
+	var rb := Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)
+	# RB feuert nur ohne Zielen; beim Zielen (LT) markiert RB das Ziel
+	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.3 or (rb and not ads)
 	return {"lx": l.x, "ly": l.y, "rx": signf(r.x) * r.x * r.x * 1.2 + r.x * 0.2, "ry": signf(r.y) * r.y * r.y * 1.1 + r.y * 0.2,
-		"fire": fire, "ads": Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.3}
+		"fire": fire, "ads": ads, "rb": rb}
 
 static func _lin(c: Color) -> Vector3:
 	var l := c.srgb_to_linear()
@@ -1290,6 +1372,10 @@ func step(dt: float) -> void:
 		pit -= gp.ry * 1.9 * dt
 		if gp.fire:
 			fire = true
+	var rb_scan: bool = not gp.is_empty() and gp.rb and gp.ads
+	if rb_scan and not rb_prev:
+		scan()
+	rb_prev = rb_scan
 	var ads_on: bool = (not gp.is_empty() and gp.ads) or mouse_ads or ads_t
 	if ads_on and not ads_prev:
 		ads_t0 = 0.3
@@ -1361,6 +1447,8 @@ func step(dt: float) -> void:
 			Sfx.rumble(0.15, 0, 120)
 	# Springen (Leertaste, A am Controller, Touch-Knopf)
 	jump_cd = maxf(0.0, jump_cd - dt)
+	scan_t = maxf(0.0, scan_t - dt)
+	scan_cd = maxf(0.0, scan_cd - dt)
 	var want_jump := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pad_jump") or t_jump
 	t_jump = false
 	if want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6:

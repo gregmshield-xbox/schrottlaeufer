@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90021** · ein Spiel von **Nebelwand**
+Version **0.90022** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Ziele markieren: LT halten und RB drücken (PC: F oder Mausrad-Klick) – das anvisierte Ziel bekommt 10 s eine Markierung, eine Infotafel zeigt Typ, Leben, Entfernung, Zustand, Waffe, Beute und einen Kampftipp; bei Läufern steht Freund oder Feind nur, wenn er sich schon verraten hat
 - Größere, unterschiedliche Karten (116-152 m statt 80 m): Vorstadt Ostfeld, Bahnhof Tiefstadt-Nord (Stadt mit Bahnhofshalle, Bahnsteigen, Gleisen), Frostheim (Stadt im Schnee mit Schneefall), Glutsand (Wüste mit Dünen, Palmen, Betonbunkern, Panzersperren), Grünschlund (Dschungel mit Palmen, Farnen, grünem Dunst), Sendeanlage Grauhang
 - Größere Häuser (2-4 Stockwerke), die meisten begehbar: breite Eingänge, Erdgeschoss mit Decke und Balken, Fenster nach draußen, Möbel (Tische, Regale, Schränke) und Kisten mit Beute; drinnen Schutz vor Drohnen
 - Kugeln und Sichtlinien werden entlang der Strecke gegen Wände geprüft (auch dünne Hauswände)

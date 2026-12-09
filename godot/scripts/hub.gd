@@ -558,10 +558,10 @@ func _opt_tab() -> void:
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Stufe", "Jedes Kapitel gibt +15 Leben und +20 Ausdauer."],
-		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT Feuer · X Laden · Y Waffe · B Heilen · Start Pause · LB/RB Menü"],
+		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT/RB Feuer · LT+RB Markieren · X Laden · Y Waffe · B Heilen · Start Pause · LB/RB Menü"],
 		["Vibration", "Schüsse, Treffer, Explosionen, Sprint und Flucht. Stärke unter Mehr."],
 		["Touch", "Links laufen (ganz durchdrücken = Sprint) · rechts ziehen = umsehen · Auto-Feuer schießt auf erfasste Ziele, tippen/halten schießt auch · Rand rechts: ✚ Heilen, ⇄ Waffe, ⤓ Ducken, ⤒ Springen"],
-		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · C Ducken · R Laden · 1/2 Waffe · H Heilen · P Pause"],
+		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad-Klick Markieren · C Ducken · R Laden · 1/2 Waffe · H Heilen · P Pause"],
 	]
 	var t := ""
 	for x in rules:

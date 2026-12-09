@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90021"
+const VERSION := "0.90022"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -231,7 +231,7 @@ func _act(a: String) -> void:
 
 func _setup_input() -> void:
 	for a in ["fwd", "back", "left", "right", "sprint", "crouch", "heal", "reload", "swap", "slot1", "slot2", "pause", "turn_l", "turn_r",
-			"pad_sprint", "pad_crouch", "pad_heal", "pad_swap", "pad_reload", "pad_pause", "tab_prev", "tab_next", "pad_back", "jump", "pad_jump"]:
+			"pad_sprint", "pad_crouch", "pad_heal", "pad_swap", "pad_reload", "pad_pause", "tab_prev", "tab_next", "pad_back", "jump", "pad_jump", "scan"]:
 		_act(a)
 	_key("fwd", KEY_W); _key("fwd", KEY_UP)
 	_key("back", KEY_S); _key("back", KEY_DOWN)
@@ -245,6 +245,7 @@ func _setup_input() -> void:
 	_key("pause", KEY_P); _key("pause", KEY_ESCAPE)
 	_key("turn_l", KEY_Q); _key("turn_r", KEY_E)
 	_key("jump", KEY_SPACE)
+	_key("scan", KEY_F)
 	_btn("pad_sprint", JOY_BUTTON_LEFT_STICK)
 	_btn("pad_crouch", JOY_BUTTON_RIGHT_STICK); _btn("pad_crouch", JOY_BUTTON_DPAD_DOWN)
 	_btn("pad_heal", JOY_BUTTON_B)

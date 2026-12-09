@@ -1,7 +1,7 @@
 # Schrottläufer
 
 Ein 3D-Extraction-Spiel von **Nebelwand** für Browser, Handy und Controller.
-Aktuelle Version: **0.90021**
+Aktuelle Version: **0.90022**
 
 Vor vierzig Jahren kamen die Ernter, Maschinen, die alles holen, was Strom trägt. Die Menschen leben seitdem in den Tunneln von Tiefstadt. Als Läufer gehst du nach oben, plünderst Material und versuchst, lebend zurückzukommen.
 
@@ -32,6 +32,7 @@ Im Ordner [`godot/`](godot/README.md) liegt das Spiel als Projekt für die Godot
 | Umsehen und Zielen | rechter Stick | rechts ziehen | Maus |
 | Schießen | RT | automatisch auf erfasste Ziele, oder tippen bzw. halten | Linksklick |
 | Über die Schulter zielen | LT | – | Rechtsklick |
+| Ziel markieren und beschreiben | LT + RB | – | F / Mausrad-Klick |
 | Sprinten | L3 | Stick ganz durchdrücken | Shift |
 | Ducken | R3 / ↓ | ⤓ | C |
 | Heilen | B | ✚ | H |
