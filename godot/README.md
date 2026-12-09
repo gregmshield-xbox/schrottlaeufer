@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90011** · ein Spiel von **Nebelwand**
+Version **0.90012** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,7 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
-- Echte Häuser statt Kästen: Gebäude aus dem Kenney City Builder Starter Kit mit Fenstern, Türen, Balkonen und Dachaufbauten; jeder Gebäudeblock ist aus mehreren Häusern zusammengesetzt, Fensterseiten zeigen nach außen, Farben je Gebiet gedämpft
+- Echte Häuser statt Kästen: Gebäude aus dem Kenney City Builder Starter Kit mit Fenstern, Türen, Balkonen und Dachaufbauten; jeder Gebäudeblock ist aus mehreren Häusern zusammengesetzt, Fensterseiten zeigen nach außen, verfallen und dreckig mit Regenschlieren, Brandspuren und Schutt
 - Echtes Gelände mit Terrain3D: sanfte Wellen im Spielfeld, Hügel und Berge rund um jedes Gebiet (je Gebiet eigene Form und Farben), Fels an steilen Hängen, Bäume und Felsen auf den Hügeln, der Zaun folgt dem Boden
 - Echte Menschen statt Klötzchen-Figuren: Spielfigur und andere Läufer aus den Quaternius-Paketen (Universal Base Characters, Universal Animation Library) mit Kleidung, Helm, Rucksack und Animationen fürs Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern

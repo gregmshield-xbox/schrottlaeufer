@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90012
+- Godot-Fassung: Häuser verfallen und dreckig – Farben stark gedämpft, Regenschlieren, Dreck am Sockel, Flecken, Brandspuren, staubige Dächer, Schutt und Betonplatten rund um die Blöcke
+
 ## 0.90011
 - Godot-Fassung: Gebäude aus dem Kenney City Builder Starter Kit – echte Häuser mit Fenstern, Türen und Dachaufbauten statt Kästen; Blöcke aus mehreren Häusern, Fensterseiten nach außen, Dächer weiter begehbar, Farben je Gebiet gedämpft
 

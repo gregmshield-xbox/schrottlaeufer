@@ -14,9 +14,11 @@ uniform float metal_sheen = 0.0;   // leichter Glanz für Metall
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
 uniform float desat = 0.0;        // Farben dämpfen (0..1)
+uniform float grime = 0.0;        // Verfall: Schlieren, Dreck unten, Flecken, Brandspuren (0..1)
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
+varying float loc_y;
 
 float t_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -33,6 +35,7 @@ float t_noise(vec2 p) {
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	loc_y = VERTEX.y;
 }
 
 void fragment() {
@@ -58,6 +61,24 @@ void fragment() {
 		c *= mix(1.0 - 0.14 * paint, 1.0 + 0.14 * paint, brush);
 		float dry = smoothstep(0.55, 0.85, t_noise(puv * 0.05 + 3.0)) * paint;
 		c = mix(c, c * vec3(1.22, 1.08, 0.68), dry * 0.55);
+	}
+	if (grime > 0.0) {
+		float side = n.y > 0.6 ? 0.0 : 1.0;
+		vec2 hp = n.x > n.z ? w_pos.zy : w_pos.xy;
+		// Regenschlieren an den Wänden
+		float streak = smoothstep(0.4, 0.75, t_noise(vec2(hp.x * 0.11, hp.y * 0.005))) * side;
+		// Dreck am Boden (in Modell-Einheiten: unteres Stockwerk)
+		float bottom = (1.0 - smoothstep(0.0, 0.35, loc_y)) * side;
+		// Flecken und Moos
+		float blot = smoothstep(0.5, 0.8, t_noise(puv * 0.6) * 0.7 + t_noise(puv * 2.3) * 0.3);
+		float dirt_a = clamp(streak * 0.7 + bottom * 0.7 + blot * 0.3, 0.0, 1.0) * grime;
+		c = mix(c, c * vec3(0.5, 0.45, 0.36), dirt_a);
+		// Dächer: Teerpappe und Staub statt hellem Grau
+		c = mix(c, c * vec3(0.62, 0.6, 0.55), (1.0 - side) * grime);
+		// Brandspuren
+		float bn = t_noise(puv * 0.25 + 11.0) * 0.75 + t_noise(puv * 1.9) * 0.25;
+		c = mix(c, c * vec3(0.55, 0.42, 0.3), smoothstep(0.6, 0.68, bn) * grime);
+		c = mix(c, vec3(0.045, 0.04, 0.035), smoothstep(0.68, 0.76, bn) * grime * 0.92);
 	}
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;

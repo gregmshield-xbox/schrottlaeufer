@@ -11,7 +11,10 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	main.close_story()
 	var out := OS.get_environment("SHOTS")
-	for m in [0, 1, 2, 3, 4, 5]:
+	var ml := [0, 1, 2, 3, 4, 5]
+	if OS.get_environment("MAPS") != "":
+		ml = Array(OS.get_environment("MAPS").split(",")).map(func(v): return int(v))
+	for m in ml:
 		Data.S.map = m
 		main.start_raid()
 		for i in 5:
@@ -24,15 +27,15 @@ func _ready() -> void:
 			if w.mast or w.wagon or w.car:
 				continue
 			var cx: float = w.x + w.w / 2
-			var cz: float = w.y + w.h + 260
-			if cz < r.W - 40 and not r.in_wall(cx, cz, 40):
+			var cz: float = w.y + w.h + 170
+			if w.hgt > 70 and cz < r.W - 40 and not r.in_wall(cx + 60, cz, 40):
 				best = w
 				break
 		if best:
 			r.p.x = best.x + best.w / 2 + 60
-			r.p.y = best.y + best.h + 260
+			r.p.y = best.y + best.h + 170
 			r.p.ang = -PI / 2
-			r.p.pitch = 0.05
+			r.p.pitch = 0.18
 		for i in 20:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

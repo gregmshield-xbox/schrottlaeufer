@@ -1851,7 +1851,8 @@ func _kenney_block(w, gn: Node3D, bld: Dictionary) -> void:
 	var nz := maxi(2, roundi(w.h / cell))
 	var cw: float = w.w / nx
 	var cd: float = w.h / nz
-	var tint := Color.WHITE.lerp(Data.hexcol(pick(M.fac)), 0.55)
+	var tint := Color.WHITE.lerp(Data.hexcol(pick(M.fac)), 0.55) * 0.8
+	tint.a = 1.0
 	# passende Modelle für das Verhältnis Höhe : Breite
 	var r := h / minf(cw, cd)
 	var names := KEN.keys()
@@ -1881,14 +1882,34 @@ func _kenney_block(w, gn: Node3D, bld: Dictionary) -> void:
 			if not bld.has(nm):
 				bld[nm] = []
 			bld[nm].append([Transform3D(b, pos), tint])
+	# Schutt und Trümmer am Blockrand (nur Optik, flach)
+	if not bld.has("_rubble"):
+		bld["_rubble"] = []
+		bld["_slabs"] = []
+	var rc := [0x6e6a62, 0x7d776c, 0x5e5850, 0x8a7f70, 0x6a5a48]
+	for k in ri(3, 8):
+		var e := ri(0, 3)
+		var t := randf()
+		var o := rnd(2, 16)
+		var x: float = w.x + (t * w.w if e % 2 == 0 else (-o if e == 3 else w.w + o))
+		var z: float = w.y + (t * w.h if e % 2 == 1 else (-o if e == 2 else w.h + o))
+		var sc := rnd(0.6, 1.7)
+		bld["_rubble"].append({"x": x, "z": z, "y": 0.0, "s": sc, "sy": sc * rnd(0.3, 0.55), "ry": rnd(0, 3), "c": pick(rc)})
+		if randf() < 0.45:
+			bld["_slabs"].append({"x": x + rnd(-10, 10), "z": z + rnd(-10, 10), "y": 3.0, "s": rnd(0.6, 1.3), "ry": rnd(0, 3), "rx": rnd(-0.35, 0.35), "rz": rnd(-0.35, 0.35), "c": pick(rc)})
 
 func _kenney_emit(bld: Dictionary) -> void:
 	var cm := toon(Color.WHITE, 0.45)
 	cm.set_shader_parameter("use_tex", true)
 	cm.set_shader_parameter("albedo_tex", tex("res://assets/buildings/Textures/colormap.png"))
 	cm.set_shader_parameter("use_vertex_color", true)
-	cm.set_shader_parameter("desat", 0.45)
+	cm.set_shader_parameter("desat", 0.75)
+	cm.set_shader_parameter("grime", 1.0)
+	inst(flat(sph(11, 7, 4)), mat(0xffffff, 0.95), bld.get("_rubble", []), true)
+	inst(bx(26, 3, 16), mat(0xffffff, 0.9), bld.get("_slabs", []), true)
 	for nm in bld:
+		if nm.begins_with("_"):
+			continue
 		var list: Array = bld[nm]
 		var sc: Node = (load("res://assets/buildings/%s.glb" % nm) as PackedScene).instantiate()
 		var mesh: Mesh = (sc.get_child(0) as MeshInstance3D).mesh
