@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90014
+- Godot-Fassung: neue Modelle für die Ernter – Drohne mit vier ummantelten Rotoren, Sensorauge, Doppellauf und Energiekanister; vierbeiniger Läufer mit Panzerrumpf, Spinnenbeinen, gelben Gelenken, Sensorkopf, Seitenkanonen und Glutkern; neue Gang- und Fluganimation
+
 ## 0.90013
 - Godot-Fassung: eigene Ruinen im Stil des Zweiten Weltkriegs statt Kenney-Häusern – Putz mit abgeplatzten Stellen und Backstein, leere Fensterhöhlen, Türen, Gesimse, Sockel, gezackte Mauerkronen, eingestürzte Ecken mit Balken, vernagelte Fenster, Schutt; Maßstab passend zur Spielfigur
 

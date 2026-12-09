@@ -2298,6 +2298,140 @@ func _human_mesh(h: Ent) -> void:
 	world.add_child(g)
 	h.node = g
 
+## Quader zwischen zwei Punkten (für Beine, Streben, Rohre)
+func _seg(a: Vector3, b: Vector3, th: float, m: Material, parent: Node3D, cast := true) -> MeshInstance3D:
+	var mi := addm(bx(th, a.distance_to(b), th), m, 0, 0, 0, parent, cast)
+	var d := (b - a).normalized()
+	var ax := Vector3.UP.cross(d)
+	var bas := Basis.IDENTITY
+	if ax.length() > 0.0001:
+		bas = Basis(ax.normalized(), Vector3.UP.angle_to(d))
+	elif d.y < 0:
+		bas = Basis(Vector3.RIGHT, PI)
+	mi.transform = Transform3D(bas, (a + b) / 2)
+	return mi
+
+## Ernter-Drohne: kompakter Panzerrumpf, vier ummantelte Rotoren, großes Sensorauge,
+## Waffenträger unten, gelber Energiekanister oben. Etwa 1,7 m Spannweite.
+func _drone_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
+	var r := e.r
+	var hull := Node3D.new()
+	g.add_child(hull)
+	# Rumpf: kantige Panzerschale über dunklem Kern
+	addm(flat(sph(r * 0.62, 8, 5)), dk, 0, 0, 0, hull).scale = Vector3(1.35, 0.7, 1.0)
+	var top := addm(flat(sph(r * 0.66, 8, 4, true)), white, -1, 1.5, 0, hull)
+	top.scale = Vector3(1.3, 0.55, 0.95)
+	addm(bx(r * 1.1, 1.6, r * 0.5), orange, -2, 3.2 + r * 0.32, 0, hull)
+	# Sensorauge vorne
+	var eh := addm(cy(r * 0.36, r * 0.42, r * 0.38, 14), dk, r * 0.78, -1, 0, hull)
+	eh.rotation.z = PI / 2
+	var lens := addm(cy(r * 0.27, r * 0.27, 1.5, 16), e.em, r * 0.98, -1, 0, hull, false)
+	lens.rotation.z = PI / 2
+	# Waffenträger mit Doppellauf
+	addm(bx(r * 0.7, r * 0.3, r * 0.5), grey, r * 0.1, -r * 0.48, 0, hull)
+	for zz in [-r * 0.14, r * 0.14]:
+		var bar := addm(cy(1.3, 1.3, r * 0.9, 8), dk, r * 0.6, -r * 0.5, zz, hull)
+		bar.rotation.z = PI / 2
+	# Energiekanister oben hinten (gelb, typisches Ziel)
+	var can := addm(cy(r * 0.17, r * 0.17, r * 0.55, 10), yel, -r * 0.55, r * 0.42, 0, hull)
+	can.rotation.x = PI / 2
+	addm(sph(r * 0.08, 8, 6), mat(0xffe07a), -r * 0.2, r * 0.62, r * 0.18, hull, false)
+	# Antenne
+	_seg(Vector3(-r * 0.4, r * 0.4, -r * 0.25), Vector3(-r * 0.75, r * 1.05, -r * 0.35), 1.0, dk, hull, false)
+	# vier ummantelte Rotoren
+	e.rot = []
+	for i in 4:
+		var a := i / 4.0 * TAU + PI / 4
+		var ax := cos(a) * r * 1.22
+		var az := sin(a) * r * 1.22
+		_seg(Vector3(cos(a) * r * 0.45, 1.5, sin(a) * r * 0.45), Vector3(ax, 2.5, az), 2.6, grey, hull)
+		addm(tor(r * 0.5, 1.7, 22, 6), white, ax, 3, az, hull)
+		addm(tor(r * 0.5, 0.7, 22, 4), orange, ax, 0.8, az, hull, false)
+		addm(cy(2, 2, 5, 8), dk, ax, 3, az, hull)
+		var bl := Node3D.new()
+		bl.position = Vector3(ax, 4.2, az)
+		hull.add_child(bl)
+		addm(bx(r * 0.9, 0.6, 2.4), mat(0x1a1c1f), 0, 0, 0, bl, false)
+		addm(bx(2.4, 0.6, r * 0.9), mat(0x1a1c1f), 0, 0, 0, bl, false)
+		e.rot.append(bl)
+		# Düsenglühen unten
+		addm(cy(r * 0.22, r * 0.12, 1.2, 10), e.em, ax, 0.2, az, hull, false)
+	e.legs = [hull]
+
+## Ernter-Läufer: vierbeinige Kampfmaschine, etwa 2,9 m hoch.
+## Gepanzerter Rumpf, Spinnenbeine mit gelben Gelenken, Sensorkopf vorne,
+## zwei Seitenkanonen, leuchtender Glutkern hinten.
+func _walker_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
+	var body := Node3D.new()
+	g.add_child(body)
+	# Fahrgestell und Panzerplatten
+	addm(bx(46, 18, 30), dk, 0, 0, 0, body)
+	var p1 := addm(bx(42, 6, 36), white, -2, 12, 0, body)
+	p1.rotation.z = 0.08
+	var p2 := addm(bx(22, 5, 30), white, -20, 6, 0, body)
+	p2.rotation.z = -0.32
+	for zz in [-1.0, 1.0]:
+		var sp := addm(bx(34, 12, 3), white, 2, 3, zz * 19, body)
+		sp.rotation.x = zz * 0.25
+	addm(bx(43, 2.2, 37), orange, -2, 15.5, 0, body, false)
+	var hump := addm(flat(sph(14, 6, 3, true)), white, -6, 14, 0, body)
+	hump.scale = Vector3(1.3, 0.6, 1.1)
+	# Kopf mit Sensorauge
+	var head := Node3D.new()
+	head.position = Vector3(25, 9, 0)
+	body.add_child(head)
+	addm(bx(16, 14, 18), grey, 3, 0, 0, head)
+	var visor := addm(bx(10, 4, 20), white, 6, 8, 0, head)
+	visor.rotation.z = -0.25
+	var eh := addm(cy(6.5, 7, 5, 16), dk, 11, 2, 0, head)
+	eh.rotation.z = PI / 2
+	var lens := addm(cy(5, 5, 1.4, 16), e.em, 13.8, 2, 0, head, false)
+	lens.rotation.z = PI / 2
+	for zz in [-6.5, 6.5]:
+		var sl := addm(cy(1.6, 1.6, 1.2, 8), e.em, 11.6, -4, zz, head, false)
+		sl.rotation.z = PI / 2
+	# Seitenkanonen
+	for zz in [-1.0, 1.0]:
+		var pod := Node3D.new()
+		pod.position = Vector3(10, -2, zz * 21)
+		body.add_child(pod)
+		addm(bx(18, 9, 8), grey, 0, 0, 0, pod)
+		addm(bx(14, 3, 9), white, -1, 5.5, 0, pod)
+		for yy in [-2.0, 2.0]:
+			var bar := addm(cy(1.6, 1.6, 16, 8), dk, 15, yy, 0, pod)
+			bar.rotation.z = PI / 2
+	# Glutkern hinten (gelber Behälter mit Glühen)
+	var core := addm(cy(7, 7, 18, 12), yel, -24, 12, 0, body)
+	core.rotation.x = PI / 2
+	addm(cy(5.5, 5.5, 19, 12), mat(0x2a2016), -24, 12, 0, body).rotation.x = PI / 2
+	for zz in [-5.0, 0.0, 5.0]:
+		var rg := addm(cy(7.6, 7.6, 1.6, 12), dk, -24, 12, zz, body)
+		rg.rotation.x = PI / 2
+	addm(sph(3.4, 10, 8), glow(0xff8a2a, 2.4), -31, 12, 0, body, false)
+	# Beine: Hüfte (gelb) -> Knie hoch und außen -> Fuß am Boden (lokal y = -44)
+	e.legs = [body]
+	var i := 0
+	for q in [[15.0, 1.0], [15.0, -1.0], [-15.0, 1.0], [-15.0, -1.0]]:
+		var hip := Node3D.new()
+		hip.position = Vector3(q[0], -2, q[1] * 13)
+		g.add_child(hip)
+		var sz: float = q[1]
+		var fx: float = 6.0 if q[0] > 0 else -6.0
+		var knee := Vector3(fx * 0.8, 30, sz * 20)
+		var foot := Vector3(fx * 1.4, -42, sz * 25)
+		addm(sph(5, 10, 8), yel, 0, 0, 0, hip)
+		_seg(Vector3.ZERO, knee, 6, grey, hip)
+		_seg(Vector3(0, 2, sz * 2), knee + Vector3(0, 2, 0), 3.5, white, hip)
+		addm(sph(4.2, 10, 8), yel, knee.x, knee.y, knee.z, hip)
+		_seg(knee, foot, 5.5, white, hip)
+		_seg(knee + Vector3(0, -3, sz * 2.5), knee.lerp(foot, 0.45) + Vector3(0, 0, sz * 2.5), 7.5, white, hip)
+		_seg(knee + Vector3(0, -6, sz * 1.5), foot + Vector3(0, 10, sz * -1.0), 2.4, dk, hip)
+		addm(cy(3, 5.5, 4, 8), dk, foot.x, foot.y + 2, foot.z, hip)
+		hip.set_meta("ph", PI if (i == 1 or i == 2) else 0.0)
+		hip.set_meta("sz", sz)
+		e.legs.append(hip)
+		i += 1
+
 func _enemy_mesh(e: Ent) -> void:
 	var g := Node3D.new()
 	var wk := e.t == "w"
@@ -2307,7 +2441,7 @@ func _enemy_mesh(e: Ent) -> void:
 	e.em = glow(0xffb14d, 2.2)
 	# Sichtkegel
 	var pivot := Node3D.new()
-	pivot.position = Vector3(e.r * 0.8, 4.0 if wk else 0.0, 0)
+	pivot.position = Vector3(38.0, 11.0, 0) if wk else Vector3(e.r * 0.95, -1.0, 0)
 	pivot.rotation.z = (PI / 2 - 0.12) if wk else 0.95
 	g.add_child(pivot)
 	var ch := 220.0 if wk else 200.0
@@ -2324,39 +2458,12 @@ func _enemy_mesh(e: Ent) -> void:
 	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cmi.position.y = -ch / 2
 	pivot.add_child(cmi)
+	var yel := mat(0xf2b41c, 0.45, 0.2, true)
+	var dk := mat(0x24272b, 0.5, 0.75, true)
 	if wk:
-		var body := Node3D.new()
-		g.add_child(body)
-		addm(bx(44, 20, 34), white, 0, 0, 0, body)
-		addm(bx(46, 4, 36), orange, 0, -6, 0, body)
-		addm(bx(18, 16, 22), grey, 22, 6, 0, body)
-		addm(cy(6, 6, 4, 16), e.em, 31, 7, 0, body, false).rotation.z = PI / 2
-		addm(bx(10, 6, 6), grey, -20, 14, 8, body)
-		e.legs = []
-		var i := 0
-		for q in [[16, 18], [16, -18], [-16, 18], [-16, -18]]:
-			var hip := Node3D.new()
-			hip.position = Vector3(q[0], -4, q[1])
-			g.add_child(hip)
-			var pos: bool = q[1] > 0
-			addm(bx(6, 26, 6), grey, 0, -10, 6.0 if pos else -6.0, hip).rotation.x = -0.5 if pos else 0.5
-			addm(bx(5, 30, 5), white, 0, -30, 14.0 if pos else -14.0, hip)
-			hip.set_meta("ph", PI if i % 2 else 0.0)
-			e.legs.append(hip)
-			i += 1
+		_walker_mesh(e, g, white, grey, orange, yel, dk)
 	else:
-		addm(sph(e.r * 0.75, 18, 14), white, 0, 0, 0, g).scale = Vector3(1.15, 0.75, 1)
-		addm(tor(e.r * 0.78, 1.6, 24, 6), orange, 0, 0, 0, g)
-		addm(sph(e.r * 0.28, 12, 10), e.em, e.r * 0.78, 0, 0, g, false)
-		e.rot = []
-		for i in 4:
-			var a := i / 4.0 * TAU + PI / 4
-			var ax := cos(a) * e.r * 1.35
-			var az := sin(a) * e.r * 1.35
-			var arm := addm(bx(e.r * 1.2, 2.4, 3), grey, ax * 0.55, 2, az * 0.55, g)
-			arm.rotation.y = -a
-			addm(cy(2.4, 2.4, 6, 8), grey, ax, 3, az, g)
-			e.rot.append(addm(bx(e.r * 1.1, 0.8, 2.6), mat(0x22252a), ax, 6.5, az, g, false))
+		_drone_mesh(e, g, white, grey, orange, yel, dk)
 	world.add_child(g)
 	e.node = g
 
@@ -2459,16 +2566,25 @@ func _draw3d(dt: float) -> void:
 		if e.node == null:
 			_enemy_mesh(e)
 		var hunt := e.st == "hunt"
+		var mv := clampf(hyp(e.vx, e.vy) / 60.0, 0.0, 1.0)
 		if e.t == "w":
 			e.node.position = Vector3(e.x, 44 + gh(e.x, e.y), e.y)
-			var ph2 := t * 7
-			for l in e.legs:
-				l.rotation.z = sin(ph2 + float(l.get_meta("ph"))) * 0.35
+			var ph2 := t * 6.5
+			var body: Node3D = e.legs[0]
+			body.position.y = absf(sin(ph2)) * 1.6 * mv
+			body.rotation.z = (-0.06 if hunt else 0.0) + sin(ph2 * 2.0) * 0.015 * mv
+			for li in range(1, e.legs.size()):
+				var l: Node3D = e.legs[li]
+				var lp := ph2 + float(l.get_meta("ph"))
+				l.rotation.z = sin(lp) * 0.32 * mv
+				l.rotation.x = -float(l.get_meta("sz")) * maxf(0.0, cos(lp)) * 0.22 * mv
 		else:
 			e.node.position = Vector3(e.x, e.h + sin(t * 3 + e.x * 0.01) * 3 + gh(e.x, e.y), e.y)
 			for r in e.rot:
 				r.rotation.y += dt * 40
-			e.node.rotation.z = -0.12 if hunt else 0.0
+			var hull: Node3D = e.legs[0]
+			hull.rotation.z = -0.14 * mv - (0.08 if hunt else 0.0)
+			hull.rotation.x = sin(t * 2.1 + e.y * 0.01) * 0.05
 		e.node.rotation.y = -e.fa
 		var col := 0xff2a1a if hunt else (0xffc21a if (e.st == "sus" or e.st == "search") else 0x5ad8ff)
 		e.em.emission = Data.hexcol(col)
