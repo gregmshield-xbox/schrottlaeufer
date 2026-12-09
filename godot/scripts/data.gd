@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90020"
+const VERSION := "0.90021"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -58,30 +58,32 @@ const STORY := [
 		"Mara hat begonnen, Karten zu zeichnen. Sie sagt, wer herausfindet, was das Signal bedeutet, wird verstehen, warum die Maschinen gekommen sind. Und vielleicht auch, wie man sie wieder loswird."]},
 ]
 
+## Gebiete. W = Kantenlänge (1 m = 27,6 Einheiten), biome = Klima und Bewuchs.
+## b = Gebäude: n Anzahl, w/h Grundriss, hgt Höhe, gap Abstand, enter Anteil begehbar, bunker Anteil Bunker
 const MAPS := [
-	{"n": "Vorstadt Ostfeld", "d": "Grüne Siedlung, wenige Maschinen.", "diff": 1,
-	 "b": {"n": 30, "w": [90, 200], "h": [90, 200], "hgt": [60, 120], "gap": 90}, "cars": 11, "veg": 1.0, "trees": 40, "rocks": 50, "barrels": 18, "crates": 34, "rare": 6, "dr": 12, "wk": 2, "tu": 1, "boss": false, "rein": 55.0, "loot": 1.0,
-	 "sun": {"el": 0.55, "col": 0xffe2b8, "i": 2.3}, "hemi": [0xc4dbee, 0x6b5a3e, 0.8], "fog": [0xc9c3ae, 0.0006], "bg": 0xa9c3d6, "exp": 0.85, "sky": [7.0, 1.3],
+	{"n": "Vorstadt Ostfeld", "d": "Grüne Siedlung, wenige Maschinen.", "diff": 1, "W": 3200.0, "biome": "temperate",
+	 "b": {"n": 24, "w": [230, 420], "h": [220, 400], "hgt": [130, 300], "gap": 150, "enter": 0.8}, "cars": 16, "veg": 1.4, "trees": 80, "rocks": 70, "barrels": 26, "crates": 30, "rare": 6, "dr": 16, "wk": 3, "tu": 2, "boss": false, "rein": 55.0, "loot": 1.0,
+	 "sun": {"el": 0.55, "col": 0xffe2b8, "i": 2.3}, "hemi": [0xc4dbee, 0x6b5a3e, 0.8], "fog": [0xc9c3ae, 0.0005], "bg": 0xa9c3d6, "exp": 0.85, "sky": [7.0, 1.3],
 	 "fac": [0xcdbfa6, 0xbdb29e, 0xd6c7aa], "grass": [0x6c7a3a, 0x7f8a44, 0x8f8a52, 0x5d6b32], "vis": 1.0},
-	{"n": "Bahnhof Tiefstadt-Nord", "d": "Gleise, Hallen, Waggons als Deckung.", "diff": 2,
-	 "b": {"n": 18, "w": [220, 420], "h": [110, 170], "hgt": [90, 150], "gap": 110}, "rails": true, "wagons": 14, "cars": 4, "veg": 0.55, "trees": 16, "rocks": 40, "barrels": 30, "crates": 36, "rare": 7, "dr": 15, "wk": 3, "tu": 2, "boss": true, "rein": 45.0, "loot": 1.15,
-	 "sun": {"el": 0.33, "col": 0xffc890, "i": 2.4}, "hemi": [0xcfd8e6, 0x6b5a3e, 0.75], "fog": [0xd2bf9e, 0.0007], "bg": 0xb8c6d2, "exp": 0.88, "sky": [8.0, 1.6],
+	{"n": "Bahnhof Tiefstadt-Nord", "d": "Stadt mit Bahnhofshalle, Gleisen und Waggons.", "diff": 2, "W": 3800.0, "biome": "city", "station": true,
+	 "b": {"n": 30, "w": [260, 460], "h": [220, 420], "hgt": [190, 340], "gap": 110, "enter": 0.7}, "rails": true, "wagons": 18, "cars": 12, "veg": 0.6, "trees": 24, "rocks": 50, "barrels": 40, "crates": 32, "rare": 7, "dr": 20, "wk": 4, "tu": 3, "boss": true, "rein": 45.0, "loot": 1.15,
+	 "sun": {"el": 0.33, "col": 0xffc890, "i": 2.4}, "hemi": [0xcfd8e6, 0x6b5a3e, 0.75], "fog": [0xd2bf9e, 0.0006], "bg": 0xb8c6d2, "exp": 0.88, "sky": [8.0, 1.6],
 	 "fac": [0xb9a58a, 0xa8957c, 0xc2ad90], "grass": [0x7a7a40, 0x8c8650, 0x6e6a3a, 0x5d6b32], "vis": 1.0},
-	{"n": "Altstadt", "d": "Enge Gassen, viele Wächter.", "diff": 3,
-	 "b": {"n": 56, "w": [90, 190], "h": [90, 190], "hgt": [160, 300], "gap": 46}, "cars": 7, "veg": 0.4, "trees": 12, "rocks": 30, "barrels": 20, "crates": 38, "rare": 8, "dr": 14, "wk": 6, "tu": 2, "boss": true, "rein": 45.0, "loot": 1.3,
-	 "sun": {"el": 0.72, "col": 0xfff0d8, "i": 2.4}, "hemi": [0xc4dbee, 0x6b5a3e, 0.85], "fog": [0xcfc8b8, 0.00075], "bg": 0xa9c3d6, "exp": 0.85, "sky": [6.0, 1.2],
-	 "fac": [0xd2c3a4, 0xc9a98a, 0xbfae96], "grass": [0x6c7a3a, 0x7f8a44, 0x8f8a52, 0x5d6b32], "vis": 1.0},
-	{"n": "Industriegebiet Rostwerk", "d": "Fabriken im Abenddunst, viele Drohnen.", "diff": 4,
-	 "b": {"n": 26, "w": [180, 360], "h": [160, 320], "hgt": [80, 160], "gap": 90}, "chim": true, "cars": 8, "veg": 0.4, "trees": 10, "rocks": 40, "barrels": 70, "crates": 38, "rare": 9, "dr": 22, "wk": 4, "tu": 3, "boss": true, "rein": 38.0, "loot": 1.5,
-	 "sun": {"el": 0.13, "col": 0xff9a5a, "i": 2.1}, "hemi": [0xe0b090, 0x4a3a2e, 0.7], "fog": [0xc98a62, 0.0009], "bg": 0xc98a62, "exp": 0.82, "sky": [10.0, 2.6],
-	 "fac": [0x9c7f66, 0x8a6f5a, 0xa88a6c], "grass": [0x7a6a3a, 0x6a5a32, 0x8a7a48, 0x5a5030], "vis": 0.85},
-	{"n": "Hügelland Morgentau", "d": "Offenes Land im Nebel, kaum Deckung.", "diff": 4,
-	 "b": {"n": 10, "w": [90, 170], "h": [90, 170], "hgt": [50, 90], "gap": 220}, "cars": 5, "veg": 1.2, "trees": 70, "rocks": 100, "barrels": 12, "crates": 36, "rare": 9, "dr": 22, "wk": 3, "tu": 2, "boss": true, "rein": 40.0, "loot": 1.6, "droneH": [120, 210],
-	 "sun": {"el": 0.2, "col": 0xffe6cc, "i": 2.0}, "hemi": [0xdde6ee, 0x5a6a4a, 0.95], "fog": [0xdfe4e6, 0.00125], "bg": 0xdfe4e6, "exp": 0.95, "sky": [5.0, 1.0],
-	 "fac": [0xcfc6b2, 0xc2b8a2, 0xd8cdb4], "grass": [0x5e7a3a, 0x6e8a44, 0x7e9a50, 0x4f6b32], "vis": 0.65},
-	{"n": "Sendeanlage Grauhang", "d": "Funkmast in der Dämmerung. Sehr gefährlich.", "diff": 5,
-	 "b": {"n": 28, "w": [110, 260], "h": [110, 260], "hgt": [90, 200], "gap": 80}, "mast": true, "cars": 7, "veg": 0.6, "trees": 24, "rocks": 60, "barrels": 24, "crates": 40, "rare": 11, "dr": 24, "wk": 7, "tu": 3, "boss": true, "rein": 32.0, "loot": 2.0,
-	 "sun": {"el": 0.035, "col": 0xff7a5a, "i": 1.5}, "hemi": [0x8080c0, 0x2a2238, 0.95], "fog": [0x5a4a6a, 0.0009], "bg": 0x3a3050, "exp": 0.92, "sky": [4.0, 3.0],
+	{"n": "Frostheim", "d": "Verschneite Stadt, Eis und Kälte. Viele Wächter.", "diff": 3, "W": 3600.0, "biome": "snow",
+	 "b": {"n": 36, "w": [220, 380], "h": [220, 380], "hgt": [190, 340], "gap": 95, "enter": 0.7}, "cars": 12, "veg": 0.5, "trees": 50, "rocks": 50, "barrels": 20, "crates": 34, "rare": 8, "dr": 18, "wk": 7, "tu": 3, "boss": true, "rein": 45.0, "loot": 1.3,
+	 "sun": {"el": 0.22, "col": 0xdfe8ff, "i": 2.0}, "hemi": [0xd8e4f4, 0x8a96a8, 1.0], "fog": [0xd6dde6, 0.0011], "bg": 0xc8d2de, "exp": 0.9, "sky": [6.0, 1.2],
+	 "fac": [0xc8c4bc, 0xb8b4ae, 0xd4cec2], "grass": [0xc8bc90, 0xb8ac80, 0xd8cca0, 0xa89c70], "vis": 0.8},
+	{"n": "Glutsand", "d": "Wüste mit Dünen und Bunkern. Weite Sicht, kaum Deckung.", "diff": 4, "W": 4200.0, "biome": "desert",
+	 "b": {"n": 22, "w": [200, 330], "h": [180, 300], "hgt": [90, 180], "gap": 260, "enter": 0.75, "bunker": 0.6}, "cars": 10, "veg": 0.35, "trees": 26, "rocks": 120, "barrels": 40, "crates": 36, "rare": 9, "dr": 26, "wk": 4, "tu": 4, "boss": true, "rein": 38.0, "loot": 1.5,
+	 "sun": {"el": 0.7, "col": 0xfff0d0, "i": 2.8}, "hemi": [0xe8dcc4, 0x9a7a50, 0.9], "fog": [0xe0c8a0, 0.0005], "bg": 0xd8c8a8, "exp": 0.85, "sky": [9.0, 1.4],
+	 "fac": [0xd8c09a, 0xc8a880, 0xe0cca8], "grass": [0xb8a060, 0xa89050, 0xc8b070, 0x988040], "vis": 1.1},
+	{"n": "Grünschlund", "d": "Dichter Dschungel, überwucherte Ruinen. Schlechte Sicht.", "diff": 4, "W": 3400.0, "biome": "jungle",
+	 "b": {"n": 14, "w": [220, 340], "h": [200, 320], "hgt": [130, 240], "gap": 220, "enter": 0.85}, "cars": 3, "veg": 3.0, "trees": 300, "rocks": 80, "barrels": 10, "crates": 34, "rare": 9, "dr": 22, "wk": 4, "tu": 2, "boss": true, "rein": 40.0, "loot": 1.6, "droneH": [100, 180],
+	 "sun": {"el": 0.45, "col": 0xfff2c8, "i": 1.9}, "hemi": [0xa8c8a0, 0x2a3a20, 1.0], "fog": [0x8aa080, 0.0015], "bg": 0x9ab098, "exp": 0.9, "sky": [5.0, 1.0],
+	 "fac": [0x9aa48a, 0x8a9a7a, 0xa8a890], "grass": [0x3f7a2a, 0x4f8a34, 0x5a9a3a, 0x2f6a24], "vis": 0.6},
+	{"n": "Sendeanlage Grauhang", "d": "Funkmast in der Dämmerung. Sehr gefährlich.", "diff": 5, "W": 3800.0, "biome": "temperate",
+	 "b": {"n": 30, "w": [240, 420], "h": [220, 400], "hgt": [190, 330], "gap": 110, "enter": 0.65}, "mast": true, "cars": 10, "veg": 0.6, "trees": 40, "rocks": 60, "barrels": 30, "crates": 36, "rare": 11, "dr": 30, "wk": 8, "tu": 4, "boss": true, "rein": 32.0, "loot": 2.0,
+	 "sun": {"el": 0.035, "col": 0xff7a5a, "i": 1.5}, "hemi": [0x8080c0, 0x2a2238, 0.95], "fog": [0x5a4a6a, 0.0008], "bg": 0x3a3050, "exp": 0.92, "sky": [4.0, 3.0],
 	 "fac": [0x9a96a0, 0x8a8592, 0xa8a2ac], "grass": [0x4e5a3a, 0x5a6644, 0x3e4a30, 0x66704a], "vis": 0.7},
 ]
 

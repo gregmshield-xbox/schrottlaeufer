@@ -16,6 +16,8 @@ const DH := 2.4 * M      # Türhöhe
 const TH := 0.45 * M     # Mauerstärke
 const PL := 0.6 * M      # Sockel aus Naturstein
 const DOWN := 26.0       # Sockel reicht unter den Boden (Hang)
+const DWB := 2.3 * M     # Eingang begehbarer Häuser (breit, eingetreten)
+const DHB := 2.6 * M
 
 # Farben (Alpha: 1 = Putz mit abgeplatzten Stellen, 0.75 = reiner Backstein, 0 = sonst)
 var c_wall: Color
@@ -31,13 +33,30 @@ var c_ledge := Color(0.6, 0.57, 0.52, 0.0)
 var st := SurfaceTool.new()
 var tops := []           # Oberkanten aller Fassaden (für den Schuttboden innen)
 var extra_rubble := []   # Schutthaufen (lokale Positionen)
+var hollow := false      # begehbares Erdgeschoss
+var ceil_y := -1.0       # Höhe der Decke über dem Erdgeschoss (-1 = offen, kein Dach)
+var door_spans := []     # je Seite: Liste [s0, s1] der Eingänge
+var snow := false
+var c_top := Color(0.6, 0.57, 0.52, 0.0)
+var c_ceil := Color(0.24, 0.22, 0.2, 0.0)
 
 ## Baut die Ruine für Block w. fac = Putzfarbe, brick_only = nur Backstein.
 ## Gibt das Mesh in lokalen Koordinaten zurück (x/z absolut, y ab Bodenhöhe).
-func build(w, fac: Color, brick_only: bool) -> ArrayMesh:
+func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	var hgt: float = w.hgt
 	c_wall = fac
 	c_wall.a = 0.75 if brick_only else 1.0
+	hollow = opts.get("hollow", false)
+	snow = opts.get("snow", false)
+	door_spans = [[], [], [], []]
+	for d in opts.get("doors", []):
+		door_spans[d[0]].append([d[1] - DWB / 2, d[1] + DWB / 2])
+	if snow:
+		c_brk = Color(0.86, 0.88, 0.92, 0.0)
+		c_cap = Color(0.84, 0.86, 0.9, 0.0)
+		c_top = Color(0.88, 0.9, 0.94, 0.0)
+	else:
+		c_top = c_ledge
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var x0: float = w.x
 	var z0: float = w.y
@@ -65,16 +84,35 @@ func build(w, fac: Color, brick_only: bool) -> ArrayMesh:
 	for pr in profiles:
 		for seg in pr:
 			cap_y = minf(cap_y, seg[2])
+	var min_top := cap_y
 	cap_y = maxf(cap_y - 10.0, 0.0)
+	ceil_y = -1.0
+	var has_cap := true
+	if hollow:
+		if min_top > FH + 24.0:
+			# Erdgeschoss mit Decke, darüber ausgebrannte Stockwerke
+			ceil_y = FH
+			cap_y = maxf(cap_y, FH + 12.0)
+		else:
+			# niedrige Ruine: innen offen zum Himmel
+			has_cap = false
 	for i in 4:
 		var f: Array = fac_list[i]
-		_facade(f[0], f[1], f[2], f[3], hgt, profiles[i], i == door_side, cap_y)
-	# Schuttboden innen
+		_facade(f[0], f[1], f[2], f[3], hgt, profiles[i], i == door_side and not hollow, cap_y if has_cap else -DOWN, door_spans[i])
 	var a := Vector3(x0 + TH, cap_y, z0 + TH)
 	var b := Vector3(x1 - TH, cap_y, z1 - TH)
-	_quad(Vector3(a.x, cap_y, a.z), Vector3(b.x, cap_y, a.z), Vector3(b.x, cap_y, b.z), Vector3(a.x, cap_y, b.z), Vector3.UP, c_cap)
-	for k in randi_range(2, 5):
-		extra_rubble.append(Vector3(randf_range(a.x + 10, b.x - 10), cap_y, randf_range(a.z + 10, b.z - 10)))
+	if has_cap:
+		# Schuttboden oben in den ausgebrannten Stockwerken
+		_quad(Vector3(a.x, cap_y, a.z), Vector3(b.x, cap_y, a.z), Vector3(b.x, cap_y, b.z), Vector3(a.x, cap_y, b.z), Vector3.UP, c_cap)
+		for k in randi_range(2, 5):
+			extra_rubble.append(Vector3(randf_range(a.x + 10, b.x - 10), cap_y, randf_range(a.z + 10, b.z - 10)))
+	if ceil_y > 0.0:
+		# Decke des Erdgeschosses (Unterseite sichtbar von innen), mit Balken
+		_quad(Vector3(a.x, ceil_y, b.z), Vector3(b.x, ceil_y, b.z), Vector3(b.x, ceil_y, a.z), Vector3(a.x, ceil_y, a.z), Vector3.DOWN, c_ceil)
+		var bx := a.x + 30.0
+		while bx < b.x - 10.0:
+			_beam(Vector3(bx, ceil_y - 0.12 * M, (a.z + b.z) / 2), Vector3(0, 0, 1), b.z - a.z, 0.22 * M)
+			bx += randf_range(1.1, 1.5) * M
 	# Deckenbalken ragen aus der Bruchkante in die eingestürzte Ecke
 	for i in 4:
 		var d: float = corner[i][0]
@@ -143,7 +181,7 @@ func _min_top(pr: Array, a: float, b: float) -> float:
 	return m
 
 ## Eine Fassade mit Fensterhöhlen, Tür, Gesimsen, Sockel und gezackter Kante.
-func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array, has_door: bool, cap_y: float) -> void:
+func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array, has_door: bool, cap_y: float, doors: Array = []) -> void:
 	# Öffnungen sammeln: [s0, s1, y0, y1, art]  art: 0 Fenster, 1 Tür
 	var opens := []
 	var nwin := int(floor((L - 0.9 * M) / WSP)) + 1
@@ -159,7 +197,15 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 				opens.append([sc - DW / 2, sc + DW / 2, PL, PL + DH, 1])
 			else:
 				var y0 := k * FH + SILL + (PL * 0.5 if k == 0 else 0.0)
-				opens.append([sc - WW / 2, sc + WW / 2, y0, y0 + WH, 0])
+				var blocked := false
+				if k == 0:
+					for dsp in doors:
+						if sc + WW / 2 > dsp[0] - 8.0 and sc - WW / 2 < dsp[1] + 8.0:
+							blocked = true
+				if not blocked:
+					opens.append([sc - WW / 2, sc + WW / 2, y0, y0 + WH, 0])
+	for dsp in doors:
+		opens.append([dsp[0], dsp[1], 0.0, DHB, 2])
 	# Öffnung einordnen: weg (über der Kante), Kerbe (bis zur Kante offen) oder ganz
 	var kept := []
 	for op in opens:
@@ -204,8 +250,22 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 			top_here = holes[-1][0] if holes.size() > 0 else tp
 		# Mauerkrone
 		_hquad(o, u, n, a, b, top_here, 0.0, TH, c_brk)
-		# Innenseite der Mauer bis zum Schuttboden
-		if top_here > cap_y + 0.5:
+		# Innenseite der Mauer
+		if hollow:
+			# im Erdgeschoss mit allen Öffnungen, darüber bis zum Schuttboden
+			var top_in := top_here if ceil_y < 0.0 else minf(ceil_y, top_here)
+			var yi := -DOWN
+			for hl in holes:
+				if hl[0] >= top_in:
+					break
+				if hl[0] > yi:
+					_wquad(o, u, n, a, b, yi, hl[0], TH, c_inner, true)
+				yi = maxf(yi, hl[1])
+			if yi < top_in - 0.01:
+				_wquad(o, u, n, a, b, yi, top_in, TH, c_inner, true)
+			if ceil_y > 0.0 and top_here > cap_y + 0.5:
+				_wquad(o, u, n, a, b, cap_y, top_here, TH, c_inner, true)
+		elif top_here > cap_y + 0.5:
 			_wquad(o, u, n, a, b, cap_y, top_here, TH, c_inner, true)
 		# Stufe zur Nachbarkrone
 		if prev_top >= 0.0 and absf(prev_top - top_here) > 0.5:
@@ -223,16 +283,38 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 			if not crosses:
 				_ledge(o, u, n, a, b, gy, 0.25 * M, 0.14 * M)
 			k += 1
-	# Sockel über die ganze Länge
-	_wquad(o, u, n, 0.0, L, -DOWN, PL, -2.0, c_stone)
-	_hquad(o, u, n, 0.0, L, PL, -2.0, 0.0, c_stone)
+	# Sockel über die ganze Länge (an Eingängen unterbrochen)
+	var segs := [[0.0, L]]
+	for dsp in doors:
+		var nxt := []
+		for sg in segs:
+			if dsp[1] <= sg[0] or dsp[0] >= sg[1]:
+				nxt.append(sg)
+			else:
+				if dsp[0] > sg[0]:
+					nxt.append([sg[0], dsp[0]])
+				if dsp[1] < sg[1]:
+					nxt.append([dsp[1], sg[1]])
+		segs = nxt
+	for sg in segs:
+		_wquad(o, u, n, sg[0], sg[1], -DOWN, PL, -2.0, c_stone)
+		_hquad(o, u, n, sg[0], sg[1], PL, -2.0, 0.0, c_stone)
 	# Laibungen, Rückwand, Rahmen, Bretter
 	for op in kept:
 		var s0: float = op[0]
 		var s1: float = op[1]
 		var y0: float = op[2]
 		var y1: float = _min_top(pr, s0, s1) if op[5] else float(op[3])
-		_wquad(o, u, n, s0, s1, y0, y1, TH, c_dark)
+		var through: bool = hollow and (ceil_y < 0.0 or y0 < ceil_y)
+		if not through:
+			_wquad(o, u, n, s0, s1, y0, y1, TH, c_dark)
+		if op[4] == 2:
+			# Eingang: Schwelle, keine Bank
+			_side(o, u, n, s0, -DOWN, y1, 0.0, TH, c_reveal)
+			_side(o, u, n, s1, -DOWN, y1, 0.0, TH, c_reveal)
+			if not op[5]:
+				_quad(_p(o, u, n, s0, y1, TH), _p(o, u, n, s1, y1, TH), _p(o, u, n, s1, y1, 0.0), _p(o, u, n, s0, y1, 0.0), Vector3.DOWN, c_reveal)
+			continue
 		_side(o, u, n, s0, y0, y1, 0.0, TH, c_reveal)
 		_side(o, u, n, s1, y0, y1, 0.0, TH, c_reveal)
 		_hquad(o, u, n, s0, s1, y0, 0.0, TH, c_reveal if op[4] == 0 else c_stone)
@@ -284,7 +366,7 @@ func _side(o, u, n, s, y0, y1, d0, d1, col) -> void:
 ## Gesims oder Fensterbank: kleiner Kasten vor der Wand
 func _ledge(o, u, n, s0, s1, y, h, out) -> void:
 	_wquad(o, u, n, s0, s1, y, y + h, -out, c_ledge)
-	_hquad(o, u, n, s0, s1, y + h, -out, 0.0, c_ledge)
+	_hquad(o, u, n, s0, s1, y + h, -out, 0.0, c_top)
 	_quad(_p(o, u, n, s0, y, -out), _p(o, u, n, s1, y, -out), _p(o, u, n, s1, y, 0.0), _p(o, u, n, s0, y, 0.0), Vector3.DOWN, c_ledge.darkened(0.3))
 	_side(o, u, n, s0, y, y + h, -out, 0.0, c_ledge)
 	_side(o, u, n, s1, y, y + h, -out, 0.0, c_ledge)
@@ -304,3 +386,103 @@ func _beam(center: Vector3, dir: Vector3, len: float, thick: float) -> void:
 	for e in [[c[1], dir], [c[0], -dir]]:
 		var p: Vector3 = e[0]
 		_quad(p + sx + sy, p - sx + sy, p - sx - sy, p + sx - sy, e[1], c_wood.darkened(0.4))
+
+# ---------- Bunker (Wüste) ----------
+const TB := 0.8 * M      # Betonwand des Bunkers
+
+## Betonbunker: dicke Wände, Schießscharten, ein Eingang, Flachdach mit Sand.
+## Innen begehbar, Decke bei ceil_y. doors = [[seite, mitte], ...]
+func build_bunker(w, doors: Array) -> ArrayMesh:
+	var hgt: float = w.hgt
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	hollow = true
+	door_spans = [[], [], [], []]
+	for d in doors:
+		door_spans[d[0]].append([d[1] - DWB / 2, d[1] + DWB / 2])
+	var con := Color(0.6, 0.57, 0.5, 0.0)
+	var con_d := Color(0.42, 0.4, 0.36, 0.0)
+	var sand := Color(0.78, 0.66, 0.46, 0.0)
+	var x0: float = w.x
+	var z0: float = w.y
+	var x1: float = w.x + w.w
+	var z1: float = w.y + w.h
+	ceil_y = hgt - 0.6 * M
+	var fac_list := [
+		[Vector3(x0, 0, z0), Vector3(1, 0, 0), Vector3(0, 0, -1), float(w.w)],
+		[Vector3(x1, 0, z0), Vector3(0, 0, 1), Vector3(1, 0, 0), float(w.h)],
+		[Vector3(x1, 0, z1), Vector3(-1, 0, 0), Vector3(0, 0, 1), float(w.w)],
+		[Vector3(x0, 0, z1), Vector3(0, 0, -1), Vector3(-1, 0, 0), float(w.h)],
+	]
+	var sy0 := 1.2 * M
+	var sy1 := 1.45 * M
+	for i in 4:
+		var f: Array = fac_list[i]
+		var o: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var n: Vector3 = f[2]
+		var L: float = f[3]
+		var opens := []
+		for dsp in door_spans[i]:
+			opens.append([dsp[0], dsp[1], 0.0, DHB])
+		# Schießscharten
+		var ns := int(L / (3.2 * M))
+		for j in ns:
+			var sc := (j + 0.5) * L / ns
+			var sw := 1.5 * M
+			var ok := true
+			for dsp in door_spans[i]:
+				if sc + sw / 2 > dsp[0] - 10 and sc - sw / 2 < dsp[1] + 10:
+					ok = false
+			if ok:
+				opens.append([sc - sw / 2, sc + sw / 2, sy0, sy1])
+		var cuts := [0.0, L]
+		for op in opens:
+			cuts.append(op[0])
+			cuts.append(op[1])
+		cuts.sort()
+		for ci in cuts.size() - 1:
+			var a: float = cuts[ci]
+			var b: float = cuts[ci + 1]
+			if b - a < 0.05:
+				continue
+			var mid := (a + b) / 2
+			var holes := []
+			for op in opens:
+				if mid > op[0] and mid < op[1]:
+					holes.append([op[2], op[3]])
+			holes.sort_custom(func(p, q): return p[0] < q[0])
+			for depth_in in [[0.0, false, hgt], [TB, true, ceil_y]]:
+				var y := -DOWN
+				var top: float = depth_in[2]
+				var col := con if not depth_in[1] else con_d
+				for hl in holes:
+					if hl[0] > y:
+						_wquad(o, u, n, a, b, y, hl[0], depth_in[0], col, depth_in[1])
+					y = maxf(y, hl[1])
+				if y < top:
+					_wquad(o, u, n, a, b, y, top, depth_in[0], col, depth_in[1])
+		for op in opens:
+			_side(o, u, n, op[0], maxf(op[2], -DOWN), op[3], 0.0, TB, con_d)
+			_side(o, u, n, op[1], maxf(op[2], -DOWN), op[3], 0.0, TB, con_d)
+			_quad(_p(o, u, n, op[0], op[3], TB), _p(o, u, n, op[1], op[3], TB), _p(o, u, n, op[1], op[3], 0.0), _p(o, u, n, op[0], op[3], 0.0), Vector3.DOWN, con_d)
+			if op[2] > 0.0:
+				_hquad(o, u, n, op[0], op[1], op[2], 0.0, TB, con_d)
+	# Dach: Platte mit Überstand und abgeschrägter Kante, Sand obenauf
+	var ov := 0.35 * M
+	var top := hgt
+	var y_b := ceil_y
+	var p0 := [Vector3(x0 - ov, top - 0.25 * M, z0 - ov), Vector3(x1 + ov, top - 0.25 * M, z0 - ov), Vector3(x1 + ov, top - 0.25 * M, z1 + ov), Vector3(x0 - ov, top - 0.25 * M, z1 + ov)]
+	var p1 := [Vector3(x0, top, z0), Vector3(x1, top, z0), Vector3(x1, top, z1), Vector3(x0, top, z1)]
+	# Unterkante des Überstands
+	_quad(p0[3], p0[2], p0[1], p0[0], Vector3.DOWN, con_d)
+	for i in 4:
+		var j := (i + 1) % 4
+		var nn: Vector3 = ((p0[i] + p0[j]) / 2 - Vector3((x0 + x1) / 2, top, (z0 + z1) / 2)).normalized()
+		_quad(p0[i], p1[i], p1[j], p0[j], (nn + Vector3.UP).normalized(), con)
+	_quad(p1[0], p1[1], p1[2], p1[3], Vector3.UP, sand)
+	# Decke innen
+	_quad(Vector3(x0 + TB, y_b, z1 - TB), Vector3(x1 - TB, y_b, z1 - TB), Vector3(x1 - TB, y_b, z0 + TB), Vector3(x0 + TB, y_b, z0 + TB), Vector3.DOWN, c_ceil)
+	# Sanddünen am Fuß
+	for i in randi_range(3, 6):
+		extra_rubble.append(Vector3(randf_range(x0, x1), 0, z0 - 8 if randf() < 0.5 else z1 + 8))
+	return st.commit()

@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90020** · ein Spiel von **Nebelwand**
+Version **0.90021** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,9 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Größere, unterschiedliche Karten (116-152 m statt 80 m): Vorstadt Ostfeld, Bahnhof Tiefstadt-Nord (Stadt mit Bahnhofshalle, Bahnsteigen, Gleisen), Frostheim (Stadt im Schnee mit Schneefall), Glutsand (Wüste mit Dünen, Palmen, Betonbunkern, Panzersperren), Grünschlund (Dschungel mit Palmen, Farnen, grünem Dunst), Sendeanlage Grauhang
+- Größere Häuser (2-4 Stockwerke), die meisten begehbar: breite Eingänge, Erdgeschoss mit Decke und Balken, Fenster nach draußen, Möbel (Tische, Regale, Schränke) und Kisten mit Beute; drinnen Schutz vor Drohnen
+- Kugeln und Sichtlinien werden entlang der Strecke gegen Wände geprüft (auch dünne Hauswände)
 - Neue Klänge: voller und bedrohlicher, ohne Kratzen – saubere Oszillatoren, tiefer Bass mit Obertönen (auch auf Handy-Lautsprechern hörbar), dunkler Ruinen-Hall; wuchtige Waffen, schwere Ernter-Kanonen, Maschinenalarm als tiefes Horn, Explosion mit Grollen und Trümmern, dunkle Menümusik in d-Moll (erzeugt mit `tests/render_audio2.py`)
 - Startbildschirm und Menüs im Look des Spiels: lebender 3D-Hintergrund (zerbombte Straße im Abendlicht, Wracks, tote Bäume, Staub, Aufzugs-Lichtstrahl, langsame Kamerafahrt), warme Kohle-Braun-Farben statt Blaugrün, kantigere Tafeln, Titel „SCHROTTLÄUFER“ einzeilig
 - Springen: A am Controller, Leertaste am PC, ⤒-Knopf am Handy (ca. 60 cm, kostet etwas Ausdauer, die Landung ist hörbar); Feuer am Controller jetzt nur noch mit RT oder RB

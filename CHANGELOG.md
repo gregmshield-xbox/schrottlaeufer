@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90021
+- Godot-Fassung: größere Karten mit eigenem Klima – Stadt mit Bahnhofshalle, Stadt im Schnee (Frostheim), Wüste mit Bunkern (Glutsand), Dschungel (Grünschlund); größere, begehbare Häuser mit Möbeln und Beute; Bunker begehbar; neue Pflanzen (Palmen, Farne, verschneite Kiefern), Panzersperren, Wetter (Schnee, Sand, Pollen)
+
 ## 0.90020
 - Godot-Fassung: alle Klänge und die Menümusik neu erzeugt – voller, dunkler, bedrohlicher, ohne kratzige Höhen
 

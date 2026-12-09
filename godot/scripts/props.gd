@@ -401,7 +401,7 @@ static func st_tri_grad(p: Props, a: Vector3, b: Vector3, c: Vector3, ca: Color,
 
 # ---------- Bäume ----------
 ## Kiefer, ca. 9-10 m hoch. Ursprung: Stammfuß.
-static func pine(seed: float) -> ArrayMesh:
+static func pine(seed: float, snowy := false) -> ArrayMesh:
 	var p := Props.new()
 	var bark := Color(0.3, 0.22, 0.15)
 	p.taper(Vector3(0, -6, 0), Vector3(0, 150, 0), 6.0, 2.5, bark, 7)
@@ -413,7 +413,12 @@ static func pine(seed: float) -> ArrayMesh:
 		var h := lerpf(62.0, 44.0, t)
 		var g := lerpf(0.62, 1.0, t)
 		var c := Color(0.22 * g, 0.33 * g, 0.18 * g)
-		p.prim(cyl(0, r, h, 8), T(Vector3(randf_range(-3, 3), y + h / 2, randf_range(-3, 3)), Vector3(0, randf_range(0, 1), 0)), c, 0.18, seed + i)
+		var off := Vector3(randf_range(-3, 3), y + h / 2, randf_range(-3, 3))
+		var rot := Vector3(0, randf_range(0, 1), 0)
+		p.prim(cyl(0, r, h, 8), T(off, rot), c, 0.18, seed + i)
+		if snowy:
+			# Schneehaube auf jeder Lage
+			p.prim(cyl(0, r * 0.82, h * 0.55, 8), T(off + Vector3(0, h * 0.25, 0), rot), Color(0.92, 0.94, 0.98), 0.15, seed + i)
 	return p.done()
 
 ## Laubbaum, ca. 8 m hoch, mit mehreren Kronenballen.
@@ -452,3 +457,176 @@ static func dead_tree(seed: float) -> ArrayMesh:
 			var en2 := en + Vector3(cos(a + 0.8) * 15, randf_range(8, 20), sin(a + 0.8) * 15)
 			p.taper(en, en2, 0.9, 0.4, bark, 4)
 	return p.done()
+
+# ---------- Möbel (in begehbaren Häusern) ----------
+## Tisch, 1,2 x 0,8 m, 0,75 m hoch, manchmal umgekippt wirkt durch Drehung im Spiel
+static func table() -> ArrayMesh:
+	var p := Props.new()
+	var wood := Color(0.36, 0.26, 0.17)
+	p.box(Vector3(-17, 19, -11), Vector3(17, 21.5, 11), wood)
+	for x in [-14.5, 14.5]:
+		for z in [-8.5, 8.5]:
+			p.box(Vector3(x - 1.2, 0, z - 1.2), Vector3(x + 1.2, 19, z + 1.2), wood.darkened(0.2))
+	# Stuhl daneben, umgefallen
+	p.box(Vector3(18, 0, -6), Vector3(30, 2, 6), wood)
+	p.box(Vector3(28, 0, -6), Vector3(30, 12, 6), wood.darkened(0.1))
+	# Kram auf dem Tisch
+	p.prim(cyl(2.2, 2.2, 4, 8), T(Vector3(-6, 23.5, 3)), Color(0.5, 0.48, 0.44))
+	p.box(Vector3(4, 21.5, -6), Vector3(12, 22.6, 2), Color(0.75, 0.72, 0.62))
+	return p.done()
+
+## Regal, 1 m breit, 1,8 m hoch, mit Kisten und Dosen
+static func shelf() -> ArrayMesh:
+	var p := Props.new()
+	var wood := Color(0.32, 0.24, 0.16)
+	for x in [-14.0, 14.0]:
+		p.box(Vector3(x - 1.2, 0, -6), Vector3(x + 1.2, 50, 6), wood.darkened(0.15))
+	for k in 4:
+		var y := 4.0 + k * 14.0
+		p.box(Vector3(-14, y, -6), Vector3(14, y + 1.6, 6), wood)
+		var x := -11.0
+		while x < 10.0:
+			var w2 := randf_range(3.0, 7.0)
+			if randf() < 0.7:
+				var hh := randf_range(4.0, 10.0)
+				var col := pick_c([Color(0.55, 0.45, 0.3), Color(0.4, 0.42, 0.38), Color(0.6, 0.3, 0.2), Color(0.3, 0.35, 0.4)])
+				p.box(Vector3(x, y + 1.6, -4), Vector3(x + w2, y + 1.6 + hh, 4), col)
+			x += w2 + 1.0
+	return p.done()
+
+## Schrank, 0,9 x 0,5 m, 1,9 m hoch, Tür hängt schief
+static func cabinet() -> ArrayMesh:
+	var p := Props.new()
+	var wood := Color(0.3, 0.22, 0.15)
+	p.box(Vector3(-12, 0, -7), Vector3(12, 52, 7), wood)
+	p.box(Vector3(-12.5, 50, -7.5), Vector3(12.5, 53, 7.5), wood.darkened(0.2))
+	var hb := Basis(Vector3.UP, -0.7)
+	var o := Vector3(-12, 3, 7)
+	p.hexa([o, o + hb * Vector3(12, 0, 0), o + hb * Vector3(12, 0, 1.2), o + hb * Vector3(0, 0, 1.2),
+		o + Vector3(0, 46, 0), o + hb * Vector3(12, 0, 0) + Vector3(0, 46, 0), o + hb * Vector3(12, 0, 1.2) + Vector3(0, 46, 0), o + hb * Vector3(0, 0, 1.2) + Vector3(0, 46, 0)], wood.lightened(0.08))
+	p.box(Vector3(0, 3, 6.5), Vector3(11.5, 49, 7.6), Color(0.08, 0.07, 0.06))
+	return p.done()
+
+# ---------- Palme, Farn, Panzersperre ----------
+## Palme, ca. 8 m, gebogener Stamm aus Ringen, Wedel als Blattstreifen
+static func palm(seed: float) -> ArrayMesh:
+	var p := Props.new()
+	var bark := Color(0.42, 0.34, 0.24)
+	var lean := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * randf_range(0.2, 0.45)
+	var pts := []
+	for i in 9:
+		var t := i / 8.0
+		pts.append(Vector3(0, t * 210.0, 0) + lean * t * t * 120.0)
+	for i in 8:
+		p.taper(pts[i], pts[i + 1], 6.5 - i * 0.35, 6.2 - i * 0.35, bark.lerp(Color(0.3, 0.24, 0.16), float(i % 2)), 7)
+	var top: Vector3 = pts[8]
+	for k in 9:
+		var a := k / 9.0 * TAU + seed
+		var dir := Vector3(cos(a), randf_range(0.15, 0.45), sin(a)).normalized()
+		var seg := 6
+		var prev := top
+		for j in seg:
+			var t := (j + 1.0) / seg
+			var pos := top + dir * t * 95.0 + Vector3(0, -t * t * 70.0, 0)
+			var side := dir.cross(Vector3.UP).normalized() * (13.0 * sin(t * PI) + 2.0)
+			var g := 0.75 + 0.25 * t
+			var col := Color(0.25 * g, 0.42 * g, 0.16 * g)
+			p._tri(prev, pos - side, pos + side, col)
+			p._tri(prev, pos + side, pos - side, col)
+			prev = pos
+	return p.done()
+
+## Farn, flache Wedel am Boden, ca. 0,8 m
+static func fern(seed: float) -> ArrayMesh:
+	var p := Props.new()
+	for k in 7:
+		var a := k / 7.0 * TAU + seed + randf_range(-0.2, 0.2)
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var prev := Vector3(0, 1, 0)
+		for j in 4:
+			var t := (j + 1.0) / 4.0
+			var pos := dir * t * 26.0 + Vector3(0, 14.0 * sin(t * PI * 0.8), 0)
+			var side := dir.cross(Vector3.UP).normalized() * (6.0 * sin(t * PI) + 0.8)
+			var g := 0.6 + 0.4 * t
+			p._tri(prev, pos - side, pos + side, Color(0.24 * g, 0.48 * g, 0.18 * g))
+			p._tri(prev, pos + side, pos - side, Color(0.24 * g, 0.48 * g, 0.18 * g))
+			prev = pos
+	return p.done()
+
+## Panzersperre („Tschechenigel“): drei gekreuzte Stahlträger, ca. 1,6 m
+static func hedgehog() -> ArrayMesh:
+	var p := Props.new()
+	var steel := Color(0.3, 0.27, 0.24)
+	var l := 48.0
+	for ax in [Vector3(1, 1, 0), Vector3(-1, 1, 0.2), Vector3(0, 1, -1)]:
+		var d: Vector3 = ax.normalized()
+		var c := Vector3(0, 20, 0)
+		p.box_along(c - d * l / 2, c + d * l / 2, 4.5, steel)
+	return p.done()
+
+## Stab mit quadratischem Querschnitt (Träger)
+func box_along(a: Vector3, b: Vector3, th: float, col: Color) -> void:
+	var d := (b - a).normalized()
+	var up := Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT
+	var sx := d.cross(up).normalized() * th / 2
+	var sy := d.cross(sx).normalized() * th / 2
+	hexa([a - sx - sy, a + sx - sy, a + sx + sy, a - sx + sy, b - sx - sy, b + sx - sy, b + sx + sy, b - sx + sy], col)
+
+# ---------- Bahnhofshalle ----------
+## Halle über einem Gleis: Gusseisensäulen, Bogenbinder, teils zerstörtes
+## Glasdach, Bahnsteige auf beiden Seiten. Länge len (x), Breite wid (z).
+## Ursprung: Mitte, Boden. Gibt [mesh, säulen (Vector2 lokal)] zurück.
+static func station_hall(len: float, wid: float) -> Array:
+	var p := Props.new()
+	var iron := Color(0.22, 0.23, 0.24)
+	var rust := Color(0.38, 0.22, 0.14)
+	var glass := Color(0.32, 0.38, 0.4)
+	var plat := Color(0.55, 0.53, 0.5)
+	var hh := 230.0
+	var cols := []
+	var x := -len / 2
+	var bays := int(len / 150.0)
+	var bay := len / bays
+	for i in bays + 1:
+		var cx := -len / 2 + i * bay
+		for sz in [-1.0, 1.0]:
+			var z: float = sz * wid / 2
+			p.prim(cyl(4.5, 6, hh, 8), T(Vector3(cx, hh / 2, z)), iron)
+			p.prim(cyl(8, 8, 6, 8), T(Vector3(cx, hh, z)), iron)
+			cols.append(Vector2(cx, z))
+		# Bogenbinder
+		var prev := Vector3(cx, hh, -wid / 2)
+		for k in 12:
+			var t := (k + 1) / 12.0
+			var a := PI * t
+			var pos := Vector3(cx, hh + sin(a) * wid * 0.32, -cos(a) * wid / 2)
+			p.box_along(prev, pos, 4.0, iron if randf() < 0.85 else rust)
+			prev = pos
+	# Dach: Glasfelder (manche fehlen) und Längsträger
+	for i in bays:
+		var xa := -len / 2 + i * bay
+		var xb := xa + bay
+		for k in 12:
+			var t0 := k / 12.0
+			var t1 := (k + 1) / 12.0
+			var za := -cos(PI * t0) * wid / 2
+			var zb := -cos(PI * t1) * wid / 2
+			var ya := hh + sin(PI * t0) * wid * 0.32
+			var yb := hh + sin(PI * t1) * wid * 0.32
+			if randf() < 0.55:
+				var c := glass if randf() < 0.7 else iron.lightened(0.1)
+				p._tri(Vector3(xa, ya, za), Vector3(xb, ya, za), Vector3(xb, yb, zb), c)
+				p._tri(Vector3(xa, ya, za), Vector3(xb, yb, zb), Vector3(xa, yb, zb), c)
+			if k % 3 == 0:
+				p.box_along(Vector3(xa, ya, za), Vector3(xb, ya, za), 3.0, iron)
+	# Bahnsteige (niedrig, begehbar) mit Kante
+	for sz in [-1.0, 1.0]:
+		var z0: float = sz * 38.0
+		var z1: float = sz * (wid / 2 + 10.0)
+		p.box(Vector3(-len / 2, 0, minf(z0, z1)), Vector3(len / 2, 6, maxf(z0, z1)), plat)
+		p.box(Vector3(-len / 2, 6, minf(z0, z0 + sz * 4)), Vector3(len / 2, 6.6, maxf(z0, z0 + sz * 4)), Color(0.85, 0.8, 0.4))
+	# Bahnhofsuhr in der Mitte
+	p.prim(cyl(16, 16, 4, 16), T(Vector3(0, hh - 30, 0), Vector3(PI / 2, 0, 0)), Color(0.85, 0.83, 0.78))
+	p.prim(cyl(17.5, 17.5, 3, 16), T(Vector3(0, hh - 30, -0.6), Vector3(PI / 2, 0, 0)), iron)
+	p.rod(Vector3(0, hh - 14, 0), Vector3(0, hh, 0), 2.0, iron)
+	return [p.done(), cols]

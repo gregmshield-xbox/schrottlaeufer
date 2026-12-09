@@ -401,7 +401,7 @@ func _draw() -> void:
 func _draw_mini() -> void:
 	var R = raid
 	var sz := mini.size.x
-	var m: float = sz / 2200.0
+	var m: float = sz / R.W
 	var c := mini
 	c.draw_style_box(UI.box(Color("#0d0c0acc"), Color(1, 1, 1, 0.19), 1, 12, 0), Rect2(Vector2.ZERO, mini.size))
 	for w in R.walls:

@@ -6,8 +6,9 @@ extends Node3D
 signal ended(ok: bool, title: String, txt: String)
 signal pause_req(on: bool)
 
-const W := 2200.0
-const RAILS := [420.0, 760.0, 1440.0, 1780.0]
+## Kartengröße (Kantenlänge in Einheiten, 1 m = 27,6), je Gebiet aus Data.MAPS
+var W := 2200.0
+var RAILS: Array = []
 const TS := {"langsam": 0.7, "normal": 1.0, "schnell": 1.45}
 
 # ---------- Datentypen ----------
@@ -21,6 +22,10 @@ class Wall:
 	var wagon := false
 	var mast := false
 	var tip := 0
+	## Unterkante (Decken, Türstürze); 0 = steht am Boden
+	var y0 := 0.0
+	## Teil eines begehbaren Hauses (keine eigene Darstellung)
+	var part := false
 
 class Crate:
 	var x := 0.0
@@ -200,6 +205,8 @@ var aim_lock := false
 var tap_fire := false
 var tap_at := 0
 var bushes: Array = []
+## Grundrisse aller Gebäude (Rect2), auch der begehbaren
+var houses: Array = []
 var dmg_list: Array = []
 var dmg_f := 0.0
 var hm := 0.0
@@ -297,6 +304,10 @@ func touch_ui() -> bool:
 # ---------- Aufbau ----------
 func _ready() -> void:
 	M = Data.MAPS[int(Data.S.map)]
+	W = float(M.get("W", 2200.0))
+	RAILS = [0.19 * W, 0.345 * W, 0.655 * W, 0.81 * W]
+	gen.x = W / 2
+	gen.y = W / 2
 	hi = Data.quality() == "hoch"
 	_setup()
 	_build3d()
@@ -321,12 +332,14 @@ func _ready() -> void:
 func _setup() -> void:
 	var S := Data.S
 	var L := Data.r_lvl()
-	var cs := [Vector2(260, 260), Vector2(1940, 260), Vector2(260, 1940), Vector2(1940, 1940)]
+	var e0 := 260.0
+	var e1 := W - 260.0
+	var cs := [Vector2(e0, e0), Vector2(e1, e0), Vector2(e0, e1), Vector2(e1, e1)]
 	cs.shuffle()
 	var sp: Vector2 = cs[0]
 	var rest := cs.slice(1)
 	rest.sort_custom(func(a, b): return a.distance_to(sp) > b.distance_to(sp))
-	var mids := [Vector2(1100, 200), Vector2(1100, 2000), Vector2(200, 1100), Vector2(2000, 1100)]
+	var mids := [Vector2(W / 2, 200), Vector2(W / 2, W - 200), Vector2(200, W / 2), Vector2(W - 200, W / 2)]
 	mids.sort_custom(func(a, b): return a.distance_to(sp) > b.distance_to(sp))
 	var defs := [["A", "offen", rest[0]], ["B", "zeit", rest[1]], ["C", "strom", rest[2]], ["Luke", "luke", mids[ri(0, 1)]]]
 	for d in defs:
@@ -359,10 +372,27 @@ func _setup() -> void:
 	var B: Dictionary = M.b
 	if M.get("mast", false):
 		var mw := Wall.new()
-		mw.x = 1290; mw.y = 1080; mw.w = 40; mw.h = 40; mw.hgt = 520; mw.mast = true
+		mw.x = W * 0.586; mw.y = W * 0.49; mw.w = 40; mw.h = 40; mw.hgt = 520; mw.mast = true
 		walls.append(mw)
+	# Gleise und Bahnhofshalle freihalten
+	var no_build := []
+	if M.get("rails", false):
+		for rz in RAILS:
+			no_build.append(Rect2(0, rz - 70, W, 140))
+	if M.get("station", false):
+		var hl := W * 0.4
+		var hw := 300.0
+		station = {"x": W / 2, "z": RAILS[1], "len": hl, "wid": hw}
+		no_build.append(Rect2(W / 2 - hl / 2 - 60, RAILS[1] - hw / 2 - 60, hl + 120, hw + 120))
+		var res := Props.station_hall(hl, hw)
+		station["mesh"] = res[0]
+		for c in res[1]:
+			var cw := Wall.new()
+			cw.part = true
+			cw.x = W / 2 + c.x - 7; cw.y = RAILS[1] + c.y - 7; cw.w = 14; cw.h = 14; cw.hgt = 230
+			walls.append(cw)
 	var nb := 0
-	for i in 1500:
+	for i in 2500:
 		if nb >= B.n:
 			break
 		var w := Wall.new()
@@ -380,9 +410,12 @@ func _setup() -> void:
 			if w.x < o.x + o.w + gap and w.x + w.w + gap > o.x and w.y < o.y + o.h + gap and w.y + w.h + gap > o.y:
 				bad = true
 				break
-		if bad:
+		for nr in no_build:
+			if nr.intersects(Rect2(w.x, w.y, w.w, w.h)):
+				bad = true
+		if bad or _hits_house(w.x, w.y, w.w, w.h, gap):
 			continue
-		walls.append(w)
+		_add_building(w, B)
 		nb += 1
 	_place_cars(M.get("wagons", 0), 600, true)
 	_place_cars(M.cars, 300, false)
@@ -393,6 +426,9 @@ func _setup() -> void:
 		c.y = q.y
 		c.rare = i < M.rare
 		crates.append(c)
+	# Beute und Einrichtung in den begehbaren Häusern
+	for hb in hbld:
+		_furnish(hb)
 	for i in M.dr + M.wk:
 		var q := spot(520, sp)
 		en.append(mk(q, "w" if i < M.wk else "d"))
@@ -420,6 +456,156 @@ func _setup() -> void:
 				break
 		en.append(mk(q, "b"))
 	_spawn_humans(sp)
+
+## Überschneidet das Rechteck ein Gebäude (mit Abstand)?
+func _hits_house(x: float, y: float, w: float, h: float, gap: float) -> bool:
+	for b in houses:
+		if x < b.end.x + gap and x + w + gap > b.position.x and y < b.end.y + gap and y + h + gap > b.position.y:
+			return true
+	return false
+
+## Begehbare Häuser: [Wall, Ruins, Mesh, Art, Wandstärke]
+var hbld: Array = []
+## Bahnhofshalle {x, z, len, wid, mesh}
+var station := {}
+
+## Gebäude anlegen: massiv (alte Art), begehbares Haus oder Bunker.
+func _add_building(w: Wall, B: Dictionary) -> void:
+	houses.append(Rect2(w.x, w.y, w.w, w.h))
+	var kind := "solid"
+	if randf() < float(B.get("bunker", 0.0)):
+		kind = "bunker"
+		w.hgt = rnd(80, 95)
+	elif randf() < float(B.get("enter", 0.0)):
+		kind = "house"
+	if kind == "solid":
+		walls.append(w)
+		return
+	# Eingänge: 1-2 Seiten, mittig in der Wand
+	var doors := []
+	var sides := [0, 1, 2, 3]
+	sides.shuffle()
+	for k in (2 if randf() < 0.55 else 1):
+		var sd: int = sides[k]
+		var L: float = w.w if sd % 2 == 0 else w.h
+		if L < Ruins.DWB + 90.0:
+			continue
+		doors.append([sd, rnd(Ruins.DWB / 2 + 40.0, L - Ruins.DWB / 2 - 40.0)])
+	if doors.is_empty():
+		doors.append([0, w.w / 2])
+	var r := Ruins.new()
+	var mesh: ArrayMesh
+	var th := Ruins.TH
+	if kind == "bunker":
+		mesh = r.build_bunker(w, doors)
+		th = Ruins.TB
+	else:
+		var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
+		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"hollow": true, "doors": doors, "snow": M.get("biome", "") == "snow"})
+	_house_walls(w, r.door_spans, th, r.ceil_y)
+	hbld.append([w, r, mesh, kind, th])
+
+## Kollision eines begehbaren Hauses: vier Wände mit Eingängen, Sturz über
+## den Eingängen, Decke über dem Erdgeschoss.
+func _house_walls(w: Wall, spans: Array, th: float, ceil_y: float) -> void:
+	var x0 := w.x
+	var z0 := w.y
+	var x1 := w.x + w.w
+	var z1 := w.y + w.h
+	for sd in 4:
+		var L: float = w.w if sd % 2 == 0 else w.h
+		var segs := [[0.0, L, 0.0]]
+		for dsp in spans[sd]:
+			var nxt := []
+			for sg in segs:
+				if dsp[1] <= sg[0] or dsp[0] >= sg[1]:
+					nxt.append(sg)
+				else:
+					if dsp[0] > sg[0]:
+						nxt.append([sg[0], dsp[0], 0.0])
+					if dsp[1] < sg[1]:
+						nxt.append([dsp[1], sg[1], 0.0])
+			segs = nxt
+			segs.append([dsp[0], dsp[1], Ruins.DHB])
+		for sg in segs:
+			var pw := Wall.new()
+			pw.part = true
+			pw.hgt = w.hgt
+			pw.y0 = sg[2]
+			var a: float = sg[0]
+			var b: float = sg[1]
+			match sd:
+				0:
+					pw.x = x0 + a; pw.w = b - a; pw.y = z0; pw.h = th
+				1:
+					pw.x = x1 - th; pw.w = th; pw.y = z0 + a; pw.h = b - a
+				2:
+					pw.x = x1 - b; pw.w = b - a; pw.y = z1 - th; pw.h = th
+				3:
+					pw.x = x0; pw.w = th; pw.y = z1 - b; pw.h = b - a
+			walls.append(pw)
+	if ceil_y > 0.0:
+		var c := Wall.new()
+		c.part = true
+		c.x = x0 + th; c.y = z0 + th; c.w = w.w - 2 * th; c.h = w.h - 2 * th
+		c.y0 = ceil_y
+		c.hgt = ceil_y + 14.0
+		walls.append(c)
+
+## Kisten, Schutt und Möbel in einem begehbaren Haus
+func _furnish(hb: Array) -> void:
+	var w: Wall = hb[0]
+	var th: float = hb[4]
+	var m := th + 28.0
+	var spots := []
+	var tries := 0
+	var n := ri(1, 2) if hb[3] == "bunker" else ri(1, 3)
+	while spots.size() < n + 3 and tries < 80:
+		tries += 1
+		var q := Vector2(rnd(w.x + m, w.x + w.w - m), rnd(w.y + m, w.y + w.h - m))
+		var ok := true
+		for o in spots:
+			if q.distance_to(o) < 55:
+				ok = false
+		# nicht direkt hinter einem Eingang
+		if ok and _near_door(hb, q, 70.0):
+			ok = false
+		if ok:
+			spots.append(q)
+	for i in spots.size():
+		var q: Vector2 = spots[i]
+		if i < n:
+			var c := Crate.new()
+			c.x = q.x
+			c.y = q.y
+			c.rare = randf() < 0.3
+			crates.append(c)
+		else:
+			furn.append({"x": q.x, "z": q.y, "k": ri(0, 2), "ry": pick([0.0, PI / 2, PI, -PI / 2]) + rnd(-0.15, 0.15)})
+			# Möbel als niedrige Deckung
+			var fw := Wall.new()
+			fw.part = true
+			fw.x = q.x - 14; fw.y = q.y - 14; fw.w = 28; fw.h = 28; fw.hgt = 24
+			walls.append(fw)
+
+func _near_door(hb: Array, q: Vector2, d: float) -> bool:
+	var w: Wall = hb[0]
+	var r: Ruins = hb[1]
+	for sd in 4:
+		for dsp in r.door_spans[sd]:
+			var mid: float = (dsp[0] + dsp[1]) / 2
+			var p2: Vector2
+			match sd:
+				0: p2 = Vector2(w.x + mid, w.y)
+				1: p2 = Vector2(w.x + w.w, w.y + mid)
+				2: p2 = Vector2(w.x + w.w - mid, w.y + w.h)
+				3: p2 = Vector2(w.x, w.y + w.h - mid)
+			if q.distance_to(p2) < d:
+				return true
+	return false
+
+## Möbel in Häusern: {x, z, k (0 Tisch, 1 Regal, 2 Schrank), ry}
+var furn: Array = []
 
 func _place_cars(count: int, tries: int, wagon: bool) -> void:
 	var n := 0
@@ -460,7 +646,7 @@ func _place_cars(count: int, tries: int, wagon: bool) -> void:
 			if w.x < o.x + o.w + gap and w.x + w.w + gap > o.x and w.y < o.y + o.h + gap and w.y + w.h + gap > o.y:
 				bad = true
 				break
-		if bad:
+		if bad or _hits_house(w.x, w.y, w.w, w.h, gap):
 			continue
 		walls.append(w)
 		n += 1
@@ -514,19 +700,71 @@ func _spawn_humans(sp: Vector2) -> void:
 # ---------- Kollision ----------
 func in_wall(x: float, y: float, r: float) -> bool:
 	for w in walls:
+		if w.y0 > 0.0:
+			continue
 		if x > w.x - r and x < w.x + w.w + r and y > w.y - r and y < w.y + w.h + r:
+			return true
+	return false
+
+## Liegt der Punkt in einem Gebäude (auch begehbarem)? Für Pflanzen, Fässer usw.
+func in_house(x: float, y: float, r := 0.0) -> bool:
+	for b in houses:
+		if x > b.position.x - r and x < b.end.x + r and y > b.position.y - r and y < b.end.y + r:
 			return true
 	return false
 
 func blocked(x: float, z: float, h: float, r: float) -> bool:
 	for w in walls:
-		if x > w.x - r and x < w.x + w.w + r and z > w.y - r and z < w.y + w.h + r and h < w.hgt + r:
+		if x > w.x - r and x < w.x + w.w + r and z > w.y - r and z < w.y + w.h + r and h < w.hgt + r and h > w.y0 - r:
 			return true
 	return false
 
+## Erster Schnittpunkt der Strecke a->b mit einer Wand (0..1), sonst -1.
+## Strecke statt Einzelpunkt: auch dünne Hauswände werden nicht übersprungen.
+func seg_wall(ax: float, az: float, ah: float, bx: float, bz: float, bh: float) -> float:
+	var best := 2.0
+	var dx := bx - ax
+	var dz := bz - az
+	var dh := bh - ah
+	var minx := minf(ax, bx)
+	var maxx := maxf(ax, bx)
+	var minz := minf(az, bz)
+	var maxz := maxf(az, bz)
+	for w in walls:
+		if w.x > maxx or w.x + w.w < minx or w.y > maxz or w.y + w.h < minz:
+			continue
+		var tr := Vector2(0.0, 1.0)
+		tr = _slab(tr, ax, dx, w.x, w.x + w.w)
+		if tr.x > tr.y:
+			continue
+		tr = _slab(tr, az, dz, w.y, w.y + w.h)
+		if tr.x > tr.y:
+			continue
+		tr = _slab(tr, ah, dh, w.y0, w.hgt)
+		if tr.x > tr.y:
+			continue
+		var t0 := tr.x
+		var ok := true
+		if ok and t0 < best:
+			best = t0
+	return best if best <= 1.0 else -1.0
+
+static func _slab(tr: Vector2, o: float, d: float, lo: float, hi2: float) -> Vector2:
+	if absf(d) < 1e-6:
+		return tr if (o >= lo and o <= hi2) else Vector2(1.0, 0.0)
+	var ta := (lo - o) / d
+	var tb := (hi2 - o) / d
+	if ta > tb:
+		var tt := ta
+		ta = tb
+		tb = tt
+	return Vector2(maxf(tr.x, ta), minf(tr.y, tb))
+
 func push_o(o, r: float, h := -1.0) -> void:
 	for w in walls:
-		if h >= 0 and h > w.hgt + r + 6:
+		if h >= 0 and (h > w.hgt + r + 6 or h + r < w.y0):
+			continue
+		if h < 0 and w.y0 > 60.0:
 			continue
 		var qx: float = clampf(o.x, w.x, w.x + w.w)
 		var qy: float = clampf(o.y, w.y, w.y + w.h)
@@ -535,7 +773,21 @@ func push_o(o, r: float, h := -1.0) -> void:
 		var d := hyp(dx, dy)
 		if d < r:
 			if d == 0:
-				dx = 0; dy = -1; d = 1
+				# Mittelpunkt in der Wand: auf kürzestem Weg hinaus
+				var l: float = o.x - w.x
+				var rr: float = w.x + w.w - o.x
+				var t: float = o.y - w.y
+				var b: float = w.y + w.h - o.y
+				var m := minf(minf(l, rr), minf(t, b))
+				if m == l:
+					o.x = w.x - r
+				elif m == rr:
+					o.x = w.x + w.w + r
+				elif m == t:
+					o.y = w.y - r
+				else:
+					o.y = w.y + w.h + r
+				continue
 			o.x += dx / d * (r - d)
 			o.y += dy / d * (r - d)
 	o.x = clampf(o.x, r, W - r)
@@ -544,7 +796,7 @@ func push_o(o, r: float, h := -1.0) -> void:
 func spot(min_d: float, from = null) -> Vector2:
 	for i in 300:
 		var q := Vector2(rnd(80, W - 80), rnd(80, W - 80))
-		if not in_wall(q.x, q.y, 30) and (from == null or q.distance_to(from) > min_d):
+		if not in_wall(q.x, q.y, 30) and not in_house(q.x, q.y, 20) and (from == null or q.distance_to(from) > min_d):
 			return q
 	return Vector2(W / 2, W / 2)
 
@@ -555,12 +807,7 @@ func in_bush(x: float, y: float) -> bool:
 	return false
 
 func los(ax: float, az: float, ah: float, bx: float, bz: float, bh: float) -> bool:
-	var n := int(ceil(hyp(bx - ax, bz - az) / 22.0))
-	for i in range(1, n):
-		var k := float(i) / n
-		if blocked(ax + (bx - ax) * k, az + (bz - az) * k, ah + (bh - ah) * k, 0):
-			return false
-	return true
+	return seg_wall(ax, az, ah, bx, bz, bh) < 0.0
 
 func value() -> int:
 	return Data.value(pouch)
@@ -1251,7 +1498,12 @@ func step(dt: float) -> void:
 		b.y += b.vy * dt
 		b.h += b.vh * dt
 		b.life -= dt
-		if b.h <= 1 or blocked(b.x, b.y, b.h, 0):
+		var tw := seg_wall(bx0, by0, bh0, b.x, b.y, b.h)
+		if b.h <= 1 or tw >= 0.0:
+			if tw >= 0.0:
+				b.x = bx0 + (b.x - bx0) * tw
+				b.y = by0 + (b.y - by0) * tw
+				b.h = bh0 + (b.h - bh0) * tw
 			b.life = 0
 			spark(b.x, b.y, 0xffc080, 4, maxf(3, b.h))
 			continue
@@ -1713,9 +1965,9 @@ func end(ok: bool, why := "") -> void:
 const TER := [
 	{"amp": 9.0, "mtn": 260.0, "rough": 0.5, "grass": 0x7f9a4a, "dirt": 0xb59a6a, "rock": 0x9a9282},
 	{"amp": 3.0, "mtn": 200.0, "rough": 0.4, "grass": 0x8c8a58, "dirt": 0xa89a80, "rock": 0x8f8a80},
-	{"amp": 6.0, "mtn": 230.0, "rough": 0.5, "grass": 0x7a8a48, "dirt": 0xb8a27a, "rock": 0x9c9486},
-	{"amp": 4.0, "mtn": 170.0, "rough": 0.7, "grass": 0x8a7a48, "dirt": 0xa27a52, "rock": 0x8e7466},
-	{"amp": 20.0, "mtn": 460.0, "rough": 0.45, "grass": 0x6e9244, "dirt": 0xa89670, "rock": 0x9aa0a0},
+	{"amp": 7.0, "mtn": 340.0, "rough": 0.5, "grass": 0xe8ecf2, "dirt": 0xd2d8e0, "rock": 0x8e939c},
+	{"amp": 22.0, "mtn": 240.0, "rough": 0.25, "grass": 0xdcc08a, "dirt": 0xc9a46a, "rock": 0xae8d64},
+	{"amp": 12.0, "mtn": 520.0, "rough": 0.6, "grass": 0x456e2c, "dirt": 0x5c4c30, "rock": 0x5a6450},
 	{"amp": 12.0, "mtn": 380.0, "rough": 0.8, "grass": 0x5a6640, "dirt": 0x7a6a5a, "rock": 0x847c8c},
 ]
 var terrain: Node3D = null
@@ -1734,7 +1986,7 @@ func _gnode(y: float) -> Node3D:
 	return n
 
 ## Abstand zum Spielfeld (0 innen)
-static func _out(x: float, z: float) -> float:
+func _out(x: float, z: float) -> float:
 	var dx := maxf(maxf(-x, x - W), 0.0)
 	var dz := maxf(maxf(-z, z - W), 0.0)
 	return sqrt(dx * dx + dz * dz)
@@ -1757,8 +2009,9 @@ func _build_terrain() -> void:
 	n3.seed = randi()
 	n3.noise_type = FastNoiseLite.TYPE_CELLULAR
 	n3.frequency = 0.0016
-	var N := 256
-	var step := 8192.0 / N
+	# Gelände deckt -4096 .. 8192 ab (Spielfeld bis 4200 plus Hügelkranz)
+	var N := 384
+	var step := 12288.0 / N
 	var hs := PackedFloat32Array()
 	hs.resize(N * N)
 	var cols := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
@@ -1786,9 +2039,9 @@ func _build_terrain() -> void:
 			c = c.lerp(crk, clampf(rise * (0.35 + ridge * 0.5) + (0.25 if h > mtn * 0.7 else 0.0), 0, 0.9))
 			cols.set_pixel(i, j, c)
 	var him := Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array())
-	him.resize(1024, 1024, Image.INTERPOLATE_CUBIC)
-	cols.resize(1024, 1024, Image.INTERPOLATE_BILINEAR)
-	var ctl := Image.create_empty(1024, 1024, false, Image.FORMAT_RF)
+	him.resize(1536, 1536, Image.INTERPOLATE_CUBIC)
+	cols.resize(1536, 1536, Image.INTERPOLATE_BILINEAR)
+	var ctl := Image.create_empty(1536, 1536, false, Image.FORMAT_RF)
 	var auto_bits: int = ClassDB.class_call_static("Terrain3DUtil", "enc_auto", true)
 	ctl.fill(Color(ClassDB.class_call_static("Terrain3DUtil", "as_float", auto_bits), 0, 0, 1))
 	terrain = ClassDB.instantiate("Terrain3D")
@@ -1962,27 +2215,53 @@ func inst(mesh: Mesh, m: ShaderMaterial, list: Array, cast: bool) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast and hi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(mi)
 
+## Belegungsraster (Zelle 32 Einheiten): Wände, Häuser, Kisten, Ausgänge.
+## Schnelle Prüfung für das Verteilen tausender Pflanzen auf großen Karten.
+const OCC_C := 32.0
+var _occ := PackedByteArray()
+var _occ_n := 0
+
+func _build_occ() -> void:
+	_occ_n = int(ceil(W / OCC_C)) + 1
+	_occ.resize(_occ_n * _occ_n)
+	_occ.fill(0)
+	var mark := func(x0: float, z0: float, x1: float, z1: float):
+		for j in range(maxi(0, int(z0 / OCC_C)), mini(_occ_n - 1, int(z1 / OCC_C)) + 1):
+			for i in range(maxi(0, int(x0 / OCC_C)), mini(_occ_n - 1, int(x1 / OCC_C)) + 1):
+				_occ[j * _occ_n + i] = 1
+	for w in walls:
+		if w.y0 <= 0.0:
+			mark.call(w.x, w.y, w.x + w.w, w.y + w.h)
+	for b in houses:
+		mark.call(b.position.x, b.position.y, b.end.x, b.end.y)
+	for c in crates:
+		mark.call(c.x - 20, c.y - 20, c.x + 20, c.y + 20)
+	for L in lifts:
+		mark.call(L.x - 95, L.y - 95, L.x + 95, L.y + 95)
+	mark.call(gen.x - 60, gen.y - 60, gen.x + 60, gen.y + 60)
+
+func _occ_free(x: float, z: float, r: float) -> bool:
+	var rc := int(ceil(r / OCC_C))
+	var ci := int(x / OCC_C)
+	var cj := int(z / OCC_C)
+	for j in range(maxi(0, cj - rc), mini(_occ_n - 1, cj + rc) + 1):
+		for i in range(maxi(0, ci - rc), mini(_occ_n - 1, ci + rc) + 1):
+			if _occ[j * _occ_n + i] != 0:
+				return false
+	return true
+
 func free_spots(n: int, r: float) -> Array:
+	if _occ.is_empty():
+		_build_occ()
 	var out := []
-	for i in n * 5:
+	for i in n * 4:
 		if out.size() >= n:
 			break
 		var x := rnd(30, W - 30)
 		var z := rnd(30, W - 30)
-		if in_wall(x, z, r) or (r > 12 and hyp(p.x - x, p.y - z) < 170) or hyp(gen.x - x, gen.y - z) < 60:
+		if not _occ_free(x, z, r) or (r > 12 and hyp(p.x - x, p.y - z) < 170):
 			continue
-		var bad := false
-		for L in lifts:
-			if hyp(L.x - x, L.y - z) < 95:
-				bad = true
-				break
-		if not bad:
-			for c in crates:
-				if hyp(c.x - x, c.y - z) < 28:
-					bad = true
-					break
-		if not bad:
-			out.append({"x": x, "z": z})
+		out.append({"x": x, "z": z})
 	return out
 
 func tex(path: String) -> Texture2D:
@@ -2012,23 +2291,92 @@ func _inst_var(meshes: Array, m: ShaderMaterial, list: Array, cast: bool) -> voi
 ## Bäume: Kiefern, Laubbäume und tote Bäume
 var _tree_meshes: Array = []
 func _trees(list: Array, cast: bool) -> void:
+	var biome: String = M.get("biome", "temperate")
 	if _tree_meshes.is_empty():
-		_tree_meshes = [[Props.pine(0.5), Props.pine(3.3)], [Props.broadleaf(1.1), Props.broadleaf(5.2)], [Props.dead_tree(2.0), Props.dead_tree(6.6)]]
-	var lists := [[], [], []]
+		match biome:
+			"snow":
+				_tree_meshes = [[Props.pine(0.5, true), Props.pine(3.3, true)], [Props.dead_tree(2.0), Props.dead_tree(6.6)]]
+			"desert":
+				_tree_meshes = [[Props.palm(0.4), Props.palm(2.9)], [Props.dead_tree(2.0), Props.dead_tree(6.6)]]
+			"jungle":
+				_tree_meshes = [[Props.palm(0.4), Props.palm(2.9)], [Props.broadleaf(1.1), Props.broadleaf(5.2), Props.broadleaf(8.8)]]
+			_:
+				_tree_meshes = [[Props.pine(0.5), Props.pine(3.3)], [Props.broadleaf(1.1), Props.broadleaf(5.2)], [Props.dead_tree(2.0), Props.dead_tree(6.6)]]
+	var share: Array = {"snow": [0.7, 1.0], "desert": [0.55, 1.0], "jungle": [0.35, 1.0]}.get(biome, [0.45, 0.78, 1.0])
+	var lists := []
+	for k in _tree_meshes.size():
+		lists.append([])
 	for q in list:
 		var r := randf()
-		var k := 0 if r < 0.45 else (1 if r < 0.78 else 2)
+		var k := 0
+		while k < share.size() - 1 and r > share[k]:
+			k += 1
 		var g := rnd(0.85, 1.08)
-		lists[k].append({"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.85, 1.25), "ry": rnd(0, 6.28), "c": Color(minf(1.0, g * rnd(0.95, 1.05)), minf(1.0, g), minf(1.0, g * rnd(0.92, 1.02)))})
+		var sc := rnd(0.85, 1.25)
+		if biome == "jungle" and k == 1:
+			sc = rnd(1.3, 2.0)
+		elif biome == "desert" and k == 1:
+			sc = rnd(0.45, 0.8)
+		lists[k].append({"x": q.x, "z": q.z, "y": 0.0, "s": sc, "ry": rnd(0, 6.28), "c": Color(minf(1.0, g * rnd(0.95, 1.05)), minf(1.0, g), minf(1.0, g * rnd(0.92, 1.02)))})
 	var tm := _prop_mat().duplicate()
 	tm.set_shader_parameter("grime", 0.0)
-	for k in 3:
-		_inst_var(_tree_meshes[k], tm, lists[k], cast)
+	var tm2 := toon(Color.WHITE, 0.3, 0.0, true)
+	tm2.set_shader_parameter("use_vertex_color", true)
+	for k in _tree_meshes.size():
+		# Palmwedel sind einseitige Flächen: beidseitiges Material
+		var is_palm: bool = (biome == "desert" or biome == "jungle") and k == 0
+		_inst_var(_tree_meshes[k], tm2 if is_palm else tm, lists[k], cast)
+
+## Wetter: Schneefall, Sandwehen, Pollen im Dschungel (folgt der Kamera)
+func _weather(biome: String) -> void:
+	if biome not in ["snow", "desert", "jungle"]:
+		return
+	var p2 := CPUParticles3D.new()
+	p2.amount = (900 if biome == "snow" else 260) if hi else (450 if biome == "snow" else 140)
+	p2.lifetime = 6.0 if biome == "snow" else 5.0
+	p2.preprocess = 6.0
+	p2.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p2.emission_box_extents = Vector3(700, 260, 700)
+	p2.local_coords = false
+	var q := QuadMesh.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	match biome:
+		"snow":
+			q.size = Vector2(2.2, 2.2)
+			m.albedo_color = Color(1, 1, 1, 0.85)
+			p2.direction = Vector3(0.3, -1, 0.1)
+			p2.spread = 12
+			p2.gravity = Vector3(6, -14, 2)
+			p2.initial_velocity_min = 40
+			p2.initial_velocity_max = 70
+		"desert":
+			q.size = Vector2(1.4, 1.4)
+			m.albedo_color = Color(0.9, 0.78, 0.55, 0.5)
+			p2.direction = Vector3(1, 0.05, 0.3)
+			p2.spread = 15
+			p2.gravity = Vector3.ZERO
+			p2.initial_velocity_min = 90
+			p2.initial_velocity_max = 160
+		"jungle":
+			q.size = Vector2(1.0, 1.0)
+			m.albedo_color = Color(0.95, 1.0, 0.7, 0.6)
+			p2.direction = Vector3(0, 1, 0)
+			p2.spread = 180
+			p2.gravity = Vector3(0, 1, 0)
+			p2.initial_velocity_min = 2
+			p2.initial_velocity_max = 8
+	q.material = m
+	p2.mesh = q
+	p2.position = Vector3(0, 80, -300)
+	cam.add_child(p2)
 
 ## Zerbombte Häuser (Ruins) für Block w; Schutt sammelt sich in rub.
 var _ruin_mat: ShaderMaterial
 
-func _ruin_block(w, gn: Node3D, rub: Dictionary) -> void:
+func _ruin_block(w, gn: Node3D, rub: Dictionary, r: Ruins = null, mesh: ArrayMesh = null) -> void:
 	if _ruin_mat == null:
 		_ruin_mat = toon(Color.WHITE, 0.45, 0.0, true)
 		_ruin_mat.set_shader_parameter("use_vertex_color", true)
@@ -2037,9 +2385,10 @@ func _ruin_block(w, gn: Node3D, rub: Dictionary) -> void:
 		_ruin_mat.set_shader_parameter("grime_h", 95.0)
 		_ruin_mat.set_shader_parameter("brick", 1.0)
 		_ruin_mat.set_shader_parameter("brick_col", Color(0.48, 0.26, 0.19))
-	var r := Ruins.new()
-	var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
-	var mesh := r.build(w, fac, M.get("chim", false) or randf() < 0.2)
+	if r == null:
+		r = Ruins.new()
+		var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
+		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"snow": M.get("biome", "") == "snow"})
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = _ruin_mat
@@ -2049,6 +2398,10 @@ func _ruin_block(w, gn: Node3D, rub: Dictionary) -> void:
 	rub.get_or_add("r", [])
 	rub.get_or_add("s", [])
 	var rc := [0x6e6a62, 0x7d776c, 0x5e5850, 0x7a5a48, 0x6a5040]
+	if M.get("biome", "") == "desert":
+		rc = [0xc9a670, 0xb8955e, 0xd4b47e, 0x9a8a70]
+	elif M.get("biome", "") == "snow":
+		rc = [0xe4e8ee, 0xd8dde4, 0xc8ced6, 0x8a8a8a]
 	var gy := gn.position.y
 	for q in r.extra_rubble:
 		var sc := rnd(1.2, 2.4)
@@ -2063,6 +2416,17 @@ func _ruin_block(w, gn: Node3D, rub: Dictionary) -> void:
 		rub["r"].append({"x": x, "z": z, "y": 0.0, "s": sc, "sy": sc * rnd(0.3, 0.55), "ry": rnd(0, 3), "c": pick(rc)})
 		if randf() < 0.5:
 			rub["s"].append({"x": x + rnd(-12, 12), "z": z + rnd(-12, 12), "y": 3.0, "s": rnd(0.6, 1.3), "ry": rnd(0, 3), "rx": rnd(-0.35, 0.35), "rz": rnd(-0.35, 0.35), "c": pick(rc)})
+
+## Möbel in den Häusern (Tisch, Regal, Schrank), je Art eine Instanz-Liste
+func _furniture() -> void:
+	if furn.is_empty():
+		return
+	var lists := [[], [], []]
+	for f in furn:
+		lists[f.k].append({"x": f.x, "z": f.z, "y": 0.0, "ry": f.ry, "c": Color(rnd(0.85, 1.0), rnd(0.85, 1.0), rnd(0.85, 1.0))})
+	var ms := [Props.table(), Props.shelf(), Props.cabinet()]
+	for k in 3:
+		inst(ms[k], _prop_mat(), lists[k], true)
 
 func _ruin_emit(rub: Dictionary) -> void:
 	inst(flat(sph(11, 7, 4)), mat(0xffffff, 0.95), rub.get("r", []), true)
@@ -2170,7 +2534,21 @@ func _build3d() -> void:
 	var rust := mat(0x9a5a32, 0.7, 0.3)
 	var dark := mat(0x3a3631, 0.8, 0.4)
 	var car_cols := [0x6f8a8c, 0xa4553a, 0xc9b48a, 0x59614e, 0x8c3f2f]
+	if not station.is_empty():
+		var mi := MeshInstance3D.new()
+		mi.mesh = station.mesh
+		mi.material_override = _prop_mat()
+		mi.position = Vector3(station.x, gh(station.x, station.z) - 2.0, station.z)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
+	for hb in hbld:
+		var w: Wall = hb[0]
+		var gy := minf(minf(gh(w.x, w.y), gh(w.x + w.w, w.y)), minf(gh(w.x, w.y + w.h), minf(gh(w.x + w.w, w.y + w.h), gh(w.x + w.w / 2, w.y + w.h / 2))))
+		_ruin_block(w, _gnode(gy), bld, hb[1], hb[2])
+	_furniture()
 	for w in walls:
+		if w.part:
+			continue
 		var cxw := w.x + w.w / 2
 		var czw := w.y + w.h / 2
 		var gy := minf(minf(gh(w.x, w.y), gh(w.x + w.w, w.y)), minf(gh(w.x, w.y + w.h), minf(gh(w.x + w.w, w.y + w.h), gh(cxw, czw))))
@@ -2244,34 +2622,51 @@ func _build3d() -> void:
 				sl.append({"x": x, "z": z + rnd(-1.5, 1.5), "y": 0.8, "ry": rnd(-0.04, 0.04), "c": pick([0x4a3a2c, 0x54443a, 0x3f342a])})
 				x += 22
 		inst(bx(7, 2.4, 70), mat(0xffffff), sl, false)
-	# Pflanzen, Felsen, Fässer
+	# Pflanzen, Felsen, Fässer – je nach Klima
+	var biome: String = M.get("biome", "temperate")
 	var hiN := 1.0 if hi else 0.5
+	var af := (W * W) / (2200.0 * 2200.0)
 	var pm := _prop_mat()
 	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
 	var grs := [Props.grass(0.3), Props.grass(1.7), Props.grass(4.1)]
-	_inst_var(grs, gm2, free_spots(int(1500 * hiN * M.veg), 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
-	var bl := free_spots(roundi(90 * M.veg) + 30, 26).map(func(q):
-		var sc := rnd(1.1, 1.9)
-		return {"x": q.x, "z": q.z, "y": -1.0, "s": sc, "sy": sc * rnd(0.8, 1.05), "ry": rnd(0, 6.28), "c": pick([0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])})
+	var ng := int(1500 * hiN * M.veg * minf(af, 2.6))
+	_inst_var(grs, gm2, free_spots(ng, 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4) * (1.5 if biome == "jungle" else 1.0), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
+	var bush_cols: Array = {"desert": [0x8a7a4a, 0x7a6a40, 0x9a8a5a], "snow": [0xc8ccc8, 0xb4bab4, 0x9aa49a], "jungle": [0x3a6a2a, 0x2f5a24, 0x467a30, 0x2a4a20]}.get(biome, [0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])
+	var nb := int((90 * M.veg + 30) * minf(af, 2.6) * (0.4 if biome == "desert" else 1.0))
+	var bl := free_spots(nb, 26).map(func(q):
+		var sc := rnd(1.1, 1.9) * (0.7 if biome == "desert" else 1.0)
+		return {"x": q.x, "z": q.z, "y": -1.0, "s": sc, "sy": sc * rnd(0.8, 1.05) * (0.6 if biome == "desert" else 1.0), "ry": rnd(0, 6.28), "c": pick(bush_cols)})
 	for q in bl:
 		bushes.append({"x": q.x, "y": q.z, "r": 13 * q.s})
 	_inst_var([Props.bush(0.0), Props.bush(2.2), Props.bush(4.4)], pm, bl, true)
-	_trees(free_spots(M.trees, 48), true)
+	if biome == "jungle":
+		var gm3 := toon(Color.WHITE, 0.3, 0.0, true)
+		_inst_var([Props.fern(0.0), Props.fern(1.3)], gm3, free_spots(int(700 * hiN * minf(af, 2.6)), 10).map(func(q): return {"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.9, 1.8), "ry": rnd(0, 6.28), "c": pick([0xffffff, 0xd8e8c8, 0xc0d8b0])}), false)
+	_trees(free_spots(int(M.trees * minf(af, 2.0)), 48), true)
 	var rocks := [Props.rock(1.0), Props.rock(7.3), Props.rock(13.9)]
+	var rock_cols: Array = {"desert": [0xb89a72, 0xa88a62, 0xc8aa80, 0x9a7e5c], "snow": [0x8a8e96, 0x9aa0a8, 0xe0e4ea], "jungle": [0x5a6450, 0x6a7060, 0x4a5444]}.get(biome, [0x8a8578, 0x9b9484, 0x777168, 0x86806f])
 	var rl := []
-	for q in free_spots(M.rocks, 14):
+	for q in free_spots(int(M.rocks * minf(af, 2.0)), 14):
 		var s := rnd(0.5, 1.8)
-		rl.append({"x": q.x, "z": q.z, "y": -s * 2.5, "s": s, "sy": s * rnd(0.6, 1.0), "ry": rnd(0, 6.28), "rx": rnd(-0.2, 0.2), "c": pick([0x8a8578, 0x9b9484, 0x777168, 0x86806f])})
+		rl.append({"x": q.x, "z": q.z, "y": -s * 2.5, "s": s, "sy": s * rnd(0.6, 1.0), "ry": rnd(0, 6.28), "rx": rnd(-0.2, 0.2), "c": pick(rock_cols)})
 		for k in ri(0, 3):
 			var ss := s * rnd(0.2, 0.4)
-			rl.append({"x": q.x + rnd(-24, 24) * s, "z": q.z + rnd(-24, 24) * s, "y": -ss * 2.0, "s": ss, "ry": rnd(0, 6.28), "c": pick([0x8a8578, 0x777168])})
+			rl.append({"x": q.x + rnd(-24, 24) * s, "z": q.z + rnd(-24, 24) * s, "y": -ss * 2.0, "s": ss, "ry": rnd(0, 6.28), "c": pick(rock_cols)})
 	_inst_var(rocks, pm, rl, true)
+	# Panzersperren in Wüste und Schnee
+	if biome == "desert" or biome == "snow":
+		var hh := []
+		for q in free_spots(int(18 * minf(af, 2.0)), 30):
+			for k in ri(1, 4):
+				hh.append({"x": q.x + k * rnd(40, 60), "z": q.z + rnd(-10, 10), "y": -2.0, "ry": rnd(0, 6.28), "c": 0xffffff})
+		inst(Props.hedgehog(), pm, hh, true)
+	_weather(biome)
 	# Fässer: einzeln oder in Gruppen, manche umgefallen
 	var bm := Props.barrel()
 	var stand := []
 	var lie := []
 	var bcol := [0x7a3a24, 0x3d5a66, 0x5a5a38, 0x8a6a2a, 0x4a4a46, 0x6a2e22]
-	for q in free_spots(M.barrels, 12):
+	for q in free_spots(int(M.barrels * minf((W * W) / (2200.0 * 2200.0), 2.0)), 12):
 		var col: int = pick(bcol)
 		var n := ri(1, 3)
 		for k in n:
