@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90023
+- Godot-Fassung: besseres Treffer-Feedback – Schadenszahlen, Aufblitzen und Ruck bei getroffenen Erntern, Vibration bei jedem eigenen Treffer, stärkere Vibration und Kamerawackeln bei eigenem Schaden, Herzschlag am Controller bei wenig Leben; Ernter mit Schadensmodell (Panzerplatten fallen ab, Rauch, Funken, Feuer, Hinken), Drohnen zerbrechen und stürzen rauchend ab, zerstörte Läufer, Türme und Koloss bleiben als brennende Wracks liegen; Infotafel beim Markieren kleiner
+
 ## 0.90022
 - Godot-Fassung: Ziele markieren – beim Zielen (LT) mit RB, am PC mit F oder Mausrad-Klick; das anvisierte Ziel wird 10 s markiert und in einer Infotafel beschrieben (Typ, Leben, Entfernung, Zustand, Waffe, Beute, Tipp)
 

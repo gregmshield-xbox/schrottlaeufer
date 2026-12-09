@@ -266,16 +266,16 @@ func _draw() -> void:
 	if R.scan_t > 0.0 and not R.scan_info.is_empty():
 		var al := minf(1.0, R.scan_t / 0.4)
 		var lines: Array = R.scan_info.lines
-		var bw := minf(_vs().x * 0.42, 420.0)
-		var bh := 40.0 + lines.size() * 20.0
+		var bw := minf(_vs().x * 0.36, 340.0)
+		var bh := 32.0 + lines.size() * 16.0
 		var bp := Vector2(18, 300)
 		var col: Color = R.scan_info.col
 		draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.07, 0.06, 0.05, 0.86 * al))
 		draw_rect(Rect2(bp, Vector2(4, bh)), Color(col, al))
 		draw_rect(Rect2(bp, Vector2(bw, bh)), Color(col, 0.5 * al), false, 1.0)
-		draw_string(font, bp + Vector2(16, 26), String(R.scan_info.title), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(col, al))
+		draw_string(font, bp + Vector2(14, 21), String(R.scan_info.title), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(col, al))
 		for i in lines.size():
-			draw_string(font, bp + Vector2(16, 50 + i * 20), String(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, bw - 24, 14, Color(0.92, 0.89, 0.82, al))
+			draw_string(font, bp + Vector2(14, 40 + i * 16), String(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, bw - 20, 11, Color(0.92, 0.89, 0.82, al))
 	# Lebensbalken des Koloss oben, sobald er kämpft oder getroffen ist
 	for e in R.en:
 		if e.t == "b" and e.hp > 0 and (e.st == "hunt" or e.hp < e.mx):
@@ -308,6 +308,14 @@ func _draw() -> void:
 			var c: Color = f.col
 			c.a = minf(1, f.life)
 			_txt(s.p, f.txt, 16, c)
+	# Schadenszahlen
+	for n in R.dnum:
+		var s: Dictionary = R.proj(n.x, n.h, n.y)
+		if s.ok:
+			var c: Color = n.col
+			c.a = minf(1.0, n.life * 2.5)
+			var pop := 1.0 + maxf(0.0, n.life - 0.6) * 3.0
+			_txt(s.p, n.txt, roundi(13.0 * pop), c)
 	# Treffer-Richtung
 	var rr := minf(vs.x, vs.y) * 0.3
 	var keep := []

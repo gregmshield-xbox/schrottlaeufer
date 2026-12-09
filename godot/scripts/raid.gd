@@ -96,6 +96,17 @@ class Ent:
 	var bag := {}
 	var vi := 0
 	var vp := 0.0
+	# Schadensmodell
+	var plates: Array = []
+	var p_off := 0
+	var ov: Array = []
+	var fl := false
+	var dlv := 0
+	var smoke: CPUParticles3D
+	var fire: CPUParticles3D
+	var spk_t := 0.0
+	var limp := 1.0
+	var cone: MeshInstance3D
 	var vr := 0.0
 	var cl: Array = []
 	var side := 1.0
@@ -143,6 +154,18 @@ class Part:
 	var vz := 0.0
 	var life := 0.0
 
+## Trümmerteil oder Wrack: fällt, dreht sich, bleibt liegen, raucht
+class Deb:
+	var node: Node3D
+	var v := Vector3.ZERO
+	var w := Vector3.ZERO
+	var life := 20.0
+	var rest := false
+	var off := 1.0
+	var sm: Array = []
+	var smoke_t := 0.0
+	var boom := false
+
 class Player:
 	var x := 0.0
 	var y := 0.0
@@ -184,6 +207,13 @@ var hu: Array[Ent] = []
 var bul: Array[Bul] = []
 var fxl: Array = []
 var parts: Array[Part] = []
+var debs: Array[Deb] = []
+var dnum: Array = []
+var hb_t := 0.0
+var hb2 := 0.0
+var _smk_m: StandardMaterial3D
+var _fire_m: StandardMaterial3D
+var _flash_m: StandardMaterial3D
 var lifts: Array[Lift] = []
 var gen := {"x": 1100.0, "y": 1100.0, "prog": 0.0}
 var pouch := {"s": 0, "e": 0, "k": 0}
@@ -1509,6 +1539,19 @@ func step(dt: float) -> void:
 			cd = 0.3
 			reload()
 	p.hit = maxf(0, p.hit - dt)
+	# Herzschlag am Controller bei wenig Leben
+	if p.hp > 0 and p.hp / p.mx < 0.3:
+		hb_t -= dt
+		if hb_t <= 0:
+			hb_t = 1.05 if p.hp / p.mx > 0.15 else 0.75
+			hb2 = 0.2
+			Sfx.rumble(0.0, 0.32, 70)
+		if hb2 > 0:
+			hb2 -= dt
+			if hb2 <= 0:
+				Sfx.rumble(0.0, 0.18, 60)
+	else:
+		hb_t = 0.0
 	# Kisten
 	for c in crates:
 		if c.open:
@@ -1606,11 +1649,15 @@ func step(dt: float) -> void:
 						e.hp -= b.dmg * sb
 						e.alert = 6
 						Sfx.hit()
+						Sfx.rumble(0.2, 0.05, 45)
+						dmg_num(b.x, b.y, b.h, b.dmg * sb, "#f5c51a" if sb > 1 else ("#ff5a2a" if e.hp <= 0 else "#ffffff"))
 					else:
 						e.hp -= b.dmg
 					b.life = 0
 					spark(b.x, b.y, 0xffd27a, 5, b.h)
+					enemy_hit(e, Vector3(b.vx, b.vh, b.vy))
 					if e.hp <= 0:
+						enemy_die(e, Vector3(b.vx, b.vh, b.vy))
 						Sfx.play_at(self, "boom", Vector3(e.x, e.h, e.y), 1.0)
 						var dd := dist_p(e)
 						if dd < 600 and Sfx.pad_on:
@@ -1648,7 +1695,8 @@ func step(dt: float) -> void:
 				b.src.mark = 2.5
 			dmg_f = 0.35
 			b.life = 0
-			Sfx.rumble(0.35, minf(1, 0.4 + b.dmg * 0.05), 160)
+			Sfx.rumble(minf(1, 0.45 + b.dmg * 0.02), minf(1, 0.5 + b.dmg * 0.05), 200)
+			shake = maxf(shake, 3.0 + b.dmg * 0.12)
 			Sfx.play("hurt")
 			spark(p.x, p.y, 0xff4a2a, 5, b.h)
 			if p.hp <= 0:
@@ -1665,6 +1713,8 @@ func step(dt: float) -> void:
 				spark(b.x, b.y, 0xff4a2a, 4, b.h)
 				if b.mine:
 					Sfx.hit()
+					Sfx.rumble(0.2, 0.05, 45)
+					dmg_num(b.x, b.y, b.h, b.dmg, "#ff5a2a" if h.hp <= 0 else "#ffffff")
 					hm = 0.16
 					if h.hp <= 0:
 						hm_k = 0.4
@@ -1795,8 +1845,8 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			var dy := ty - e.y
 			var l := maxf(0.001, hyp(dx, dy))
 			if l > 2:
-				e.x += dx / l * e.spd * sf * dt
-				e.y += dy / l * e.spd * sf * dt
+				e.x += dx / l * e.spd * sf * e.limp * dt
+				e.y += dy / l * e.spd * sf * e.limp * dt
 			var ox := e.x
 			var oy := e.y
 			push_o(e, e.r)
@@ -1812,6 +1862,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 				e.ot = 3.5
 				p.hp -= 22
 				p.hit = 0.25
+				shake = maxf(shake, 9.0)
 				if prun:
 					prun.hit()
 				dmg_list.append({"x": e.x, "y": e.y, "t": 1.6})
@@ -3269,6 +3320,7 @@ func _enemy_mesh(e: Ent) -> void:
 	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cmi.position.y = -ch / 2
 	pivot.add_child(cmi)
+	e.cone = cmi
 	var yel := mat(0xf2b41c, 0.45, 0.2, true)
 	var dk := mat(0x24272b, 0.5, 0.75, true)
 	if wk:
@@ -3281,6 +3333,294 @@ func _enemy_mesh(e: Ent) -> void:
 		_drone_mesh(e, g, white, grey, orange, yel, dk)
 	world.add_child(g)
 	e.node = g
+	# Panzerplatten (weiß), die bei Treffern abfallen können
+	e.plates = []
+	for c in e.legs[0].get_children():
+		if c is MeshInstance3D and c.material_override == white:
+			e.plates.append(c)
+	e.plates.shuffle()
+	e.ov = []
+	_meshes(g, e.ov, e.cone)
+
+# ---------- Treffer-Feedback und Schadensmodell ----------
+func _meshes(n: Node, out: Array, skip: Node) -> void:
+	for c in n.get_children():
+		if c == skip:
+			continue
+		if c is MeshInstance3D:
+			out.append(c)
+		_meshes(c, out, skip)
+
+## Schadenszahl an der Trefferstelle
+func dmg_num(x: float, z: float, h: float, d: float, col: String) -> void:
+	dnum.append({"x": x + rnd(-6, 6), "y": z + rnd(-6, 6), "h": h, "txt": str(roundi(d)), "col": Color(col), "life": 0.75, "vx": rnd(-30, 30)})
+	if dnum.size() > 24:
+		dnum.pop_front()
+
+func _mats_fx() -> void:
+	if _smk_m:
+		return
+	_smk_m = StandardMaterial3D.new()
+	_smk_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_smk_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_smk_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_smk_m.vertex_color_use_as_albedo = true
+	_smk_m.albedo_texture = _puff_tex()
+	_fire_m = _smk_m.duplicate()
+	_fire_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flash_m = StandardMaterial3D.new()
+	_flash_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flash_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flash_m.albedo_color = Color(1.0, 0.85, 0.6, 0.7)
+
+## weicher runder Rauchfleck
+func _puff_tex() -> Texture2D:
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	gr.add_point(0.55, Color(1, 1, 1, 0.75))
+	gt.gradient = gr
+	return gt
+
+## Rauchfahne (dunkel = schwer beschädigt) oder Flammen; bleibt in der Welt stehen,
+## auch wenn der Träger sich bewegt (Rauchspur)
+func smoke_fx(parent: Node3D, pos: Vector3, size: float, dark: float, fire := false) -> CPUParticles3D:
+	_mats_fx()
+	var c := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	q.material = _fire_m if fire else _smk_m
+	c.mesh = q
+	c.local_coords = false
+	c.position = pos
+	c.amount = (14 if fire else 26) if hi else (8 if fire else 14)
+	c.lifetime = 0.45 if fire else 2.6
+	c.direction = Vector3(0, 1, 0)
+	c.spread = 20 if fire else 14
+	c.gravity = Vector3(8, 4 if fire else 22, 3)
+	c.initial_velocity_min = size * (1.2 if fire else 0.8)
+	c.initial_velocity_max = size * (2.0 if fire else 1.5)
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	c.emission_sphere_radius = size * 0.25
+	c.scale_amount_min = 0.6
+	c.scale_amount_max = 1.0
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.5 if fire else 0.4))
+	sc.add_point(Vector2(1, 0.2 if fire else 2.6))
+	c.scale_amount_curve = sc
+	c.angle_min = 0
+	c.angle_max = 360
+	var g := Gradient.new()
+	if fire:
+		g.set_color(0, Color(1.0, 0.85, 0.4, 0.95))
+		g.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
+	else:
+		var v := lerpf(0.55, 0.12, dark)
+		g.set_color(0, Color(v + 0.05, v, v - 0.03, 0.0))
+		g.add_point(0.12, Color(v, v, v, 0.68 + dark * 0.12))
+		g.set_color(g.get_point_count() - 1, Color(v * 1.2, v * 1.2, v * 1.2, 0.0))
+	c.color_ramp = g
+	parent.add_child(c)
+	return c
+
+## Ein Teil abtrennen und als Trümmer fliegen lassen
+func detach(n: Node3D, v: Vector3, life := 18.0) -> Deb:
+	if n == null or not is_instance_valid(n) or n.get_parent() == null:
+		return null
+	var gt := n.global_transform
+	n.get_parent().remove_child(n)
+	world.add_child(n)
+	n.global_transform = gt
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).material_overlay = null
+	var d := Deb.new()
+	d.node = n
+	d.v = v
+	d.w = Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9))
+	d.life = life
+	d.off = 1.5
+	debs.append(d)
+	if debs.size() > 160:
+		var o: Deb = debs.pop_front()
+		if is_instance_valid(o.node):
+			o.node.queue_free()
+	return d
+
+## Treffer am Ernter: kurzes Aufblitzen, Ruck, Panzerplatten fallen ab,
+## ab halbem Leben Rauch und Funken, ab einem Viertel Feuer und Hinken
+func enemy_hit(e: Ent, dir: Vector3) -> void:
+	if e.node == null or e.hp <= 0:
+		return
+	_mats_fx()
+	e.hit = 0.08
+	if not e.fl:
+		e.fl = true
+		for m in e.ov:
+			if is_instance_valid(m):
+				m.material_overlay = _flash_m
+	var f := e.hp / e.mx
+	# Panzerplatten abwerfen, passend zum verlorenen Leben
+	var want := int(floor((1.0 - f) * e.plates.size() * 0.85))
+	while e.p_off < want and e.p_off < e.plates.size():
+		var pl: Node3D = e.plates[e.p_off]
+		e.p_off += 1
+		e.ov.erase(pl)
+		var out := (pl.global_position - e.node.global_position)
+		out.y = 0
+		out = out.normalized() if out.length() > 0.1 else Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalized()
+		var dh := Vector3(dir.x, 0, dir.z).normalized()
+		detach(pl, out * rnd(60, 140) + dh * 60 + Vector3(0, rnd(120, 220), 0))
+		spark(pl.global_position.x, pl.global_position.z, 0xffd27a, 6, pl.global_position.y - gh(pl.global_position.x, pl.global_position.z))
+		Sfx.play_at(self, "hit_%d" % randi_range(0, 2), pl.global_position, 0.7)
+	var lv := 0 if f > 0.75 else (1 if f > 0.5 else (2 if f > 0.25 else 3))
+	if lv <= e.dlv:
+		return
+	e.dlv = lv
+	var body: Node3D = e.legs[0]
+	var sz: float = {"d": 17.0, "w": 24.0, "t": 22.0, "b": 46.0}.get(e.t, 20.0)
+	var top: float = {"d": 6.0, "w": 16.0, "t": 10.0, "b": 30.0}.get(e.t, 10.0)
+	if lv >= 2 and e.smoke == null:
+		e.smoke = smoke_fx(body, Vector3(-sz * 0.3, top, 0), sz, 0.45)
+		fx(e.x, e.y, "Beschädigt", "#f5c51a")
+	if lv >= 3:
+		if e.smoke:
+			e.smoke.queue_free()
+		e.smoke = smoke_fx(body, Vector3(-sz * 0.3, top, 0), sz * 1.2, 1.0)
+		e.fire = smoke_fx(body, Vector3(-sz * 0.3, top + sz * 0.35, 0), sz * 0.6, 0, true)
+		if e.t == "w" or e.t == "b":
+			e.limp = 0.65
+		fx(e.x, e.y, "Schwer beschädigt", "#ff8a2a")
+
+## Ernter zerstört: Drohnen zerbrechen und stürzen rauchend ab,
+## Läufer und Koloss sacken brennend zusammen, Türme knicken ein
+func enemy_die(e: Ent, dir: Vector3) -> void:
+	if e.node == null:
+		return
+	_mats_fx()
+	for m in e.ov:
+		if is_instance_valid(m):
+			m.material_overlay = null
+	e.fl = false
+	if e.cone:
+		e.cone.visible = false
+	e.em.emission = Data.hexcol(0x301008)
+	e.em.emission_energy_multiplier = 0.6
+	var g := e.node
+	var body: Node3D = e.legs[0]
+	var dh := Vector3(dir.x, 0, dir.z).normalized()
+	# übrige Platten wegsprengen
+	for i in range(e.p_off, e.plates.size()):
+		if randf() < 0.6:
+			var pl: Node3D = e.plates[i]
+			var out: Vector3 = pl.global_position - g.global_position
+			out.y = 0
+			out = out.normalized() if out.length() > 0.1 else dh
+			detach(pl, out * rnd(90, 200) + dh * 80 + Vector3(0, rnd(160, 300), 0), 25.0)
+	e.p_off = e.plates.size()
+	if e.smoke:
+		e.smoke.queue_free()
+		e.smoke = null
+	if e.fire:
+		e.fire.queue_free()
+		e.fire = null
+	if e.t == "d":
+		# Rotoren und Arme fliegen weg, der Rumpf stürzt rauchend ab
+		for r in e.rot:
+			detach(r, Vector3(rnd(-160, 160), rnd(80, 220), rnd(-160, 160)), 14.0)
+		var kids := body.get_children()
+		kids.shuffle()
+		var n := 0
+		for c in kids:
+			if c is MeshInstance3D and n < 7 and randf() < 0.5:
+				detach(c, Vector3(rnd(-140, 140), rnd(60, 200), rnd(-140, 140)) + dh * 60, 14.0)
+				n += 1
+		var d := Deb.new()
+		d.node = g
+		d.v = Vector3(e.vx * 0.6, 30, e.vy * 0.6) + dh * 70
+		d.w = Vector3(rnd(-4, 4), rnd(-6, 6), rnd(-4, 4))
+		d.life = 30.0
+		d.off = e.r * 0.35
+		d.boom = true
+		d.sm = [smoke_fx(g, Vector3.ZERO, 16, 0.9), smoke_fx(g, Vector3.ZERO, 9, 0, true)]
+		d.smoke_t = 14.0
+		debs.append(d)
+	else:
+		# zusammensacken
+		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var drop: float = {"w": -e.h * 0.55, "b": -e.h * 0.6, "t": -6.0}.get(e.t, -10.0)
+		if e.t == "t":
+			tw.tween_property(e.aim, "rotation:z", -0.55, 0.5)
+			tw.tween_property(e.aim, "position:y", e.aim.position.y + drop, 0.5)
+		else:
+			tw.tween_property(body, "position:y", drop, 0.55)
+			tw.tween_property(body, "rotation:z", rnd(-0.25, 0.25), 0.55)
+			tw.tween_property(body, "rotation:x", rnd(-0.2, 0.2), 0.55)
+			for li in range(1, e.legs.size()):
+				var l: Node3D = e.legs[li]
+				var sz: float = l.get_meta("sz")
+				tw.tween_property(l, "rotation:x", -sz * rnd(0.7, 1.1), 0.5)
+				tw.tween_property(l, "position:y", l.position.y + drop * 0.6, 0.55)
+				tw.tween_property(l, "rotation:z", rnd(-0.4, 0.4), 0.5)
+		var sz2: float = {"w": 26.0, "t": 22.0, "b": 52.0}.get(e.t, 24.0)
+		var d := Deb.new()
+		d.node = g
+		d.rest = true
+		d.life = 90.0
+		var tp := body if e.t != "t" else e.aim
+		d.sm = [smoke_fx(tp, Vector3(0, sz2 * 0.6, 0), sz2, 1.0), smoke_fx(tp, Vector3(-sz2 * 0.2, sz2 * 0.55, 0), sz2 * 0.55, 0, true)]
+		d.smoke_t = 28.0
+		debs.append(d)
+	e.node = null
+
+## Trümmer und Wracks pro Bild bewegen
+func _debris(dt: float) -> void:
+	var keep: Array[Deb] = []
+	for d in debs:
+		if not is_instance_valid(d.node):
+			continue
+		d.life -= dt
+		if d.smoke_t > 0:
+			d.smoke_t -= dt
+			if d.smoke_t <= 0:
+				for c in d.sm:
+					if is_instance_valid(c):
+						c.emitting = false
+			elif d.smoke_t < 18.0 and d.sm.size() > 1 and is_instance_valid(d.sm[1]):
+				d.sm[1].emitting = false
+		if d.life <= 0:
+			d.node.queue_free()
+			continue
+		if d.life < 1.0:
+			d.node.scale = Vector3.ONE * maxf(0.01, d.life)
+		if not d.rest:
+			d.v.y -= 620.0 * dt
+			d.node.position += d.v * dt
+			d.node.rotation += d.w * dt
+			var gy := gh(d.node.position.x, d.node.position.z) + d.off
+			if d.node.position.y <= gy:
+				d.node.position.y = gy
+				if d.boom:
+					d.boom = false
+					var q := d.node.position
+					spark(q.x, q.z, 0xff7a2a, 16, 4)
+					Sfx.play_at(self, "boom", q, 0.6)
+					var dd := hyp(q.x - p.x, q.z - p.y)
+					if dd < 500 and Sfx.pad_on:
+						Sfx.rumble(0.3 * (1 - dd / 500), 0.4 * (1 - dd / 500), 160)
+				if absf(d.v.y) > 120:
+					d.v = Vector3(d.v.x * 0.35, -d.v.y * 0.25, d.v.z * 0.35)
+					d.w *= 0.4
+				else:
+					d.rest = true
+		keep.append(d)
+	debs = keep
 
 func spark(x: float, z: float, col: int, n := 6, y := 26.0) -> void:
 	if not _sp_m.has(col):
@@ -3347,7 +3687,7 @@ func _draw3d(dt: float) -> void:
 	prun.set_air(jz / 5.0 if jv != 0.0 or jz > 0.0 else 0.0)
 	pm.rotation.y = -p.ang
 	prun.set_hit(p.hit > 0)
-	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + (0.25 if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))
+	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + ((0.2 + 0.15 * maxf(0.0, sin(t * 6.5))) if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))
 	flash -= dt
 	mf.visible = flash > 0
 	pl.light_energy = 2.5 if flash > 0 else 0.0
@@ -3411,6 +3751,30 @@ func _draw3d(dt: float) -> void:
 		var col := 0xff2a1a if hunt else (0xffc21a if (e.st == "sus" or e.st == "search") else 0x5ad8ff)
 		e.em.emission = Data.hexcol(col)
 		e.cone_m.albedo_color = Color(Data.hexcol(col), 0.09 if hunt else 0.06)
+		# Treffer: Aufblitzen und Ruck
+		if e.hit > 0:
+			e.hit -= dt
+			var bd: Node3D = e.legs[0]
+			if e.t == "w" or e.t == "b":
+				bd.position.x -= e.hit * 30.0
+			if e.t != "t":
+				bd.rotation.z += e.hit * 1.2
+			if e.hit <= 0 and e.fl:
+				e.fl = false
+				for m in e.ov:
+					if is_instance_valid(m):
+						m.material_overlay = null
+		# Beschädigt: Funken, flackerndes Auge, Schieflage
+		if e.dlv >= 2:
+			e.spk_t -= dt
+			if e.spk_t <= 0:
+				e.spk_t = rnd(0.3, 1.1) if e.dlv >= 3 else rnd(0.8, 2.2)
+				spark(e.x + rnd(-e.r, e.r) * 0.6, e.y + rnd(-e.r, e.r) * 0.6, 0xffe08a, 4, e.h + rnd(0, e.r * 0.5))
+			if e.dlv >= 3:
+				e.em.emission_energy_multiplier = 2.2 if sin(t * 31.0 + e.x) > -0.4 else 0.15
+				if e.t != "t":
+					var bd2: Node3D = e.legs[0]
+					bd2.rotation.x += 0.07 if e.t != "d" else sin(t * 5.0) * 0.12
 	# Läufer
 	for h in hu:
 		if h.hp <= 0:
@@ -3465,6 +3829,12 @@ func _draw3d(dt: float) -> void:
 		if q.life <= 0:
 			q.node.queue_free()
 	parts = parts.filter(func(q): return q.life > 0)
+	_debris(dt)
+	for n in dnum:
+		n.life -= dt
+		n.h += 70.0 * dt
+		n.x += n.vx * dt
+	dnum = dnum.filter(func(n): return n.life > 0)
 	aim_lock = aim_t(rc).lock or aa_t != null
 	hud.queue_redraw()
 
