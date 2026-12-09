@@ -24,6 +24,7 @@ var toast_p: PanelContainer
 var toast_l: Label
 var toast_tw: Tween
 var raid: Node3D = null
+var backdrop: SubViewportContainer
 var _focus_shown := false
 
 func _ready() -> void:
@@ -36,6 +37,8 @@ func _ready() -> void:
 	root_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_layer.add_child(root_ui)
+	backdrop = preload("res://scripts/backdrop.gd").new()
+	root_ui.add_child(backdrop)
 	hub = preload("res://scripts/hub.gd").new()
 	hub.theme = th
 	root_ui.add_child(hub)
@@ -61,6 +64,13 @@ func _ready() -> void:
 	intro.theme = th
 	il.add_child(intro)
 	intro.closed.connect(_intro_closed)
+	# Menü erst zeigen, wenn der Startbildschirm ausblendet
+	hub.visible = false
+	intro.closing_started.connect(func():
+		if raid == null:
+			hub.visible = true
+			hub.modulate.a = 0.0
+			create_tween().tween_property(hub, "modulate:a", 1.0, 0.6))
 	UI.show_focus(Sfx.pad_on)
 	Input.joy_connection_changed.connect(func(d, c):
 		toast("🎮 Verbunden: " + Input.get_joy_name(d).left(40) if c else "🎮 Controller getrennt")
@@ -101,6 +111,7 @@ func _intro_closed() -> void:
 	Sfx.music_start()
 	if raid:
 		return
+	hub.visible = true
 	if Data.S.seen.is_empty() and not Data.S.raids:
 		hub._tab("gesch", false)
 		open_story(0)
@@ -246,6 +257,7 @@ func back_to_hub() -> void:
 		raid = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hub.visible = true
+	backdrop.set_active(true)
 	hub.refresh(false)
 	get_tree().create_timer(0.3).timeout.connect(Sfx.music_start)
 	if Sfx.pad_on:
@@ -282,6 +294,7 @@ func start_raid() -> void:
 	story.visible = false
 	Sfx.music_stop()
 	hub.visible = false
+	backdrop.set_active(false)
 	raid = RaidScript.new()
 	raid.ended.connect(show_result)
 	raid.pause_req.connect(set_pause)

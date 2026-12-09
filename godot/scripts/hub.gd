@@ -31,28 +31,17 @@ func _ready() -> void:
 	refresh()
 
 func _draw() -> void:
-	# Hintergrund: Stahlschwarz mit Glut von unten und Tunnelbögen
+	# Abdunkeln über dem 3D-Hintergrund, Mitte heller, Ränder dunkel
 	var s := size
-	draw_rect(Rect2(Vector2.ZERO, s), Color("#0c1113"))
-	for i in 10:
-		var k := i / 10.0
-		var r := s.x * (0.25 + 0.55 * k)
-		draw_circle(Vector2(s.x * 0.5, s.y * 1.18), r, Color(0.91, 0.64, 0.23, 0.028 * (1 - k)))
-	var cx := s.x - 160.0
-	for i in 6:
-		var w := 60.0 + i * 52.0
-		var hgt := w * 0.8
-		var col_a := Color(0.91, 0.64, 0.23, 0.05 + i * 0.03)
-		var pts := PackedVector2Array()
-		pts.append(Vector2(cx - w, s.y))
-		pts.append(Vector2(cx - w, 220 - i * 14))
-		for a in range(0, 33):
-			var t := PI + PI * a / 32.0
-			pts.append(Vector2(cx + cos(t) * w, 220 - i * 14 + sin(t) * hgt))
-		pts.append(Vector2(cx + w, s.y))
-		draw_polyline(pts, col_a, 1.0 + i * 0.4, true)
-	for y in range(0, int(s.y), 4):
-		draw_line(Vector2(0, y), Vector2(s.x, y), Color(1, 1, 1, 0.012))
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.043, 0.035, 0.5))
+	var bands := 12
+	for i in bands:
+		var k := float(i) / bands
+		var w := s.x * 0.18 * (1.0 - k)
+		var a := 0.06
+		draw_rect(Rect2(0, 0, w, s.y), Color(0.03, 0.025, 0.02, a))
+		draw_rect(Rect2(s.x - w, 0, w, s.y), Color(0.03, 0.025, 0.02, a))
+		draw_rect(Rect2(0, s.y - s.y * 0.25 * (1.0 - k), s.x, s.y * 0.25 * (1.0 - k)), Color(0.03, 0.025, 0.02, a))
 
 func _build() -> void:
 	var m := MarginContainer.new()
@@ -269,7 +258,7 @@ func _cost_txt(c: Dictionary) -> String:
 		if c[k]:
 			var ok: bool = Data.S.mat[k] >= c[k]
 			parts.append("[color=%s]%d/%d[/color] %s" % ["#3fd0b8" if ok else "#ff5a4d", Data.S.mat[k], c[k], Data.MN[k]])
-	return "[color=#8fa1a3]" + " · ".join(parts) + "[/color]"
+	return "[color=#a89f8c]" + " · ".join(parts) + "[/color]"
 
 func _werk_tab() -> void:
 	var S := Data.S
@@ -290,7 +279,7 @@ func _werk_tab() -> void:
 		th.add_child(UI.pips(Data.MAX, l))
 		tv.add_child(th)
 		tv.add_child(UI.lbl(u.d, "Note"))
-		tv.add_child(UI.rich("[color=#8fa1a3]Maximal ausgebaut[/color]" if mx else _cost_txt(c), 13))
+		tv.add_child(UI.rich("[color=#a89f8c]Maximal ausgebaut[/color]" if mx else _cost_txt(c), 13))
 		row.add_child(tv)
 		if not mx:
 			var z: bool = S.ziel == u.id
@@ -419,7 +408,7 @@ func _story_tab() -> void:
 			break
 	var prog := "Stufe [b][color=#f2c46b]%d[/color][/b]/%d · %d erfolgreiche Raids" % [Data.r_lvl(), Data.max_lvl(), S.ok]
 	prog += (" · nächstes Kapitel noch [b][color=#f2c46b]%d[/color][/b]" % (nx.need - S.ok)) if nx else " · alles frei"
-	prog += "\n[color=#8fa1a3]Jedes Kapitel: +%d Leben, +%d Ausdauer[/color]" % [Data.LV_HP, Data.LV_ST]
+	prog += "\n[color=#a89f8c]Jedes Kapitel: +%d Leben, +%d Ausdauer[/color]" % [Data.LV_HP, Data.LV_ST]
 	v.add_child(UI.rich(prog, 13))
 	for i in Data.STORY.size():
 		var c: Dictionary = Data.STORY[i]
@@ -576,7 +565,7 @@ func _opt_tab() -> void:
 	]
 	var t := ""
 	for x in rules:
-		t += "• [b]%s:[/b] [color=#8fa1a3]%s[/color]\n" % x
+		t += "• [b]%s:[/b] [color=#a89f8c]%s[/color]\n" % x
 	r.add_child(UI.rich(t.strip_edges(), 14))
 
 func _opt(id: String) -> void:
@@ -641,7 +630,7 @@ func _diag_text() -> String:
 		var ax := []
 		for a in 4:
 			ax.append("%.1f" % Input.get_joy_axis(d, a))
-		out.append("[b][color=%s]%s[/color][/b] %s\n[color=#8fa1a3]Layout: %s%s · Sticks %s[/color]" % [
-			"#3db54a" if on else "#8fa1a3", "✓ aktiv" if on else "○", Input.get_joy_name(d).left(60),
+		out.append("[b][color=%s]%s[/color][/b] %s\n[color=#a89f8c]Layout: %s%s · Sticks %s[/color]" % [
+			"#3db54a" if on else "#a89f8c", "✓ aktiv" if on else "○", Input.get_joy_name(d).left(60),
 			"Standard" if Input.is_joy_known(d) else "unbekannt", (" · gedrückt: [b]%s[/b]" % " ".join(pr)) if pr.size() else "", " ".join(ax)])
 	return "\n".join(out)

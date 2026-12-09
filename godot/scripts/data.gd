@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90018"
+const VERSION := "0.90019"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -99,11 +99,11 @@ const LINES := {
 const OUTFIT := [[0x6f8a5a, 0x3f3d36, 0x8a8f7a], [0x8a4a3a, 0x4a4038, 0xd8d0bc], [0x4a5a7a, 0x2f3440, 0xc8c0ae], [0x9a8a5a, 0x4a4a3f, 0x5a6a4a], [0x5a5a5a, 0x2c2a28, 0xa8352a], [0x2f6e6a, 0x3a3631, 0xe2dccd]]
 
 ## Farben aus dem Web-Design
-const C_BG := Color("#0e1315")
-const C_PANEL := Color("#151d20")
-const C_LINE := Color("#2a383c")
+const C_BG := Color("#13110e")
+const C_PANEL := Color("#1b1814")
+const C_LINE := Color("#3d3328")
 const C_INK := Color("#e6e1d3")
-const C_MUTE := Color("#8fa1a3")
+const C_MUTE := Color("#a89f8c")
 const C_ACC := Color("#e8a33a")
 const C_S1 := Color("#d4472f")
 const C_S3 := Color("#f2c46b")

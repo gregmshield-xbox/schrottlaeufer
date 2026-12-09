@@ -51,10 +51,10 @@ static func make_theme() -> Theme:
 	t.default_font_size = 15
 	t.set_color("font_color", "Label", Data.C_INK)
 	# Knöpfe
-	var n := box(Color("#1c272a"), Data.C_LINE, 1, 6, 6)
-	var hv := box(Color("#233236"), Data.C_LINE, 1, 6, 6)
-	var pr := box(Color("#2b3b40"), Data.C_ACC, 1, 6, 6)
-	var ds := box(Color("#1c272a80"), Color("#2a383c80"), 1, 6, 6)
+	var n := box(Color("#241f1a"), Data.C_LINE, 1, 3, 6)
+	var hv := box(Color("#2e2720"), Data.C_LINE, 1, 3, 6)
+	var pr := box(Color("#382e23"), Data.C_ACC, 1, 3, 6)
+	var ds := box(Color("#241f1a99"), Color("#3d332899"), 1, 3, 6)
 	focus_box = StyleBoxFlat.new()
 	focus_box.draw_center = false
 	focus_box.border_color = Data.C_ACC
@@ -76,7 +76,7 @@ static func make_theme() -> Theme:
 	t.set_constant("h_separation", "Button", 6)
 	# Hauptknopf (Bernstein)
 	_variation(t, "Pri", "Button", Color("#e8a33a"), Color("#f0b24c"), Color("#1a1206"))
-	_variation(t, "Ziel", "Button", Color("#1c272a"), Data.C_S4, Data.C_S4)
+	_variation(t, "Ziel", "Button", Color("#241f1a"), Data.C_S4, Data.C_S4)
 	var go := t.get_stylebox("normal", "Pri").duplicate() as StyleBoxFlat
 	t.set_type_variation("Go", "Button")
 	for s in ["normal", "hover", "pressed"]:
@@ -95,14 +95,14 @@ static func make_theme() -> Theme:
 		t.set_color(c, "Go", Color("#1a1206"))
 	# Reiter
 	t.set_type_variation("Tab", "Button")
-	t.set_stylebox("normal", "Tab", box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 6, 8))
-	t.set_stylebox("hover", "Tab", box(Color("#1c272a"), Color(0, 0, 0, 0), 0, 6, 8))
-	t.set_stylebox("pressed", "Tab", box(Color("#1c272a"), Color(0, 0, 0, 0), 0, 6, 8))
+	t.set_stylebox("normal", "Tab", box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 3, 8))
+	t.set_stylebox("hover", "Tab", box(Color("#241f1a"), Color(0, 0, 0, 0), 0, 3, 8))
+	t.set_stylebox("pressed", "Tab", box(Color("#241f1a"), Color(0, 0, 0, 0), 0, 3, 8))
 	t.set_font("font", "Tab", f_bar_b)
 	t.set_font_size("font_size", "Tab", 16)
 	t.set_color("font_color", "Tab", Data.C_MUTE)
 	t.set_type_variation("TabOn", "Button")
-	var on := box(Color("#1c272a"), Data.C_ACC, 0, 6, 8)
+	var on := box(Color("#241f1a"), Data.C_ACC, 0, 3, 8)
 	on.border_width_bottom = 3
 	for s in ["normal", "hover", "pressed"]:
 		t.set_stylebox(s, "TabOn", on)
@@ -112,7 +112,7 @@ static func make_theme() -> Theme:
 		t.set_color(c, "TabOn", Data.C_ACC)
 	# Karten
 	t.set_type_variation("Card", "PanelContainer")
-	var card := box(Color("#151e21f2"), Data.C_LINE, 1, 6, 12)
+	var card := box(Color("#1a1612e0"), Data.C_LINE, 1, 3, 12)
 	card.border_width_left = 3
 	card.border_color = Data.C_LINE
 	card.shadow_color = Color(0, 0, 0, 0.4)
@@ -126,7 +126,7 @@ static func make_theme() -> Theme:
 	ca.border_width_bottom = 1
 	t.set_stylebox("panel", "CardAcc", ca)
 	t.set_type_variation("Chip", "PanelContainer")
-	t.set_stylebox("panel", "Chip", box(Color("#151d20e6"), Data.C_LINE, 1, 6, 6))
+	t.set_stylebox("panel", "Chip", box(Color("#1b1814e0"), Data.C_LINE, 1, 3, 6))
 	t.set_type_variation("Pill", "PanelContainer")
 	t.set_stylebox("panel", "Pill", box(Color("#0d0c0acc"), Color("#ffffff20"), 1, 9, 3))
 	# Texte
@@ -142,7 +142,7 @@ static func make_theme() -> Theme:
 	t.set_font_size("normal_font_size", "RichTextLabel", 15)
 	t.set_font_size("bold_font_size", "RichTextLabel", 15)
 	# Scrollbalken schlank
-	var sb := box(Color("#2a383c"), Color(0, 0, 0, 0), 0, 3, 0)
+	var sb := box(Color("#3d3328"), Color(0, 0, 0, 0), 0, 3, 0)
 	sb.content_margin_left = 3
 	sb.content_margin_right = 3
 	t.set_stylebox("grabber", "VScrollBar", sb)
@@ -154,9 +154,9 @@ static func make_theme() -> Theme:
 
 static func _variation(t: Theme, name: String, base: String, bg: Color, border: Color, fc: Color) -> void:
 	t.set_type_variation(name, base)
-	var n := box(bg, border, 1, 6, 6)
-	var h := box(bg.lightened(0.12), border, 1, 6, 6)
-	var d := box(Color(bg, 0.4), Color(border, 0.4), 1, 6, 6)
+	var n := box(bg, border, 1, 3, 6)
+	var h := box(bg.lightened(0.12), border, 1, 3, 6)
+	var d := box(Color(bg, 0.4), Color(border, 0.4), 1, 3, 6)
 	t.set_stylebox("normal", name, n)
 	t.set_stylebox("hover", name, h)
 	t.set_stylebox("pressed", name, h)
@@ -248,7 +248,7 @@ static func pips(n: int, on: int, col := Data.C_ACC, w := 12, h := 6) -> Control
 	for i in n:
 		var r := ColorRect.new()
 		r.custom_minimum_size = Vector2(w, h)
-		r.color = col if i < on else Color("#2a383c")
+		r.color = col if i < on else Color("#3d3328")
 		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(r)
 	return hb

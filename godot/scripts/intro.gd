@@ -2,6 +2,7 @@ extends Control
 ## Intro: Nebelwand-Logo, vier Erzählzeilen, Drohnen, Lichtschacht, Titel.
 
 signal closed
+signal closing_started
 
 var playing := false
 var t := 0.0
@@ -18,6 +19,9 @@ var vi: Label
 var shaft: TextureRect
 var drones: Array = []
 var _impact_done := false
+var title_l: Label
+var emb: Control
+var bg_a := 0.55
 
 const LINE_T := [[3.9, 2.8], [6.8, 2.8], [9.7, 2.6], [12.3, 2.4]]
 
@@ -91,15 +95,16 @@ func _ready() -> void:
 	logo = _center_box(18)
 	var lb := UI.hbox(22)
 	lb.alignment = BoxContainer.ALIGNMENT_CENTER
-	lb.add_child(UI.emblem(130))
-	var lt := UI.vbox(0)
-	for w in ["SCHROTT", "LÄUFER"]:
-		var l := UI.lbl(w, "H1")
-		l.add_theme_font_size_override("font_size", 84)
-		l.add_theme_constant_override("line_spacing", -20)
-		l.add_theme_color_override("font_shadow_color", Color(0.91, 0.64, 0.23, 0.3))
-		l.add_theme_constant_override("shadow_outline_size", 14)
-		lt.add_child(l)
+	emb = UI.emblem(130)
+	lb.add_child(emb)
+	var lt := UI.vbox(2)
+	lt.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_l = UI.lbl("SCHROTTLÄUFER", "H1")
+	title_l.add_theme_font_size_override("font_size", 92)
+	title_l.add_theme_color_override("font_shadow_color", Color(0.91, 0.64, 0.23, 0.3))
+	title_l.add_theme_constant_override("shadow_outline_size", 14)
+	title_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lt.add_child(title_l)
 	lt.add_child(UI.lbl("TIEFSTADT · OBERFLÄCHE · RÜCKKEHR", "Sub"))
 	lb.add_child(lt)
 	logo.add_child(lb)
@@ -124,10 +129,10 @@ func _ready() -> void:
 	gate.add_child(gate_l)
 	# Fußzeile
 	vi = UI.lbl("Version " + Data.VERSION, "Note")
-	vi.add_theme_color_override("font_color", Color("#6f7a7c"))
+	vi.add_theme_color_override("font_color", Color("#857b6a"))
 	add_child(vi)
 	skip_l = UI.lbl("Überspringen: A, Leertaste oder Tippen", "Note")
-	skip_l.add_theme_color_override("font_color", Color("#6f7a7c"))
+	skip_l.add_theme_color_override("font_color", Color("#857b6a"))
 	skip_l.modulate.a = 0
 	add_child(skip_l)
 
@@ -156,16 +161,14 @@ func _mask_x() -> ShaderMaterial:
 	return m
 
 func _draw() -> void:
+	# Abdunkeln über dem 3D-Hintergrund: in der Erzählung dunkel, beim Titel hell
 	var s := size
-	draw_rect(Rect2(Vector2.ZERO, s), Color("#070a0b"))
-	for i in 14:
-		var k := 1.0 - i / 14.0
-		draw_circle(Vector2(s.x * 0.5, s.y * 0.4), maxf(s.x, s.y) * 0.62 * k, Color(0.1, 0.14, 0.15, 0.09))
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.035, 0.03, 0.025, bg_a))
 	for i in 10:
 		var k := 1.0 - i / 10.0
-		draw_circle(Vector2(s.x * 0.5, s.y * 1.1), s.x * 0.5 * k, Color(0.91, 0.64, 0.23, 0.02))
-	for y in range(0, int(s.y), 4):
-		draw_line(Vector2(0, y), Vector2(s.x, y), Color(1, 1, 1, 0.018))
+		draw_rect(Rect2(0, 0, s.x * 0.16 * k, s.y), Color(0.02, 0.016, 0.012, 0.07))
+		draw_rect(Rect2(s.x - s.x * 0.16 * k, 0, s.x * 0.16 * k, s.y), Color(0.02, 0.016, 0.012, 0.07))
+		draw_rect(Rect2(0, s.y - s.y * 0.3 * k, s.x, s.y * 0.3 * k), Color(0.02, 0.016, 0.012, 0.06))
 
 func _draw_drone(c: Control) -> void:
 	var k: float = c.get_meta("s")
@@ -192,6 +195,14 @@ func _process(dt: float) -> void:
 	var s := size
 	queue_redraw()
 	vi.position = Vector2(18, s.y - 34)
+	# Titel immer einzeilig: Schriftgröße an die Breite anpassen
+	var fs := clampf((s.x * 0.86 - 170.0) / 7.2, 40.0, 92.0)
+	title_l.add_theme_font_size_override("font_size", int(fs))
+	emb.custom_minimum_size = Vector2.ONE * clampf(fs * 1.4, 64.0, 130.0)
+	var tgt := 0.5
+	if playing:
+		tgt = 0.9 if t < 14.2 else 0.45
+	bg_a = move_toward(bg_a, tgt, dt * 0.8)
 	if not playing:
 		var pulse := 1.0 + 0.04 * sin(Time.get_ticks_msec() / 1000.0 * TAU / 2.4)
 		gate_em.scale = Vector2(pulse, pulse)
@@ -266,6 +277,7 @@ func _input(e: InputEvent) -> void:
 
 func close() -> void:
 	closing = true
+	closing_started.emit()
 	var tw := create_tween()
 	tw.tween_property(self, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(func():

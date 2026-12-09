@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90019
+- Godot-Fassung: Startbildschirm und Menüs optisch an das Spiel angepasst – 3D-Hintergrund mit Ruinenstraße, warme Farben, Titel in einer Zeile; Menü erscheint erst nach dem Startbildschirm
+
 ## 0.90018
 - Godot-Fassung: Springen mit A (Controller), Leertaste (PC) oder Touch-Knopf, mit Sprung-Animation; Landung macht Geräusch; A schießt nicht mehr
 - Basis-Menü: Waffen als eigener Bereich neben der Werkstatt

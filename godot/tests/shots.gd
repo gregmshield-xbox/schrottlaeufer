@@ -41,7 +41,7 @@ func run() -> void:
 	await shot("04_logo")
 	main.intro.close()
 	await wait(50)
-	for tb in ["raid", "werk", "gesch", "log", "opt"]:
+	for tb in ["raid", "werk", "waff", "gesch", "log", "opt"]:
 		main.hub._tab(tb, false)
 		await wait(4)
 		await shot("10_hub_" + tb)

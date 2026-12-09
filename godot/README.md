@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90018** · ein Spiel von **Nebelwand**
+Version **0.90019** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Startbildschirm und Menüs im Look des Spiels: lebender 3D-Hintergrund (zerbombte Straße im Abendlicht, Wracks, tote Bäume, Staub, Aufzugs-Lichtstrahl, langsame Kamerafahrt), warme Kohle-Braun-Farben statt Blaugrün, kantigere Tafeln, Titel „SCHROTTLÄUFER“ einzeilig
 - Springen: A am Controller, Leertaste am PC, ⤒-Knopf am Handy (ca. 60 cm, kostet etwas Ausdauer, die Landung ist hörbar); Feuer am Controller jetzt nur noch mit RT oder RB
 - Waffen haben im Basis-Menü einen eigenen Bereich neben der Werkstatt
 - Feindliche Läufer lassen sich zuverlässig erschießen: Treffer werden entlang der ganzen Flugbahn geprüft (keine durchfliegenden Kugeln mehr), besiegte Läufer stürzen und bleiben liegen, die Zielhilfe erfasst auch angreifende Feinde
@@ -81,6 +82,7 @@ Neu in Godot:
 | `scripts/raid.gd` | der Raid: Welt, Ernter, Läufer, Waffen |
 | `scripts/ruins.gd` | Ruinen-Baukasten (Fassaden, Fensterhöhlen, Bruchkanten) |
 | `scripts/props.gd` | Gegenstände-Baukasten (Autos, Waggons, Kisten, Fässer, Pflanzen) |
+| `scripts/backdrop.gd` | 3D-Hintergrund für Startbildschirm und Menüs |
 | `scripts/runner.gd` | animierte Menschen-Figur (Kleidung, Ausrüstung, Animationen) |
 | `scripts/raid_hud.gd` | Anzeigen im Raid |
 | `shaders/` | Toon-Look, Kontur, Himmel, Vignette (aus Aethervale übernommen) |
