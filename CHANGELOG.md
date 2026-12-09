@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90011
+- Godot-Fassung: Gebäude aus dem Kenney City Builder Starter Kit – echte Häuser mit Fenstern, Türen und Dachaufbauten statt Kästen; Blöcke aus mehreren Häusern, Fensterseiten nach außen, Dächer weiter begehbar, Farben je Gebiet gedämpft
+
 ## 0.90010
 - Godot-Fassung: Gelände mit Terrain3D – Wellen im Spielfeld, Hügel- und Bergkranz je Gebiet, Fels an Hängen, Bäume und Felsen auf den Hügeln, alle Objekte und Figuren stehen auf dem Boden
 

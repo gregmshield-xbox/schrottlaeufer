@@ -1838,6 +1838,75 @@ func free_spots(n: int, r: float) -> Array:
 func tex(path: String) -> Texture2D:
 	return load(path)
 
+## Kenney-Häuser: Modell → Dachhöhe (Anteil der Kachelbreite)
+const KEN := {"building-garage": 0.5, "building-small-a": 0.9, "building-small-d": 0.9, "building-small-b": 1.3, "building-small-c": 1.7}
+
+## Füllt die Gebäudefläche w mit Kenney-Häusern. Das Dach liegt genau auf w.hgt,
+## damit Kollision und begehbare Dächer unverändert bleiben.
+func _kenney_block(w, gn: Node3D, bld: Dictionary) -> void:
+	var gy := gn.position.y
+	var h: float = w.hgt
+	var cell := clampf(h / rnd(1.0, 1.8), 60.0, 130.0)
+	var nx := maxi(2, roundi(w.w / cell))
+	var nz := maxi(2, roundi(w.h / cell))
+	var cw: float = w.w / nx
+	var cd: float = w.h / nz
+	var tint := Color.WHITE.lerp(Data.hexcol(pick(M.fac)), 0.55)
+	# passende Modelle für das Verhältnis Höhe : Breite
+	var r := h / minf(cw, cd)
+	var names := KEN.keys()
+	names.sort_custom(func(a, b): return absf(KEN[a] - r) < absf(KEN[b] - r))
+	var cand := names.slice(0, 2)
+	# Sockel gegen Lücken am Hang
+	addm(bx(w.w * 0.97, 16, w.h * 0.97), mat(0x55524c, 0.9), w.x + w.w / 2, -6, w.y + w.h / 2, gn, false)
+	for ix in nx:
+		for iz in nz:
+			var nm: String = pick(cand)
+			# Nur die Vorderseite (+z) hat Fenster: nach außen drehen.
+			# 0 = +z, 1 = +x, 2 = -z, 3 = -x
+			var outs := []
+			if iz == nz - 1: outs.append(0)
+			if ix == nx - 1: outs.append(1)
+			if iz == 0: outs.append(2)
+			if ix == 0: outs.append(3)
+			var rot: int = pick(outs) if outs.size() > 0 else ri(0, 3)
+			var sx := cw / 0.94
+			var sz := cd / 0.94
+			if rot % 2 == 1:
+				var t := sx
+				sx = sz
+				sz = t
+			var b := Basis(Vector3.UP, rot * PI / 2) * Basis.from_scale(Vector3(sx, h / KEN[nm], sz))
+			var pos := Vector3(w.x + cw * (ix + 0.5), gy, w.y + cd * (iz + 0.5))
+			if not bld.has(nm):
+				bld[nm] = []
+			bld[nm].append([Transform3D(b, pos), tint])
+
+func _kenney_emit(bld: Dictionary) -> void:
+	var cm := toon(Color.WHITE, 0.45)
+	cm.set_shader_parameter("use_tex", true)
+	cm.set_shader_parameter("albedo_tex", tex("res://assets/buildings/Textures/colormap.png"))
+	cm.set_shader_parameter("use_vertex_color", true)
+	cm.set_shader_parameter("desat", 0.45)
+	for nm in bld:
+		var list: Array = bld[nm]
+		var sc: Node = (load("res://assets/buildings/%s.glb" % nm) as PackedScene).instantiate()
+		var mesh: Mesh = (sc.get_child(0) as MeshInstance3D).mesh
+		sc.free()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i][0])
+			mm.set_instance_color(i, list[i][1])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = cm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
+
 func _build3d() -> void:
 	world = Node3D.new()
 	add_child(world)
@@ -1935,20 +2004,8 @@ func _build3d() -> void:
 		dd += 60
 	inst(bx(3, 40, 3), mat(0x6d5a44, 0.7, 0.4), posts, true)
 	inst(bx(61, 2, 2), mat(0x7a6650, 0.7, 0.4), rails, true)
-	# Gebäude und Wracks
-	var fmats := []
-	for i in 3:
-		var fm := toon(Data.hexcol(M.fac[i]), 0.5)
-		fm.set_shader_parameter("use_tex", true)
-		fm.set_shader_parameter("tex_world", true)
-		fm.set_shader_parameter("albedo_tex", tex("res://assets/textures/facade_%d.png" % ri(0, 3)))
-		fm.set_shader_parameter("tex_scale", Vector2(1.0 / 130.0, 1.0 / 120.0))
-		fmats.append(fm)
-	var roof := toon(Color.WHITE, 0.6)
-	roof.set_shader_parameter("use_tex", true)
-	roof.set_shader_parameter("tex_world", true)
-	roof.set_shader_parameter("albedo_tex", tex("res://assets/textures/roof.png"))
-	roof.set_shader_parameter("tex_scale", Vector2(1.0 / 130.0, 1.0 / 130.0))
+	# Gebäude (Kenney City Builder) und Wracks
+	var bld := {}
 	var rust := mat(0x9a5a32, 0.7, 0.3)
 	var dark := mat(0x3a3631, 0.8, 0.4)
 	var car_cols := [0x6f8a8c, 0xa4553a, 0xc9b48a, 0x59614e, 0x8c3f2f]
@@ -2004,22 +2061,7 @@ func _build3d() -> void:
 			addm(bx(14, 1, 16), rust, 10, 21.2, 4, g, false)
 			continue
 		var h := w.hgt
-		var mt: ShaderMaterial = pick(fmats)
-		addm(bx(w.w, h + 14, w.h), mt, cxw, (h - 14) / 2, czw, gn)
-		addm(bx(w.w + 0.6, 0.8, w.h + 0.6), roof, cxw, h + 0.4, czw, gn, false)
-		addm(bx(w.w + 3, 5, w.h + 3), rust, cxw, round(h / 60) * 30 + 2, czw, gn, false)
-		if randf() < 0.6:
-			for k in ri(2, 4):
-				var bw := w.w * rnd(0.2, 0.45)
-				var bd := w.h * rnd(0.2, 0.45)
-				var bh := rnd(15, 60)
-				var bxp := w.x + rnd(bw / 2, w.w - bw / 2)
-				var bzp := w.y + rnd(bd / 2, w.h - bd / 2)
-				addm(bx(bw, bh, bd), mt, bxp, h + bh / 2, bzp, gn)
-				addm(bx(bw + 0.6, 0.8, bd + 0.6), roof, bxp, h + bh + 0.4, bzp, gn, false)
-		else:
-			addm(bx(w.w * 0.3, 18, w.h * 0.3), dark, cxw - w.w * 0.15, h + 9, czw, gn)
-			addm(cy(2, 2, 60, 6), dark, cxw + w.w * 0.25, h + 30, czw + w.h * 0.2, gn)
+		_kenney_block(w, gn, bld)
 		if M.get("chim", false) and randf() < 0.55:
 			var r := rnd(9, 15)
 			var ch := rnd(120, 230)
@@ -2028,6 +2070,7 @@ func _build3d() -> void:
 			addm(cy(r * 0.85, r, ch, 16), mat(0x8a5a42, 0.9), x, h + ch / 2, z, gn)
 			for k in [0.82, 0.92]:
 				addm(cy(r * 0.88, r * 0.88, 8, 16), mat(0xe8e4dc if k > 0.9 else 0xb8352a), x, h + ch * k, z, gn, false)
+	_kenney_emit(bld)
 	if M.get("rails", false):
 		var rm := mat(0x5a5550, 0.4, 0.7)
 		var sl := []

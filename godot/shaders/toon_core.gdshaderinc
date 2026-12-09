@@ -13,6 +13,7 @@ uniform float rim_strength = 0.35;
 uniform float metal_sheen = 0.0;   // leichter Glanz für Metall
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
+uniform float desat = 0.0;        // Farben dämpfen (0..1)
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
@@ -46,6 +47,9 @@ void fragment() {
 			uv = (n.y > 0.6 ? w_pos.xz : (n.x > n.z ? vec2(w_pos.z, -w_pos.y) : vec2(w_pos.x, -w_pos.y))) * tex_scale;
 		}
 		c *= texture(albedo_tex, uv).rgb;
+	}
+	if (desat > 0.0) {
+		c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), desat);
 	}
 	vec3 wp = w_pos * world_scale;
 	vec2 puv = n.y > 0.6 ? wp.xz : (n.x > n.z ? wp.zy : wp.xy);
