@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90019** · ein Spiel von **Nebelwand**
+Version **0.90020** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Neue Klänge: voller und bedrohlicher, ohne Kratzen – saubere Oszillatoren, tiefer Bass mit Obertönen (auch auf Handy-Lautsprechern hörbar), dunkler Ruinen-Hall; wuchtige Waffen, schwere Ernter-Kanonen, Maschinenalarm als tiefes Horn, Explosion mit Grollen und Trümmern, dunkle Menümusik in d-Moll (erzeugt mit `tests/render_audio2.py`)
 - Startbildschirm und Menüs im Look des Spiels: lebender 3D-Hintergrund (zerbombte Straße im Abendlicht, Wracks, tote Bäume, Staub, Aufzugs-Lichtstrahl, langsame Kamerafahrt), warme Kohle-Braun-Farben statt Blaugrün, kantigere Tafeln, Titel „SCHROTTLÄUFER“ einzeilig
 - Springen: A am Controller, Leertaste am PC, ⤒-Knopf am Handy (ca. 60 cm, kostet etwas Ausdauer, die Landung ist hörbar); Feuer am Controller jetzt nur noch mit RT oder RB
 - Waffen haben im Basis-Menü einen eigenen Bereich neben der Werkstatt
@@ -91,7 +92,7 @@ Neu in Godot:
 | `assets/` | Schriften, Texturen, Logo, Töne und Musik |
 | `tests/` | automatische Tests (werden nicht mit exportiert) |
 
-Die Töne und die Menümusik sind aus den Klangformeln der Web-Fassung erzeugt, die Texturen aus deren Zeichenroutinen.
+Die Töne und die Menümusik sind mit `tests/render_audio2.py` erzeugt, die Texturen aus deren Zeichenroutinen.
 Gelände: Terrain3D von Cory Petkovsek und Roope Palmroos (MIT-Lizenz, siehe `addons/terrain_3d/LICENSE.txt`).
 Figuren und Animationen: Quaternius, Universal Base Characters und Universal Animation Library (CC0, quaternius.com).
 Schriften: Inter, Barlow Condensed, Big Shoulders Stencil, Chakra Petch (SIL Open Font License, siehe `assets/fonts/OFL.txt`).

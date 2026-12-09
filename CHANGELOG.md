@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90020
+- Godot-Fassung: alle Klänge und die Menümusik neu erzeugt – voller, dunkler, bedrohlicher, ohne kratzige Höhen
+
 ## 0.90019
 - Godot-Fassung: Startbildschirm und Menüs optisch an das Spiel angepasst – 3D-Hintergrund mit Ruinenstraße, warme Farben, Titel in einer Zeile; Menü erscheint erst nach dem Startbildschirm
 
