@@ -593,7 +593,7 @@ func fire_h(h: Ent, tx: float, ty: float, th: float) -> void:
 	var off: float = dd * wp.spr + 8
 	for i in wp.pel:
 		shoot3(x0, z0, 36, tx + rnd(-off, off), ty + rnd(-off, off), th + rnd(-off, off) * 0.4, 820, wp.dmg, false, 1.2, team(h))
-	Sfx.play_at(self, "npc_shot", Vector3(h.x, 40, h.y), 0.9)
+	Sfx.play_at(self, "npc_shot", Vector3(h.x, 40 + gh(h.x, h.y), h.y), 0.9)
 	src_now = null
 
 func human_die(h: Ent, by_p: bool) -> void:
@@ -1557,6 +1557,148 @@ func end(ok: bool, why := "") -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ended.emit(ok, "Entkommen" if ok else why, txt)
 
+# ---------- Gelände ----------
+## Gelände je Gebiet: amp = Wellen im Spielfeld, mtn = Höhe des Bergkranzes,
+## grass/dirt/rock = Farben der Farbkarte
+const TER := [
+	{"amp": 9.0, "mtn": 260.0, "rough": 0.5, "grass": 0x7f9a4a, "dirt": 0xb59a6a, "rock": 0x9a9282},
+	{"amp": 3.0, "mtn": 200.0, "rough": 0.4, "grass": 0x8c8a58, "dirt": 0xa89a80, "rock": 0x8f8a80},
+	{"amp": 6.0, "mtn": 230.0, "rough": 0.5, "grass": 0x7a8a48, "dirt": 0xb8a27a, "rock": 0x9c9486},
+	{"amp": 4.0, "mtn": 170.0, "rough": 0.7, "grass": 0x8a7a48, "dirt": 0xa27a52, "rock": 0x8e7466},
+	{"amp": 20.0, "mtn": 460.0, "rough": 0.45, "grass": 0x6e9244, "dirt": 0xa89670, "rock": 0x9aa0a0},
+	{"amp": 12.0, "mtn": 380.0, "rough": 0.8, "grass": 0x5a6640, "dirt": 0x7a6a5a, "rock": 0x847c8c},
+]
+var terrain: Node3D = null
+
+## Bodenhöhe an einer Stelle (die Spiellogik rechnet in Höhe über Grund)
+func gh(x: float, z: float) -> float:
+	if terrain == null or terrain.data == null:
+		return 0.0
+	var h: float = terrain.data.get_height(Vector3(x, 0, z))
+	return 0.0 if is_nan(h) else h
+
+func _gnode(y: float) -> Node3D:
+	var n := Node3D.new()
+	n.position.y = y
+	world.add_child(n)
+	return n
+
+## Abstand zum Spielfeld (0 innen)
+static func _out(x: float, z: float) -> float:
+	var dx := maxf(maxf(-x, x - W), 0.0)
+	var dz := maxf(maxf(-z, z - W), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+func _build_terrain() -> void:
+	var T: Dictionary = TER[int(Data.S.map)]
+	if not ClassDB.class_exists("Terrain3D"):
+		var pm2 := PlaneMesh.new()
+		pm2.size = Vector2(16000, 16000)
+		addm(pm2, mat(T.grass, 1.0), W / 2, 0, W / 2, null, false)
+		return
+	var n1 := FastNoiseLite.new()
+	n1.seed = randi()
+	n1.frequency = 0.0011
+	n1.fractal_octaves = 4
+	var n2 := FastNoiseLite.new()
+	n2.seed = randi()
+	n2.frequency = 0.0035
+	var n3 := FastNoiseLite.new()
+	n3.seed = randi()
+	n3.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n3.frequency = 0.0016
+	var N := 256
+	var step := 8192.0 / N
+	var hs := PackedFloat32Array()
+	hs.resize(N * N)
+	var cols := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
+	var cg := Data.hexcol(T.grass)
+	var cd := Data.hexcol(T.dirt)
+	var crk := Data.hexcol(T.rock)
+	var amp: float = T.amp
+	var mtn: float = T.mtn
+	var rough: float = T.rough
+	for j in N:
+		for i in N:
+			var x := -4096.0 + (i + 0.5) * step
+			var z := -4096.0 + (j + 0.5) * step
+			var d := _out(x, z)
+			var a := n1.get_noise_2d(x, z)
+			var b := n2.get_noise_2d(x, z)
+			# im Spielfeld sanfte Wellen, am Rand ein flacher Streifen für den Zaun
+			var inner := (a * 0.7 + b * 0.3) * amp
+			var rise := smoothstep(60.0, 760.0, d) * (1.0 - smoothstep(1500.0, 2600.0, d))
+			var ridge := 1.0 - absf(n3.get_noise_2d(x, z))
+			var m := rise * mtn * (0.55 + 0.45 * a + rough * 0.35 * (ridge - 0.5))
+			var h := inner * (1.0 - smoothstep(0.0, 160.0, d)) + m
+			hs[j * N + i] = h
+			var c := cg.lerp(cd, clampf(0.5 + b * 1.4, 0, 1) * (0.55 if d < 1 else 0.3))
+			c = c.lerp(crk, clampf(rise * (0.35 + ridge * 0.5) + (0.25 if h > mtn * 0.7 else 0.0), 0, 0.9))
+			cols.set_pixel(i, j, c)
+	var him := Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array())
+	him.resize(1024, 1024, Image.INTERPOLATE_CUBIC)
+	cols.resize(1024, 1024, Image.INTERPOLATE_BILINEAR)
+	var ctl := Image.create_empty(1024, 1024, false, Image.FORMAT_RF)
+	var auto_bits: int = ClassDB.class_call_static("Terrain3DUtil", "enc_auto", true)
+	ctl.fill(Color(ClassDB.class_call_static("Terrain3DUtil", "as_float", auto_bits), 0, 0, 1))
+	terrain = ClassDB.instantiate("Terrain3D")
+	terrain.free_editor_textures = false
+	terrain.region_size = 512
+	terrain.vertex_spacing = 8.0
+	terrain.collision_mode = 0
+	terrain.cast_shadows = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	terrain.mesh_lods = 6 if hi else 5
+	terrain.mesh_size = 48 if hi else 32
+	world.add_child(terrain)
+	var mt = terrain.material
+	mt.world_background = 1
+	mt.auto_shader_enabled = true
+	mt.set_shader_param("auto_slope", 1.2)
+	mt.set_shader_param("auto_base_texture", 0)
+	mt.set_shader_param("auto_overlay_texture", 1)
+	mt.set_shader_param("blend_sharpness", 0.9)
+	var g0 = ClassDB.instantiate("Terrain3DTextureAsset")
+	g0.name = "Boden"
+	g0.albedo_texture = _tex_rgba("res://assets/textures/terrain_ground.png")
+	g0.uv_scale = 0.06
+	var g1 = ClassDB.instantiate("Terrain3DTextureAsset")
+	g1.name = "Fels"
+	g1.albedo_texture = _tex_rgba("res://assets/textures/terrain_rock.png")
+	g1.uv_scale = 0.05
+	terrain.assets.set_texture_asset(0, g0)
+	terrain.assets.set_texture_asset(1, g1)
+	terrain.set_camera(cam)
+	terrain.data.import_images([him, ctl, cols], Vector3(-4096, 0, -4096), 0.0, 1.0)
+	_toon_terrain()
+
+func _tex_rgba(path: String) -> ImageTexture:
+	var img: Image = (load(path) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+## Gemalter Licht-Look aus Aethervale auch für das Gelände
+func _toon_terrain() -> void:
+	var rid: RID = terrain.material.get_shader_rid()
+	if not rid.is_valid():
+		return
+	var code := RenderingServer.shader_get_code(rid)
+	if code == "" or code.contains("void light("):
+		return
+	code += """
+void light() {
+	float d = dot(NORMAL, LIGHT);
+	float shadow = smoothstep(0.25, 0.6, ATTENUATION);
+	DIFFUSE_LIGHT += smoothstep(-0.05, 0.2, d) * shadow * LIGHT_COLOR * 1.1 / PI;
+}
+"""
+	var sh := Shader.new()
+	sh.code = code
+	terrain.material.shader_override = sh
+	terrain.material.shader_override_enabled = true
+
 # ---------- 3D-Aufbau ----------
 ## Gemalter Toon-Look aus Aethervale. fig = Figur mit feiner Kontur.
 func mat(col: int, rough := 0.85, metal := 0.0, fig := false) -> ShaderMaterial:
@@ -1660,7 +1802,7 @@ func inst(mesh: Mesh, m: ShaderMaterial, list: Array, cast: bool) -> void:
 		var b := Basis.from_euler(Vector3(q.get("rx", 0.0), q.get("ry", 0.0), q.get("rz", 0.0)))
 		var s: float = q.get("s", 1.0)
 		b = b.scaled(Vector3(q.get("sx", s), q.get("sy", s), q.get("sz", s)))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(q.x, q.get("y", 0.0), q.z)))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(q.x, q.get("y", 0.0) + gh(q.x, q.z), q.z)))
 		mm.set_instance_color(i, Data.hexcol(q.c) if q.has("c") else Color.WHITE)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
@@ -1777,40 +1919,22 @@ func _build3d() -> void:
 	cam.fov = 62
 	add_child(cam)
 	cam.current = true
-	# Boden
-	var grm := toon(Color.WHITE, 0.8)
-	grm.set_shader_parameter("use_tex", true)
-	grm.set_shader_parameter("albedo_tex", tex("res://assets/textures/ground.png"))
-	grm.set_shader_parameter("tex_scale", Vector2(6, 6))
-	grm.set_shader_parameter("rim_strength", 0.0)
-	var pmesh := PlaneMesh.new()
-	pmesh.size = Vector2(W, W)
-	addm(pmesh, grm, W / 2, 0, W / 2, null, false)
-	var om := grm.duplicate() as ShaderMaterial
-	om.set_shader_parameter("tex_scale", Vector2(40, 40))
-	om.set_shader_parameter("albedo", Data.hexcol(0xd8d0bc))
-	var po := PlaneMesh.new()
-	po.size = Vector2(16000, 16000)
-	addm(po, om, W / 2, -1.5, W / 2, null, false)
-	# Hügel am Horizont
-	var hills := []
-	for i in 34:
-		var a := i / 34.0 * TAU + rnd(-0.08, 0.08)
-		var r := rnd(2900, 4200)
-		hills.append({"x": W / 2 + cos(a) * r, "z": W / 2 + sin(a) * r, "y": -40.0, "sx": rnd(500, 1000), "sy": rnd(180, 420), "sz": rnd(500, 1000), "ry": rnd(0, 3), "c": [0x7d7f5c, 0x8a8466, 0x6f7756][i % 3]})
-	inst(flat(sph(1, 10, 6)), mat(0xffffff, 1.0), hills, false)
-	# Zaun
+	# Gelände (Terrain3D) mit Bergkranz um das Gebiet
+	_build_terrain()
+	# Zaun folgt dem Gelände
 	var posts := []
+	var rails := []
 	var dd := 0.0
 	while dd < W:
-		for q in [[dd, 0.0], [dd, W], [0.0, dd], [W, dd]]:
+		for q in [[dd, 0.0, 0.0], [dd, W, 0.0], [0.0, dd, PI / 2], [W, dd, PI / 2]]:
 			posts.append({"x": q[0], "z": q[1], "y": 20.0})
+			var mx: float = q[0] + (30.0 if q[2] == 0.0 else 0.0)
+			var mz: float = q[1] + (30.0 if q[2] != 0.0 else 0.0)
+			for y in [16.0, 34.0]:
+				rails.append({"x": mx, "z": mz, "y": y, "ry": q[2]})
 		dd += 60
 	inst(bx(3, 40, 3), mat(0x6d5a44, 0.7, 0.4), posts, true)
-	var rail := mat(0x7a6650, 0.7, 0.4)
-	for y in [16.0, 34.0]:
-		for q in [[W / 2, 0.0, W, 2.0], [W / 2, W, W, 2.0], [0.0, W / 2, 2.0, W], [W, W / 2, 2.0, W]]:
-			addm(bx(q[2], 2, q[3]), rail, q[0], y, q[1])
+	inst(bx(61, 2, 2), mat(0x7a6650, 0.7, 0.4), rails, true)
 	# Gebäude und Wracks
 	var fmats := []
 	for i in 3:
@@ -1831,24 +1955,26 @@ func _build3d() -> void:
 	for w in walls:
 		var cxw := w.x + w.w / 2
 		var czw := w.y + w.h / 2
+		var gy := minf(minf(gh(w.x, w.y), gh(w.x + w.w, w.y)), minf(gh(w.x, w.y + w.h), minf(gh(w.x + w.w, w.y + w.h), gh(cxw, czw))))
+		var gn := _gnode(gy)
 		if w.mast:
 			var ms := mat(0x8a8f96, 0.4, 0.7)
 			for q in [[-16, -16], [16, -16], [-16, 16], [16, 16]]:
-				var l := addm(bx(4, 500, 4), ms, cxw + q[0] * 0.55, 250, czw + q[1] * 0.55)
+				var l := addm(bx(4, 500, 4), ms, cxw + q[0] * 0.55, 250, czw + q[1] * 0.55, gn)
 				l.rotation = Vector3(q[1] * 0.0012, 0, -q[0] * 0.0012)
 			var yy := 30.0
 			while yy < 500:
-				addm(bx(30 - yy * 0.03, 3, 30 - yy * 0.03), ms, cxw, yy, czw, null, false)
+				addm(bx(30 - yy * 0.03, 3, 30 - yy * 0.03), ms, cxw, yy, czw, gn, false)
 				yy += 45
-			addm(bx(46, 20, 46), dark, cxw, 10, czw)
+			addm(bx(46, 20, 46), dark, cxw, 10, czw, gn)
 			for y in [380.0, 440.0]:
-				addm(cy(14, 14, 10, 16), mat(0xe8e4dc), cxw + 12, y, czw)
+				addm(cy(14, 14, 10, 16), mat(0xe8e4dc), cxw + 12, y, czw, gn)
 			mast_l = glow(0xff2a1a, 3.0)
-			addm(sph(6, 12, 8), mast_l, cxw, 508, czw, null, false)
+			addm(sph(6, 12, 8), mast_l, cxw, 508, czw, gn, false)
 			continue
 		if w.wagon:
 			var g := Node3D.new()
-			g.position = Vector3(cxw, 0, czw)
+			g.position = Vector3(cxw, gh(cxw, czw), czw)
 			g.rotation.y = 0.0 if w.w > w.h else PI / 2
 			world.add_child(g)
 			var wm := mat(pick([0x8a3f2f, 0x3d6a7a, 0x6a6a3a, 0x9a7a4a]), 0.8, 0.35)
@@ -1865,7 +1991,7 @@ func _build3d() -> void:
 			continue
 		if w.car:
 			var g := Node3D.new()
-			g.position = Vector3(cxw, 0, czw)
+			g.position = Vector3(cxw, gh(cxw, czw), czw)
 			g.rotation.y = rnd(-0.12, 0.12) if w.w > w.h else PI / 2 + rnd(-0.12, 0.12)
 			world.add_child(g)
 			var body := mat(pick(car_cols), 0.75, 0.35)
@@ -1879,9 +2005,9 @@ func _build3d() -> void:
 			continue
 		var h := w.hgt
 		var mt: ShaderMaterial = pick(fmats)
-		addm(bx(w.w, h, w.h), mt, cxw, h / 2, czw)
-		addm(bx(w.w + 0.6, 0.8, w.h + 0.6), roof, cxw, h + 0.4, czw, null, false)
-		addm(bx(w.w + 3, 5, w.h + 3), rust, cxw, round(h / 60) * 30 + 2, czw, null, false)
+		addm(bx(w.w, h + 14, w.h), mt, cxw, (h - 14) / 2, czw, gn)
+		addm(bx(w.w + 0.6, 0.8, w.h + 0.6), roof, cxw, h + 0.4, czw, gn, false)
+		addm(bx(w.w + 3, 5, w.h + 3), rust, cxw, round(h / 60) * 30 + 2, czw, gn, false)
 		if randf() < 0.6:
 			for k in ri(2, 4):
 				var bw := w.w * rnd(0.2, 0.45)
@@ -1889,25 +2015,30 @@ func _build3d() -> void:
 				var bh := rnd(15, 60)
 				var bxp := w.x + rnd(bw / 2, w.w - bw / 2)
 				var bzp := w.y + rnd(bd / 2, w.h - bd / 2)
-				addm(bx(bw, bh, bd), mt, bxp, h + bh / 2, bzp)
-				addm(bx(bw + 0.6, 0.8, bd + 0.6), roof, bxp, h + bh + 0.4, bzp, null, false)
+				addm(bx(bw, bh, bd), mt, bxp, h + bh / 2, bzp, gn)
+				addm(bx(bw + 0.6, 0.8, bd + 0.6), roof, bxp, h + bh + 0.4, bzp, gn, false)
 		else:
-			addm(bx(w.w * 0.3, 18, w.h * 0.3), dark, cxw - w.w * 0.15, h + 9, czw)
-			addm(cy(2, 2, 60, 6), dark, cxw + w.w * 0.25, h + 30, czw + w.h * 0.2)
+			addm(bx(w.w * 0.3, 18, w.h * 0.3), dark, cxw - w.w * 0.15, h + 9, czw, gn)
+			addm(cy(2, 2, 60, 6), dark, cxw + w.w * 0.25, h + 30, czw + w.h * 0.2, gn)
 		if M.get("chim", false) and randf() < 0.55:
 			var r := rnd(9, 15)
 			var ch := rnd(120, 230)
 			var x := w.x + rnd(r + 5, w.w - r - 5)
 			var z := w.y + rnd(r + 5, w.h - r - 5)
-			addm(cy(r * 0.85, r, ch, 16), mat(0x8a5a42, 0.9), x, h + ch / 2, z)
+			addm(cy(r * 0.85, r, ch, 16), mat(0x8a5a42, 0.9), x, h + ch / 2, z, gn)
 			for k in [0.82, 0.92]:
-				addm(cy(r * 0.88, r * 0.88, 8, 16), mat(0xe8e4dc if k > 0.9 else 0xb8352a), x, h + ch * k, z, null, false)
+				addm(cy(r * 0.88, r * 0.88, 8, 16), mat(0xe8e4dc if k > 0.9 else 0xb8352a), x, h + ch * k, z, gn, false)
 	if M.get("rails", false):
 		var rm := mat(0x5a5550, 0.4, 0.7)
 		var sl := []
 		for z in [420.0, 760.0, 1440.0, 1780.0]:
+			var segs := []
 			for o in [-9.0, 9.0]:
-				addm(bx(W, 3, 2.5), rm, W / 2, 1.5, z + o, null, false)
+				var sx := 22.0
+				while sx < W:
+					segs.append({"x": sx, "z": z + o, "y": 1.5})
+					sx += 44
+			inst(bx(44.5, 3, 2.5), rm, segs, false)
 			var x := 10.0
 			while x < W:
 				sl.append({"x": x, "z": z, "y": 0.8})
@@ -1935,6 +2066,30 @@ func _build3d() -> void:
 		var s := rnd(0.6, 2)
 		return {"x": q.x, "z": q.z, "y": 3.0, "s": s, "sy": s * rnd(0.4, 0.9), "ry": rnd(0, 3), "rx": rnd(0, 0.4), "c": pick([0x8a8578, 0x9b9484, 0x777168])}), true)
 	inst(cy(7, 7, 20, 14), mat(0xffffff, 0.6, 0.4), free_spots(M.barrels, 10).map(func(q): return {"x": q.x, "z": q.z, "y": 10.0, "ry": rnd(0, 3), "c": pick([0x9a4a2a, 0x3d6a7a, 0x6a6a3a, 0xb08a3a])}), true)
+	# Bäume und Felsen auf den Hügeln rund um das Gebiet
+	if terrain:
+		var ot := []
+		var orc := []
+		var n_out := 260 if hi else 110
+		for i in n_out * 4:
+			if ot.size() >= n_out:
+				break
+			var x := rnd(-1500, W + 1500)
+			var z := rnd(-1500, W + 1500)
+			var d := _out(x, z)
+			if d < 90 or d > 1400:
+				continue
+			if randf() < 0.3:
+				orc.append({"x": x, "z": z, "y": 2.0, "s": rnd(1.2, 3.5), "sy": rnd(0.5, 1.0), "ry": rnd(0, 3), "c": pick([0x8a8578, 0x9b9484, 0x777168])})
+			else:
+				ot.append({"x": x, "z": z})
+		var half_o := ot.size() / 2
+		inst(cy(3, 5, 40, 6), mat(0x5a4631), ot.map(func(q): return {"x": q.x, "z": q.z, "y": 20.0}), hi)
+		inst(flat(cy(0, 16, 110, 8)), mat(0xffffff, 1.0), ot.slice(0, half_o).map(func(q): return {"x": q.x, "z": q.z, "y": 85.0, "s": rnd(0.8, 1.4), "c": pick([0x3f5228, 0x4a5e2e])}), hi)
+		inst(flat(sph(34, 8, 5)), mat(0xffffff, 1.0), ot.slice(half_o).map(func(q):
+			var s := rnd(0.8, 1.4)
+			return {"x": q.x, "z": q.z, "y": 62.0, "s": s, "sy": s * rnd(0.7, 0.9), "c": pick([0x5c6d33, 0x6b7a3c, 0x748040])}), hi)
+		inst(flat(sph(12, 6, 3)), mat(0xffffff, 0.95), orc, hi)
 	# Kisten
 	G.lid = bx(32, 4, 24)
 	G.cb = bx(30, 18, 22)
@@ -1951,10 +2106,11 @@ func _build3d() -> void:
 	var metal := mat(0x77736b, 0.45, 0.6)
 	var frame := mat(0xd8d2c4, 0.5, 0.3)
 	for L in lifts:
+		var gn := _gnode(minf(gh(L.x, L.y), gh(L.x + 50, L.y + 50)) - 2)
 		L.mat = StandardMaterial3D.new()
 		L.mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		L.mat.albedo_color = Data.hexcol(0x6b655a)
-		var ring := addm(tor(67, 3, 56, 4), L.mat, L.x, 1.2, L.y, null, false)
+		var ring := addm(tor(67, 3, 56, 4), L.mat, L.x, 1.2, L.y, gn, false)
 		ring.scale = Vector3(1, 0.2, 1)
 		L.bm = StandardMaterial3D.new()
 		L.bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1964,29 +2120,30 @@ func _build3d() -> void:
 		L.bm.disable_fog = true
 		L.bm.no_depth_test = false
 		L.bm.albedo_color = Color(Data.hexcol(0x6b655a), 0.18)
-		addm(cy(4, 30, 900, 16, false), L.bm, L.x, 450, L.y, null, false)
+		addm(cy(4, 30, 900, 16, false), L.bm, L.x, 450, L.y, gn, false)
 		L.bc = glow(0x6b655a, 2.0)
 		if L.t == "luke":
-			addm(cy(32, 34, 6, 28), metal, L.x, 3, L.y)
-			addm(cy(22, 22, 7, 20), frame, L.x, 4, L.y)
-			addm(sph(5, 12, 8), L.bc, L.x + 28, 12, L.y, null, false)
-			_label(L.n, Vector3(L.x, 70, L.y))
+			addm(cy(32, 34, 6, 28), metal, L.x, 3, L.y, gn)
+			addm(cy(22, 22, 7, 20), frame, L.x, 4, L.y, gn)
+			addm(sph(5, 12, 8), L.bc, L.x + 28, 12, L.y, gn, false)
+			_label(L.n, Vector3(L.x, 70 + gn.position.y, L.y))
 		else:
-			addm(cy(54, 58, 8, 32), metal, L.x, 4, L.y)
+			addm(cy(54, 58, 8, 32), metal, L.x, 4, L.y, gn)
 			for q in [[-44, -44], [44, -44], [-44, 44], [44, 44]]:
-				addm(bx(7, 130, 7), frame, L.x + q[0], 65, L.y + q[1])
+				addm(bx(7, 130, 7), frame, L.x + q[0], 65, L.y + q[1], gn)
 			for q in [[0, -44, 95, 6], [0, 44, 95, 6], [-44, 0, 6, 95], [44, 0, 6, 95]]:
-				addm(bx(q[2], 7, q[3]), frame, L.x + q[0], 130, L.y + q[1])
-			addm(bx(14, 10, 14), dark, L.x + 44, 138, L.y + 44)
-			addm(sph(8, 14, 10), L.bc, L.x, 140, L.y, null, false)
-			_label(L.n, Vector3(L.x, 175, L.y))
+				addm(bx(q[2], 7, q[3]), frame, L.x + q[0], 130, L.y + q[1], gn)
+			addm(bx(14, 10, 14), dark, L.x + 44, 138, L.y + 44, gn)
+			addm(sph(8, 14, 10), L.bc, L.x, 140, L.y, gn, false)
+			_label(L.n, Vector3(L.x, 175 + gn.position.y, L.y))
 	# Generator
 	gm = glow(0x2a2a2a, 1.0)
+	var gg := _gnode(gh(gen.x, gen.y) - 2)
 	var gb := mat(0x8b8f87, 0.5, 0.5)
-	addm(bx(52, 40, 40), gb, gen.x, 20, gen.y)
-	addm(bx(20, 12, 2), gm, gen.x, 26, gen.y + 21, null, false)
-	addm(cy(4, 4, 60, 8), dark, gen.x + 18, 60, gen.y - 12)
-	addm(bx(54, 4, 42), mat(0xc8a032), gen.x, 4, gen.y)
+	addm(bx(52, 40, 40), gb, gen.x, 20, gen.y, gg)
+	addm(bx(20, 12, 2), gm, gen.x, 26, gen.y + 21, gg, false)
+	addm(cy(4, 4, 60, 8), dark, gen.x + 18, 60, gen.y - 12, gg)
+	addm(bx(54, 4, 42), mat(0xc8a032), gen.x, 4, gen.y, gg)
 	_build_player()
 	# Kugeln und Funken
 	_bm_tr = bx(1.6, 1.6, 26)
@@ -2083,7 +2240,7 @@ func _build_gun() -> void:
 
 func _crate_mesh(c: Crate) -> void:
 	var g := Node3D.new()
-	g.position = Vector3(c.x, 0, c.y)
+	g.position = Vector3(c.x, gh(c.x, c.y), c.y)
 	g.rotation.y = rnd(0, 3)
 	world.add_child(g)
 	if c.sack:
@@ -2194,7 +2351,7 @@ func spark(x: float, z: float, col: int, n := 6, y := 26.0) -> void:
 		pt.node.mesh = _bm_sp
 		pt.node.material_override = _sp_m[col]
 		pt.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pt.node.position = Vector3(x, y, z)
+		pt.node.position = Vector3(x, y + gh(x, z), z)
 		world.add_child(pt.node)
 		pt.vx = rnd(-120, 120); pt.vy = rnd(40, 200); pt.vz = rnd(-120, 120); pt.life = rnd(0.25, 0.5)
 		parts.append(pt)
@@ -2211,8 +2368,10 @@ func _draw3d(dt: float) -> void:
 	var sa := sin(p.ang)
 	var rc := rig_c()
 	var vs := get_viewport().get_visible_rect().size
-	cam.position = rc.cam
-	var tgt: Vector3 = rc.pv + rc.dir * 200.0
+	var gp := gh(p.x, p.y)
+	cam.position = rc.cam + Vector3(0, gp, 0)
+	cam.position.y = maxf(cam.position.y, gh(cam.position.x, cam.position.z) + 6.0)
+	var tgt: Vector3 = rc.pv + rc.dir * 200.0 + Vector3(0, gp, 0)
 	if not cam.position.is_equal_approx(tgt):
 		cam.look_at(tgt, Vector3.UP)
 	var fv: float = (78.0 if vs.x < vs.y else 62.0) * (1 - cur_w().zoom * ads) * (1 + 0.08 * sp2)
@@ -2234,7 +2393,7 @@ func _draw3d(dt: float) -> void:
 		var v := 0.0 if (paused or ne == null or over) else 0.14 * pow(maxf(0, 1 - nd / 480), 2)
 		hum.volume_db = linear_to_db(maxf(0.0001, v / 0.14 * 0.5))
 		if ne:
-			hum.global_position = Vector3(ne.x, ne.h, ne.y)
+			hum.global_position = Vector3(ne.x, ne.h + gh(ne.x, ne.y), ne.y)
 	# Spielfigur
 	var mvd := hyp(p.x - lpx, p.y - lpy)
 	var fx2 := (p.x - lpx) * ca + (p.y - lpy) * sa
@@ -2244,7 +2403,7 @@ func _draw3d(dt: float) -> void:
 	cr += ((1.0 if p.crouch else 0.0) - cr) * minf(1, dt * 8)
 	pv_speed += ((mvd / maxf(dt, 0.001)) - pv_speed) * minf(1, dt * 12)
 	prun.update(pv_speed, fx2, spr, cr, 0.0 if spr else 1.0, dt)
-	pm.position = Vector3(p.x, 0, p.y)
+	pm.position = Vector3(p.x, gp, p.y)
 	pm.rotation.y = -p.ang
 	prun.set_hit(p.hit > 0)
 	post.material.set_shader_parameter("hurt", clampf(dmg_f * 2.2 + (0.25 if p.hp / p.mx < 0.3 else 0.0), 0.0, 1.0))
@@ -2283,12 +2442,12 @@ func _draw3d(dt: float) -> void:
 			_enemy_mesh(e)
 		var hunt := e.st == "hunt"
 		if e.t == "w":
-			e.node.position = Vector3(e.x, 44, e.y)
+			e.node.position = Vector3(e.x, 44 + gh(e.x, e.y), e.y)
 			var ph2 := t * 7
 			for l in e.legs:
 				l.rotation.z = sin(ph2 + float(l.get_meta("ph"))) * 0.35
 		else:
-			e.node.position = Vector3(e.x, e.h + sin(t * 3 + e.x * 0.01) * 3, e.y)
+			e.node.position = Vector3(e.x, e.h + sin(t * 3 + e.x * 0.01) * 3 + gh(e.x, e.y), e.y)
 			for r in e.rot:
 				r.rotation.y += dt * 40
 			e.node.rotation.z = -0.12 if hunt else 0.0
@@ -2313,7 +2472,7 @@ func _draw3d(dt: float) -> void:
 		h.wk += ((mvh / maxf(dt, 0.001)) - h.wk) * minf(1, dt * 10)
 		var armed := h.st == "hunt" or h.arc != null or (h.rev and h.disp == "freund")
 		h.run.update(h.wk, hf, false, 0.0, 1.0 if armed else 0.35, dt)
-		h.node.position = Vector3(h.x, 0, h.y)
+		h.node.position = Vector3(h.x, gh(h.x, h.y), h.y)
 		h.node.rotation.y = -h.fa
 		h.run.set_hit(h.hit > 0)
 		var key := h.disp if h.rev else "?"
@@ -2321,7 +2480,7 @@ func _draw3d(dt: float) -> void:
 			h.lk = key
 			h.lab.text = _name_txt(h)
 			h.lab.modulate = (Color("#5fe08a") if h.disp == "freund" else Color("#ff5a4d")) if h.rev else Color("#d8d2c4")
-		h.lab.position = Vector3(h.x, 66, h.y)
+		h.lab.position = Vector3(h.x, 66 + gh(h.x, h.y), h.y)
 		h.lab.visible = dist_p(h) < 520
 	# Geschosse
 	for b in bul:
@@ -2331,7 +2490,7 @@ func _draw3d(dt: float) -> void:
 			b.node.material_override = _m_tr if b.mine else _m_eb
 			b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world.add_child(b.node)
-		b.node.position = Vector3(b.x, b.h, b.y)
+		b.node.position = Vector3(b.x, b.h + gh(b.x, b.y), b.y)
 		if b.mine:
 			var v := Vector3(b.vx, b.vh, b.vy)
 			if absf(v.normalized().y) < 0.98:
@@ -2348,7 +2507,7 @@ func _draw3d(dt: float) -> void:
 
 ## 3D-Punkt auf den Bildschirm (für das HUD)
 func proj(x: float, y: float, z: float) -> Dictionary:
-	var v := Vector3(x, y, z)
+	var v := Vector3(x, y + gh(x, z), z)
 	if cam.is_position_behind(v):
 		return {"ok": false}
 	var s := cam.unproject_position(v)

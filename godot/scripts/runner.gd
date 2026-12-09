@@ -119,16 +119,16 @@ func _build_tree() -> void:
 	move.min_space = 0
 	move.max_space = 3
 	move.sync = true
-	move.add_blend_point(_anim("Idle"), 0)
-	move.add_blend_point(_anim("Walk"), 1)
-	move.add_blend_point(_anim("Jog_Fwd"), 2)
-	move.add_blend_point(_anim("Sprint"), 3)
+	move.add_blend_point(_anim("Idle"), 0, -1, "Idle")
+	move.add_blend_point(_anim("Walk"), 1, -1, "Walk")
+	move.add_blend_point(_anim("Jog_Fwd"), 2, -1, "Jog_Fwd")
+	move.add_blend_point(_anim("Sprint"), 3, -1, "Sprint")
 	bt.add_node("move", move)
 	var cmove := AnimationNodeBlendSpace1D.new()
 	cmove.min_space = 0
 	cmove.max_space = 1
-	cmove.add_blend_point(_anim("Crouch_Idle"), 0)
-	cmove.add_blend_point(_anim("Crouch_Fwd"), 1)
+	cmove.add_blend_point(_anim("Crouch_Idle"), 0, -1, "Crouch_Idle")
+	cmove.add_blend_point(_anim("Crouch_Fwd"), 1, -1, "Crouch_Fwd")
 	bt.add_node("cmove", cmove)
 	bt.add_node("ms", AnimationNodeTimeScale.new())
 	bt.add_node("cs", AnimationNodeTimeScale.new())

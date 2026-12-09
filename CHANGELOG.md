@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90010
+- Godot-Fassung: Gelände mit Terrain3D – Wellen im Spielfeld, Hügel- und Bergkranz je Gebiet, Fels an Hängen, Bäume und Felsen auf den Hügeln, alle Objekte und Figuren stehen auf dem Boden
+
 ## 0.90009
 - Godot-Fassung: Spielfigur und andere Läufer sind jetzt echte, animierte Menschen (Quaternius Universal Base Characters und Universal Animation Library) mit Kleidung, Helm, Rucksack und Waffe in der Hand; Mann und Frau; Animationen für Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
 
