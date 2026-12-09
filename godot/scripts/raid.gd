@@ -1,0 +1,2394 @@
+extends Node3D
+## Ein Raid: 3D-Welt, Ernter, andere Läufer, Waffen, Ausgänge.
+## Logik 1:1 aus der Web-Fassung (index.html) übernommen.
+## Koordinaten: x/y = Boden (y entspricht Godot-z), h = Höhe.
+
+signal ended(ok: bool, title: String, txt: String)
+signal pause_req(on: bool)
+
+const W := 2200.0
+const TS := {"langsam": 0.7, "normal": 1.0, "schnell": 1.45}
+
+# ---------- Datentypen ----------
+class Wall:
+	var x := 0.0
+	var y := 0.0
+	var w := 0.0
+	var h := 0.0
+	var hgt := 0.0
+	var car := false
+	var wagon := false
+	var mast := false
+
+class Crate:
+	var x := 0.0
+	var y := 0.0
+	var rare := false
+	var open := false
+	var prog := 0.0
+	var sack := false
+	var bag := {}
+	var node: Node3D
+	var lid: MeshInstance3D
+	var st: MeshInstance3D
+	var done := false
+
+class Lift:
+	var n := ""
+	var t := ""
+	var x := 0.0
+	var y := 0.0
+	var prog := 0.0
+	var at := 0.0
+	var on := false
+	var mat: StandardMaterial3D
+	var bm: StandardMaterial3D
+	var bc: StandardMaterial3D
+
+class Ent:
+	var x := 0.0
+	var y := 0.0
+	var h := 0.0
+	var t := "d"
+	var hp := 0.0
+	var mx := 0.0
+	var r := 16.0
+	var st := "patrol"
+	var aw := 0.0
+	var vis := 0.0
+	var fa := 0.0
+	var lx := 0.0
+	var ly := 0.0
+	var cd := 0.0
+	var alert := 0.0
+	var tx := 0.0
+	var ty := 0.0
+	var spd := 0.0
+	var vx := 0.0
+	var vy := 0.0
+	var th := 0.0
+	var see_t := 0.0
+	var lost := 0.0
+	var s_t := 0.0
+	var ot := 0.0
+	var ht := 0.0
+	var htg: Ent = null
+	var mark := 0.0
+	var node: Node3D
+	var em: StandardMaterial3D
+	var cone_m: StandardMaterial3D
+	var legs: Array = []
+	var rot: Array = []
+	# Läufer
+	var disp := ""
+	var n := ""
+	var w := "ar"
+	var rev := false
+	var bag := {}
+	var vi := 0
+	var vp := 0.0
+	var vr := 0.0
+	var cl: Array = []
+	var side := 1.0
+	var scan := 0.0
+	var arc: Ent = null
+	var hit := 0.0
+	var str_t := 0.0
+	var strv := 1.0
+	var c: Crate = null
+	var lt := 0.0
+	var has_w := false
+	var wx := 0.0
+	var wy := 0.0
+	var bc := 0
+	var say_t := 0
+	var lab: Label3D
+	var jm: StandardMaterial3D
+	var px := 0.0
+	var py := 0.0
+	var wk := 0.0
+	var lk := ""
+
+class Bul:
+	var x := 0.0
+	var y := 0.0
+	var h := 0.0
+	var vx := 0.0
+	var vy := 0.0
+	var vh := 0.0
+	var dmg := 0.0
+	var mine := false
+	var life := 1.4
+	var team := "a"
+	var ox := 0.0
+	var oz := 0.0
+	var src: Ent = null
+	var node: MeshInstance3D
+
+class Part:
+	var node: MeshInstance3D
+	var vx := 0.0
+	var vy := 0.0
+	var vz := 0.0
+	var life := 0.0
+
+class Player:
+	var x := 0.0
+	var y := 0.0
+	var pitch := -0.08
+	var ang := 0.0
+	var hp := 100.0
+	var mx := 100.0
+	var spd := 165.0
+	var dm := 1.0
+	var hit := 0.0
+	var crouch := false
+
+# ---------- Zustand ----------
+var M: Dictionary
+var p := Player.new()
+var t := 0.0
+var sta_max := 100.0
+var sta := 100.0
+var sta_d := 0.0
+var exh := false
+var spr_t := false
+var spr := false
+var slots: Array = []
+var cur := 0
+var ammo := {}
+var rel_t := 0.0
+var shake := 0.0
+var beep := 0.0
+var ads := 0.0
+var ads_t := false
+var ads_prev := false
+var ads_t0 := 0.0
+var heals := 5
+var heal_t := 0.0
+var walls: Array[Wall] = []
+var crates: Array[Crate] = []
+var en: Array[Ent] = []
+var hu: Array[Ent] = []
+var bul: Array[Bul] = []
+var fxl: Array = []
+var parts: Array[Part] = []
+var lifts: Array[Lift] = []
+var gen := {"x": 1100.0, "y": 1100.0, "prog": 0.0}
+var pouch := {"s": 0, "e": 0, "k": 0}
+var has_key := false
+var found_key := false
+var used_key := false
+var cd := 0.0
+var alarm := 0.0
+var rein := 0.0
+var over := false
+var paused := false
+var at: Lift = null
+var exit_l := ""
+var kills := 0
+var pk := 0
+var stl := 0
+var aa_t: Ent = null
+var aim_lock := false
+var tap_fire := false
+var tap_at := 0
+var bushes: Array = []
+var dmg_list: Array = []
+var dmg_f := 0.0
+var hm := 0.0
+var hm_k := 0.0
+var flash := 0.0
+var cr := 0.0
+var sp2 := 0.0
+var mov := 0.0
+var walk := 0.0
+var lpx := 0.0
+var lpy := 0.0
+var br_t := 0.0
+var step_t := 0.0
+var say_t := 0
+var src_now: Ent = null
+var g_on := false
+var quit_arm := 0
+var unpause_t := 0.0
+var _fired_frame := false
+
+# Eingabe
+var mouse_d := Vector2.ZERO
+var mouse_down := false
+var mouse_ads := false
+var mv = null   ## Touch links (Laufen)
+var am = null   ## Touch rechts (Umsehen)
+
+# 3D
+var cam: Camera3D
+var sun: DirectionalLight3D
+var env: Environment
+var world: Node3D
+var pm: Node3D
+var pmat: StandardMaterial3D
+var rig := {}
+var mf: MeshInstance3D
+var pl: OmniLight3D
+var mast_l: StandardMaterial3D
+var gm: StandardMaterial3D
+var hum: AudioStreamPlayer3D
+var hud: Control
+var hi := true
+var _mats := {}
+var _bm_tr: BoxMesh
+var _bm_eb: SphereMesh
+var _bm_sp: BoxMesh
+var _m_tr: StandardMaterial3D
+var _m_eb: StandardMaterial3D
+var _sp_m := {}
+var G := {}
+
+# ---------- Hilfen ----------
+static func rnd(a: float, b: float) -> float:
+	return randf_range(a, b)
+
+static func ri(a: int, b: int) -> int:
+	return randi_range(a, b)
+
+static func hyp(a: float, b: float) -> float:
+	return sqrt(a * a + b * b)
+
+static func hyp3(a: float, b: float, c: float) -> float:
+	return sqrt(a * a + b * b + c * c)
+
+static func wrapa(a: float) -> float:
+	return atan2(sin(a), cos(a))
+
+func dist_p(o) -> float:
+	return hyp(o.x - p.x, o.y - p.y)
+
+static func pick(a: Array):
+	return a[randi_range(0, a.size() - 1)]
+
+func now_ms() -> int:
+	return Time.get_ticks_msec()
+
+func cur_w() -> Dictionary:
+	return Data.WP[slots[cur]]
+
+func touch_ui() -> bool:
+	return Data.touch_dev and not Sfx.pad_on
+
+# ---------- Aufbau ----------
+func _ready() -> void:
+	M = Data.MAPS[int(Data.S.map)]
+	hi = Data.quality() == "hoch"
+	_setup()
+	_build3d()
+	hud = preload("res://scripts/raid_hud.gd").new()
+	hud.raid = self
+	var cl := CanvasLayer.new()
+	cl.layer = 2
+	add_child(cl)
+	hud.theme = UI.theme
+	cl.add_child(hud)
+	for id in slots:
+		ammo[id] = Data.WP[id].mag
+	hum = AudioStreamPlayer3D.new()
+	hum.stream = Sfx.streams.get("hum")
+	hum.unit_size = 400.0
+	hum.max_distance = 600.0
+	hum.volume_db = -80
+	add_child(hum)
+	if Data.S.snd and hum.stream:
+		hum.play()
+
+func _setup() -> void:
+	var S := Data.S
+	var L := Data.r_lvl()
+	var cs := [Vector2(260, 260), Vector2(1940, 260), Vector2(260, 1940), Vector2(1940, 1940)]
+	cs.shuffle()
+	var sp: Vector2 = cs[0]
+	var rest := cs.slice(1)
+	rest.sort_custom(func(a, b): return a.distance_to(sp) > b.distance_to(sp))
+	var mids := [Vector2(1100, 200), Vector2(1100, 2000), Vector2(200, 1100), Vector2(2000, 1100)]
+	mids.sort_custom(func(a, b): return a.distance_to(sp) > b.distance_to(sp))
+	var defs := [["A", "offen", rest[0]], ["B", "zeit", rest[1]], ["C", "strom", rest[2]], ["Luke", "luke", mids[ri(0, 1)]]]
+	for d in defs:
+		var l := Lift.new()
+		l.n = d[0]
+		l.t = d[1]
+		l.x = d[2].x
+		l.y = d[2].y
+		l.at = 75.0
+		lifts.append(l)
+	var keep := [sp, Vector2(gen.x, gen.y)]
+	for l in lifts:
+		keep.append(Vector2(l.x, l.y))
+	sta_max = 100.0 + (L - 1) * Data.LV_ST
+	sta = sta_max
+	for s in S.load:
+		if s != null:
+			slots.append(s)
+	if slots.is_empty():
+		slots = ["ar"]
+	has_key = S.key > 0
+	rein = M.rein
+	p.x = sp.x
+	p.y = sp.y
+	p.ang = atan2(W / 2 - sp.y, W / 2 - sp.x)
+	p.mx = 100.0 + S.lv.panzer * 25 + (L - 1) * Data.LV_HP
+	p.hp = p.mx
+	p.spd = 165.0 + S.lv.tempo * 16
+	p.dm = 1.0 + S.lv.waffe * 0.15
+	var B: Dictionary = M.b
+	if M.get("mast", false):
+		var mw := Wall.new()
+		mw.x = 1290; mw.y = 1080; mw.w = 40; mw.h = 40; mw.hgt = 520; mw.mast = true
+		walls.append(mw)
+	var nb := 0
+	for i in 1500:
+		if nb >= B.n:
+			break
+		var w := Wall.new()
+		w.x = rnd(60, W - 60 - B.w[1]); w.y = rnd(60, W - 60 - B.h[1])
+		w.w = rnd(B.w[0], B.w[1]); w.h = rnd(B.h[0], B.h[1]); w.hgt = rnd(B.hgt[0], B.hgt[1])
+		var bad := false
+		for k in keep:
+			if k.x > w.x - 140 and k.x < w.x + w.w + 140 and k.y > w.y - 140 and k.y < w.y + w.h + 140:
+				bad = true
+				break
+		if bad:
+			continue
+		var gap: float = B.gap
+		for o in walls:
+			if w.x < o.x + o.w + gap and w.x + w.w + gap > o.x and w.y < o.y + o.h + gap and w.y + w.h + gap > o.y:
+				bad = true
+				break
+		if bad:
+			continue
+		walls.append(w)
+		nb += 1
+	_place_cars(M.get("wagons", 0), 600, true)
+	_place_cars(M.cars, 300, false)
+	for i in M.crates:
+		var q := spot(160, sp)
+		var c := Crate.new()
+		c.x = q.x
+		c.y = q.y
+		c.rare = i < M.rare
+		crates.append(c)
+	for i in M.dr + M.wk:
+		var q := spot(520, sp)
+		en.append(mk(q, "w" if i < M.wk else "d"))
+	_spawn_humans(sp)
+
+func _place_cars(count: int, tries: int, wagon: bool) -> void:
+	var n := 0
+	for i in tries:
+		if n >= count:
+			break
+		var v := randf() < 0.5
+		var w := Wall.new()
+		w.car = true
+		w.wagon = wagon
+		if wagon:
+			w.x = rnd(80, W - 200); w.y = rnd(80, W - 200)
+			w.w = 34.0 if v else 124.0; w.h = 124.0 if v else 34.0; w.hgt = 46
+		else:
+			w.x = rnd(80, W - 140); w.y = rnd(80, W - 140)
+			w.w = 28.0 if v else 62.0; w.h = 62.0 if v else 28.0; w.hgt = 32
+		var mind := 170.0 if wagon else 150.0
+		var gap := 50.0 if wagon else 40.0
+		var bad := hyp(w.x - p.x, w.y - p.y) < mind or hyp(w.x - gen.x, w.y - gen.y) < mind
+		for l in lifts:
+			if hyp(w.x - l.x, w.y - l.y) < mind:
+				bad = true
+		if bad:
+			continue
+		for o in walls:
+			if w.x < o.x + o.w + gap and w.x + w.w + gap > o.x and w.y < o.y + o.h + gap and w.y + w.h + gap > o.y:
+				bad = true
+				break
+		if bad:
+			continue
+		walls.append(w)
+		n += 1
+
+func mk(q: Vector2, ty: String) -> Ent:
+	var dh: Array = M.get("droneH", [70, 140])
+	var e := Ent.new()
+	e.t = ty
+	e.fa = rnd(0, 6.28)
+	e.x = q.x; e.y = q.y; e.lx = q.x; e.ly = q.y; e.tx = q.x; e.ty = q.y
+	e.h = 44.0 if ty == "w" else rnd(dh[0], dh[1])
+	e.th = rnd(dh[0], dh[1])
+	e.hp = 130.0 if ty == "w" else 32.0
+	e.mx = e.hp
+	e.cd = rnd(0.5, 1.5)
+	e.spd = 60.0 if ty == "w" else 95.0
+	e.r = 26.0 if ty == "w" else 16.0
+	return e
+
+func _spawn_humans(sp: Vector2) -> void:
+	var n: int = [3, 4, 4, 5, 5, 6][int(Data.S.map)]
+	var names := Data.NAMES.duplicate()
+	names.shuffle()
+	for i in n:
+		var q := spot(550, sp)
+		var o: Array = pick(Data.OUTFIT)
+		var h := Ent.new()
+		h.x = q.x; h.y = q.y; h.lx = q.x; h.ly = q.y
+		h.h = 48; h.hp = 90; h.mx = 90; h.t = "h"; h.r = 13
+		h.disp = "feind" if randf() < 0.5 else "freund"
+		h.n = names[i]
+		h.w = pick(["ar", "smg", "sg"])
+		h.fa = rnd(0, 6.28)
+		h.bag = {"s": ri(2, 6), "e": ri(0, 3), "k": ri(0, 1)}
+		h.vi = ri(0, 20); h.vp = rnd(-0.12, 0.12); h.vr = rnd(-0.08, 0.12)
+		h.cl = [o[0], o[1], o[2], pick([0xc69c7d, 0x8d5a3b, 0xe0b896, 0x6b4428]), pick([0x6a5a3e, 0x4a5032, 0x5a4a3a])]
+		h.side = -1.0 if randf() < 0.5 else 1.0
+		hu.append(h)
+
+# ---------- Kollision ----------
+func in_wall(x: float, y: float, r: float) -> bool:
+	for w in walls:
+		if x > w.x - r and x < w.x + w.w + r and y > w.y - r and y < w.y + w.h + r:
+			return true
+	return false
+
+func blocked(x: float, z: float, h: float, r: float) -> bool:
+	for w in walls:
+		if x > w.x - r and x < w.x + w.w + r and z > w.y - r and z < w.y + w.h + r and h < w.hgt + r:
+			return true
+	return false
+
+func push_o(o, r: float, h := -1.0) -> void:
+	for w in walls:
+		if h >= 0 and h > w.hgt + r + 6:
+			continue
+		var qx: float = clampf(o.x, w.x, w.x + w.w)
+		var qy: float = clampf(o.y, w.y, w.y + w.h)
+		var dx: float = o.x - qx
+		var dy: float = o.y - qy
+		var d := hyp(dx, dy)
+		if d < r:
+			if d == 0:
+				dx = 0; dy = -1; d = 1
+			o.x += dx / d * (r - d)
+			o.y += dy / d * (r - d)
+	o.x = clampf(o.x, r, W - r)
+	o.y = clampf(o.y, r, W - r)
+
+func spot(min_d: float, from = null) -> Vector2:
+	for i in 300:
+		var q := Vector2(rnd(80, W - 80), rnd(80, W - 80))
+		if not in_wall(q.x, q.y, 30) and (from == null or q.distance_to(from) > min_d):
+			return q
+	return Vector2(W / 2, W / 2)
+
+func in_bush(x: float, y: float) -> bool:
+	for b in bushes:
+		if hyp(b.x - x, b.y - y) < b.r:
+			return true
+	return false
+
+func los(ax: float, az: float, ah: float, bx: float, bz: float, bh: float) -> bool:
+	var n := int(ceil(hyp(bx - ax, bz - az) / 22.0))
+	for i in range(1, n):
+		var k := float(i) / n
+		if blocked(ax + (bx - ax) * k, az + (bz - az) * k, ah + (bh - ah) * k, 0):
+			return false
+	return true
+
+func value() -> int:
+	return Data.value(pouch)
+
+func need(L: Lift) -> float:
+	return 1.0 if L.t == "luke" else 3.0 + minf(9.0, value() / 12.0)
+
+func avail(L: Lift) -> bool:
+	return L.t == "offen" or (L.t == "zeit" and t >= L.at) or (L.t == "strom" and L.on) or (L.t == "luke" and has_key)
+
+func lock_txt(L: Lift) -> String:
+	match L.t:
+		"zeit": return "Öffnet in %d s" % ceili(L.at - t)
+		"strom": return "Kein Strom · Generator in der Mitte"
+		"luke": return "Schlüssel nötig"
+	return ""
+
+func strom() -> Lift:
+	for l in lifts:
+		if l.t == "strom":
+			return l
+	return null
+
+# ---------- Ereignisse ----------
+func fx(x: float, y: float, txt: String, col: String) -> void:
+	fxl.append({"x": x, "y": y, "txt": txt, "col": Color(col), "life": 1.4})
+
+func loot(c: Crate) -> void:
+	var LM: float = M.loot
+	var g: Dictionary
+	if not c.bag.is_empty():
+		g = c.bag.duplicate()
+	else:
+		g = {"s": roundi((ri(4, 8) if c.rare else ri(2, 5)) * LM), "e": roundi((ri(2, 4) if c.rare else ri(0, 2)) * LM),
+			"k": roundi(ri(1, 2) * LM) if c.rare else (1 if randf() < 0.12 * LM else 0)}
+	var zc := Data.cost(Data.S.lv[Data.S.ziel])
+	var y := c.y
+	for k in Data.MAT:
+		if g[k]:
+			pouch[k] += g[k]
+			var want: bool = Data.S.mat[k] + pouch[k] - g[k] < zc[k]
+			fx(c.x, y, "+%d %s%s" % [g[k], Data.MN[k], " ★" if want else ""], "#3fd0b8" if want else "#efe8da")
+			y -= 20
+	if c.rare and not has_key and randf() < 0.35:
+		has_key = true
+		found_key = true
+		fx(c.x, y, "Notluken-Schlüssel!", "#f2c94c")
+
+func shoot3(x: float, z: float, h: float, tx: float, tz: float, th: float, spd: float, dmg: float, mine: bool, life := 1.4, tm := "") -> void:
+	var b := Bul.new()
+	var dx := tx - x
+	var dz := tz - z
+	var dh := th - h
+	var l := hyp3(dx, dz, dh)
+	if l == 0:
+		l = 1
+	b.x = x; b.y = z; b.h = h
+	b.vx = dx / l * spd; b.vy = dz / l * spd; b.vh = dh / l * spd
+	b.dmg = dmg; b.mine = mine; b.life = life
+	b.team = tm if tm != "" else ("p" if mine else "a")
+	b.ox = x; b.oz = z
+	b.src = src_now
+	bul.append(b)
+
+func shoot_at(e: Ent, tg, side: float, spd: float, dmg: float) -> void:
+	src_now = e
+	var d: float = maxf(1.0, hyp(tg.x - e.x, tg.y - e.y))
+	var px: float = -(tg.y - e.y) / d
+	var py: float = (tg.x - e.x) / d
+	shoot3(e.x, e.y, e.h, tg.x + px * side + rnd(-12, 12), tg.y + py * side + rnd(-12, 12), 30 + rnd(-8, 8), spd, dmg, false)
+	src_now = null
+
+func team(h: Ent) -> String:
+	return "p" if h.disp == "freund" else "x"
+
+func fire_h(h: Ent, tx: float, ty: float, th: float) -> void:
+	src_now = h
+	var wp: Dictionary = Data.HW[h.w]
+	h.bc += 1
+	h.cd = wp.rate
+	if h.bc >= wp.burst:
+		h.bc = 0
+		h.cd = wp.pause + rnd(0, 0.5)
+	var a := atan2(ty - h.y, tx - h.x)
+	var x0 := h.x + cos(a) * 20
+	var z0 := h.y + sin(a) * 20
+	var dd := hyp(tx - x0, ty - z0)
+	var off: float = dd * wp.spr + 8
+	for i in wp.pel:
+		shoot3(x0, z0, 36, tx + rnd(-off, off), ty + rnd(-off, off), th + rnd(-off, off) * 0.4, 820, wp.dmg, false, 1.2, team(h))
+	Sfx.play_at(self, "npc_shot", Vector3(h.x, 40, h.y), 0.9)
+	src_now = null
+
+func human_die(h: Ent, by_p: bool) -> void:
+	spark(h.x, h.y, 0xff4a2a, 14, 30)
+	Sfx.play_at(self, "hurt", Vector3(h.x, 40, h.y))
+	var c := Crate.new()
+	c.x = h.x; c.y = h.y; c.rare = true; c.sack = true
+	c.bag = {"s": h.bag.s + ri(2, 4), "e": h.bag.e + ri(1, 2), "k": h.bag.k}
+	crates.append(c)
+	if h.disp == "freund":
+		fx(h.x, h.y, "%s ist gefallen" % h.n, "#aaa2c2")
+		if h.rev:
+			say(h, "Lauf weiter, Läufer. Ohne mich.", true)
+	elif by_p:
+		pk += 1
+		fx(h.x, h.y, "%s besiegt" % h.n, "#ff8a2a")
+
+func say(h: Ent, txt: String, force := false) -> void:
+	if over or not Data.S.snd or Data.S.get("voice", true) == false:
+		return
+	var nw := now_ms()
+	if not force and (nw < say_t or nw < h.say_t):
+		return
+	var d := dist_p(h)
+	if d > 650:
+		return
+	say_t = nw + 2600
+	h.say_t = nw + 7000
+	var fem := Data.FEM.has(h.n)
+	var shout := txt.ends_with("!")
+	var fr := h.disp == "freund"
+	var pitch := clampf((1.12 if fem else 0.88) + h.vp + (0.12 if shout else 0.0) - (0.0 if fr else 0.06) + rnd(-0.05, 0.05), 0.1, 2.0)
+	var rate := minf(1.6, (1.18 if shout else 1.04) + h.vr + rnd(-0.04, 0.06))
+	if shout:
+		Sfx.play("breath")
+	Sfx.speak(txt, fem, h.vi, pitch, rate, maxf(0.3, 1 - d / 650))
+
+func say_fx(h: Ent, txt: String) -> void:
+	var nw := now_ms()
+	if nw < say_t or nw < h.say_t or dist_p(h) > 650:
+		return
+	fx(h.x, h.y, "%s: „%s“" % [h.n, txt], "#5fe08a" if h.disp == "freund" else "#ff8a7a")
+	say(h, txt)
+
+func reveal(h: Ent) -> void:
+	if h.rev:
+		return
+	h.rev = true
+	var fr := h.disp == "freund"
+	var line: String = pick(Data.SAY_F if fr else Data.SAY_X)
+	fx(h.x, h.y, "%s: „%s“" % [h.n, line], "#5fe08a" if fr else "#ff5a4d")
+	say(h, line, true)
+	if fr:
+		var med := heals < 5 and randf() < 0.5
+		if med:
+			heals += 1
+		else:
+			pouch.s += 3
+			pouch.e += 1
+		get_tree().create_timer(1.5).timeout.connect(func():
+			if is_instance_valid(self) and not over:
+				fx(h.x, h.y, "+1 Heilung" if med else "+3 Schrott +1 Elektronik", "#3fd0b8" if med else "#efe8da")
+				Sfx.play("loot")
+				say(h, "Hier, nimm das Medkit!" if med else "Nimm das, ich hab genug Schrott!", true))
+	else:
+		Sfx.play_at(self, "alert", Vector3(h.x, 40, h.y))
+
+func see_p(e: Ent, d: float, PH: float, moving: bool, bush: bool) -> float:
+	if bush and p.crouch and d > 55:
+		return 0.0
+	var rng: float = (380.0 if e.t == "d" else 330.0) * M.get("vis", 1.0) * (0.6 if p.crouch else 1.0) * (0.5 if bush else 1.0) * (1.0 if moving else 0.8)
+	if e.st == "hunt":
+		rng *= 1.5
+	var d3 := hyp(d, e.h - PH)
+	if d3 > rng:
+		return 0.0
+	if e.st != "hunt" and d > 45:
+		var a := absf(wrapa(atan2(p.y - e.y, p.x - e.x) - e.fa))
+		if a > (0.8 if e.t == "d" else 0.62):
+			return 0.0
+	if not los(e.x, e.y, e.h, p.x, p.y, PH):
+		return 0.0
+	return maxf(0.05, 1 - d3 / rng)
+
+func noise_at(r: float) -> void:
+	for h in hu:
+		if h.hp > 0 and h.disp != "freund" and h.st != "hunt" and dist_p(h) < r:
+			h.aw = maxf(h.aw, 0.75); h.lx = p.x; h.ly = p.y; h.st = "search"; h.s_t = 8
+	for e in en:
+		if e.st != "hunt" and dist_p(e) < r:
+			e.aw = maxf(e.aw, 0.75); e.lx = p.x + rnd(-60, 60); e.ly = p.y + rnd(-60, 60); e.st = "search"; e.s_t = 8; e.ot = 0
+
+func crouch() -> void:
+	if not over and not paused:
+		p.crouch = not p.crouch
+
+func heal() -> void:
+	if over or paused:
+		return
+	if heals <= 0:
+		fx(p.x, p.y, "Keine Heilung mehr", "#ff5a4d")
+		return
+	if heal_t > 0:
+		return
+	if p.hp >= p.mx:
+		fx(p.x, p.y, "Volle Gesundheit", "#efe8da")
+		return
+	heals -= 1
+	heal_t = 1.2
+	Sfx.play("heal")
+	fx(p.x, p.y, "+ Heilung", "#3fd0b8")
+	Sfx.rumble(0.25, 0, 150)
+
+func reload() -> void:
+	if rel_t > 0:
+		return
+	var w := cur_w()
+	if ammo[w.id] >= w.mag:
+		return
+	rel_t = w.rel
+	Sfx.play("reload_a")
+	get_tree().create_timer(w.rel * 0.7).timeout.connect(func():
+		if is_instance_valid(self) and not over:
+			Sfx.play("reload_b"))
+
+func swap_w() -> void:
+	if slots.size() < 2 or over or paused:
+		return
+	cur = 1 - cur
+	rel_t = 0
+	cd = 0.35
+	_build_gun()
+	Sfx.play("swap")
+	fx(p.x, p.y, cur_w().n, "#efe8da")
+
+## Kamera hinter der Schulter
+func rig_c() -> Dictionary:
+	var cp := cos(p.pitch)
+	var ca := cos(p.ang)
+	var sa := sin(p.ang)
+	var dir := Vector3(ca * cp, sin(p.pitch), sa * cp)
+	var A := ads
+	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr, p.y + ca * (30 + 12 * A))
+	var mb := 120.0 - 48 * A
+	var bd := mb
+	var d := 14.0
+	while d <= mb:
+		if blocked(pv.x - dir.x * d, pv.z - dir.z * d, pv.y - dir.y * d, 8):
+			bd = maxf(30.0, d - 10)
+			break
+		d += 7
+	return {"dir": dir, "pv": pv, "cam": Vector3(pv.x - dir.x * bd, maxf(8.0, pv.y - dir.y * bd), pv.z - dir.z * bd)}
+
+## Ziele als {x, y, h, r, e}
+func aim_targets() -> Array:
+	var L := []
+	for e in en:
+		if e.hp > 0:
+			L.append({"x": e.x, "y": e.y, "h": e.h, "r": e.r, "e": e})
+	for h in hu:
+		if h.hp > 0 and h.rev and h.disp != "freund":
+			L.append({"x": h.x, "y": h.y, "h": 34.0, "r": 12.0, "e": h})
+	return L
+
+func aim_t(rc: Dictionary) -> Dictionary:
+	var c: Vector3 = rc.cam
+	var d: Vector3 = rc.dir
+	var best = null
+	var bt := 1e9
+	for e in aim_targets():
+		var vx: float = e.x - c.x
+		var vy: float = e.h - c.y
+		var vz: float = e.y - c.z
+		var tt := vx * d.x + vy * d.y + vz * d.z
+		if tt < 30 or tt > 780:
+			continue
+		if hyp3(vx - d.x * tt, vy - d.y * tt, vz - d.z * tt) < (e.r + 8 + tt * 0.045) * (1 - 0.5 * ads) and tt < bt:
+			bt = tt
+			best = e
+	if best:
+		return {"p": Vector3(best.x, best.h, best.y), "lock": true}
+	var tt := 780.0
+	if d.y < -0.01:
+		tt = minf(tt, -c.y / d.y)
+	return {"p": c + d * tt, "lock": false}
+
+func fire_p(w: Dictionary) -> void:
+	var a := aim_t(rig_c())
+	var ap: Vector3 = a.p
+	var ca := cos(p.ang)
+	var sa := sin(p.ang)
+	var L: float = 8 + w.mz
+	var x0 := p.x + ca * L - sa * 2.2
+	var z0 := p.y + sa * L + ca * 2.2
+	var dd := hyp3(ap.x - x0, ap.z - z0, ap.y - 34)
+	var off: float = dd * w.spr * (1 - 0.7 * ads)
+	for i in w.pel:
+		shoot3(x0, z0, 34 - 12 * cr, ap.x + rnd(-off, off), ap.z + rnd(-off, off), ap.y + rnd(-off, off) * 0.7, w.spd, w.dmg * p.dm, true, w.range / w.spd)
+
+# ---------- Eingabe ----------
+func _unhandled_input(e: InputEvent) -> void:
+	if over:
+		return
+	if e is InputEventScreenTouch:
+		_touch(e)
+		return
+	if e is InputEventScreenDrag:
+		for o in [mv, am]:
+			if o and o.id == e.index:
+				o.x = e.position.x
+				o.y = e.position.y
+		return
+	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or mouse_down:
+			mouse_d += e.relative
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and not paused:
+		if e.button_index == MOUSE_BUTTON_RIGHT:
+			mouse_ads = e.pressed
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			mouse_down = e.pressed
+			if e.pressed and not Data.touch_dev and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			swap_w()
+	elif e.is_action_pressed("pause") or e.is_action_pressed("pad_pause"):
+		if e.is_action_pressed("pause") and e is InputEventKey and e.keycode == KEY_ESCAPE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		pause_req.emit(not paused)
+		get_viewport().set_input_as_handled()
+	elif paused or unpause_t > 0:
+		return
+	elif e.is_action_pressed("heal") or e.is_action_pressed("pad_heal"):
+		heal()
+	elif e.is_action_pressed("reload") or e.is_action_pressed("pad_reload"):
+		reload()
+	elif e.is_action_pressed("crouch") or e.is_action_pressed("pad_crouch"):
+		crouch()
+	elif e.is_action_pressed("pad_sprint"):
+		spr_t = not spr_t
+		if spr_t:
+			p.crouch = false
+	elif e.is_action_pressed("pad_swap"):
+		swap_w()
+	elif e.is_action_pressed("slot1") and cur != 0:
+		swap_w()
+	elif e.is_action_pressed("slot2") and cur != 1:
+		swap_w()
+
+func _touch(e: InputEventScreenTouch) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var pos: Vector2 = e.position
+	if e.pressed:
+		if paused:
+			return
+		var o := {"id": e.index, "ox": pos.x, "oy": pos.y, "x": pos.x, "y": pos.y, "lx": pos.x, "ly": pos.y, "t0": now_ms(), "fire": false, "moved": false, "hold": false}
+		if hud.quit_rect().has_point(pos):
+			return
+		if pos.x < vs.x / 2:
+			if mv == null:
+				mv = o
+		elif pos.distance_to(hud.hb()) < 30:
+			heal()
+		elif slots.size() > 1 and pos.distance_to(hud.wb()) < 30:
+			swap_w()
+		elif pos.distance_to(hud.cb()) < 30:
+			crouch()
+		elif am == null:
+			o.fire = hud.show_fire() and pos.distance_to(hud.fbp()) < 44
+			am = o
+	else:
+		if mv and mv.id == e.index:
+			mv = null
+		if am and am.id == e.index:
+			if not am.fire and not am.moved and not am.hold and now_ms() - am.t0 < 260:
+				tap_fire = true
+				tap_at = now_ms()
+			am = null
+
+func _pad() -> Dictionary:
+	if not Sfx.pad_on or Sfx.pad_dev < 0:
+		return {}
+	var d := Sfx.pad_dev
+	var l := _dz(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y), 0.18)
+	var r := _dz(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y), 0.15)
+	var fire := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.3 or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER) or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
+	return {"lx": l.x, "ly": l.y, "rx": signf(r.x) * r.x * r.x * 1.2 + r.x * 0.2, "ry": signf(r.y) * r.y * r.y * 1.1 + r.y * 0.2,
+		"fire": fire, "ads": Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.3}
+
+static func _dz(x: float, y: float, d: float) -> Vector2:
+	var m := hyp(x, y)
+	if m < d:
+		return Vector2.ZERO
+	var k := minf(1.0, (m - d) / (1 - d)) / m
+	return Vector2(x * k, y * k)
+
+# ---------- Spielschleife ----------
+func _process(dt: float) -> void:
+	dt = minf(0.07, dt)
+	unpause_t = maxf(0.0, unpause_t - dt)
+	if over:
+		_draw3d(dt)
+		return
+	if not paused:
+		step(dt)
+	else:
+		unpause_t = 0.15
+	if over:
+		return
+	_draw3d(dt)
+
+func step(dt: float) -> void:
+	t += dt
+	var ix := Input.get_action_strength("right") - Input.get_action_strength("left")
+	var iy := Input.get_action_strength("back") - Input.get_action_strength("fwd")
+	var look := 0.0
+	var pit := 0.0
+	var fire := mouse_down
+	var t_spr := false
+	if mv:
+		var dx: float = mv.x - mv.ox
+		var dy: float = mv.y - mv.oy
+		var l := hyp(dx, dy)
+		if l > 6:
+			var k := minf(1.0, l / 42.0)
+			ix = dx / l * k
+			iy = dy / l * k
+			t_spr = l > 64
+	if am:
+		var ts: float = TS.get(Data.S.get("ts", "normal"), 1.0)
+		look += (am.x - am.lx) * 0.0125 * ts
+		am.lx = am.x
+		pit -= (am.y - am.ly) * 0.009 * ts
+		am.ly = am.y
+		if not am.moved and hyp(am.x - am.ox, am.y - am.oy) > 14:
+			am.moved = true
+		if not am.fire and not am.moved and now_ms() - am.t0 > 170:
+			am.hold = true
+		if am.fire or am.hold:
+			fire = true
+	if touch_ui() and Data.S.af != false and aa_t and hyp(aa_t.x - p.x, aa_t.y - p.y) < 480:
+		fire = true
+	if tap_fire:
+		if cd <= 0:
+			fire = true
+			tap_fire = false
+		if now_ms() - tap_at > 600:
+			tap_fire = false
+	look += mouse_d.x * 0.0035
+	pit -= mouse_d.y * 0.003
+	mouse_d = Vector2.ZERO
+	if Input.is_action_pressed("turn_l"):
+		look -= 2.2 * dt
+	if Input.is_action_pressed("turn_r"):
+		look += 2.2 * dt
+	var gp := _pad()
+	if not gp.is_empty():
+		if hyp(gp.lx, gp.ly) > 0.15:
+			ix = gp.lx
+			iy = gp.ly
+		look += gp.rx * 2.8 * dt
+		pit -= gp.ry * 1.9 * dt
+		if gp.fire:
+			fire = true
+	var ads_on: bool = (not gp.is_empty() and gp.ads) or mouse_ads or ads_t
+	if ads_on and not ads_prev:
+		ads_t0 = 0.3
+	ads_prev = ads_on
+	ads_t0 = maxf(0.0, ads_t0 - dt)
+	ads += ((1.0 if ads_on else 0.0) - ads) * minf(1.0, dt * 10)
+	var mouse_aim := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var AA := Data.aim_assist()
+	var sens := (1 - 0.5 * ads) * ((0.45 if AA == "stark" else 0.6) if (aa_t and AA != "aus" and not mouse_aim) else 1.0)
+	p.ang += look * sens
+	p.pitch = clampf(p.pitch + pit * sens, -0.6, 0.85)
+	aa_t = null
+	if AA != "aus" and not mouse_aim:
+		var rc := rig_c()
+		var c: Vector3 = rc.cam
+		var cone := (0.3 if AA == "stark" else 0.18) * (1 - 0.25 * ads)
+		var best = null
+		var bs := 1e9
+		for tg in aim_targets():
+			var vx: float = tg.x - c.x
+			var vy: float = tg.h - c.y
+			var vz: float = tg.y - c.z
+			var dd := hyp3(vx, vy, vz)
+			if dd > 680 or dd < 20:
+				continue
+			var dyw := wrapa(atan2(vz, vx) - p.ang)
+			var dp := asin(clampf(vy / dd, -1, 1)) - p.pitch
+			var sc := hyp(dyw, dp * 1.2)
+			if sc < cone and sc < bs and los(c.x, c.z, c.y, tg.x, tg.y, tg.h):
+				bs = sc
+				best = {"e": tg.e, "dy": dyw, "dp": dp}
+		if best:
+			aa_t = best.e
+			var act := absf(ix) + absf(iy) > 0.1 or absf(look) > 1e-4 or fire or ads > 0.1
+			var base := 7.0 if AA == "stark" else 3.5
+			var k := minf(1.0, dt * ((base if act else base * 0.3) + (16.0 if ads_t0 > 0 else 0.0)))
+			p.ang += best.dy * k
+			p.pitch = clampf(p.pitch + best.dp * k, -0.6, 0.85)
+	var il := hyp(ix, iy)
+	if il > 1:
+		ix /= il
+		iy /= il
+	var ca := cos(p.ang)
+	var sa := sin(p.ang)
+	if il < 0.25:
+		spr_t = false
+	var sprint := (Input.is_action_pressed("sprint") or spr_t or t_spr) and il > 0.3 and -iy > 0.25 and ads < 0.3 and heal_t <= 0 and not exh and sta > 0 and not fire
+	if sprint and p.crouch:
+		p.crouch = false
+	spr = sprint
+	if sprint:
+		sta -= 26 * dt
+		sta_d = 1
+		if sta <= 0:
+			sta = 0
+			exh = true
+			spr_t = false
+	else:
+		sta_d -= dt
+		if sta_d <= 0:
+			sta = minf(sta_max, sta + (14.0 if exh else 20.0) * dt)
+		if exh and sta >= 30:
+			exh = false
+	if exh:
+		br_t -= dt
+		if br_t <= 0:
+			br_t = 0.95
+			Sfx.play("breath")
+			Sfx.rumble(0.15, 0, 120)
+	if sprint and Sfx.pad_on:
+		step_t -= dt
+		if step_t <= 0:
+			step_t = 0.3
+			Sfx.rumble(0.08, 0.12, 40)
+	var spd := p.spd * (1 - 0.45 * ads) * (0.6 if heal_t > 0 else 1.0) * (0.55 if p.crouch else 1.0) * (1.6 if sprint else 1.0)
+	p.x += (-ca * iy - sa * ix) * spd * dt
+	p.y += (-sa * iy + ca * ix) * spd * dt
+	push_o(p, 15)
+	if heal_t > 0:
+		heal_t -= dt
+		p.hp = minf(p.mx, p.hp + 40 * dt)
+	cd -= dt
+	var W0 := cur_w()
+	if rel_t > 0:
+		rel_t -= dt
+		if rel_t <= 0:
+			ammo[W0.id] = W0.mag
+	elif fire and cd <= 0:
+		if ammo[W0.id] > 0:
+			ammo[W0.id] -= 1
+			flash = 0.06
+			fire_p(W0)
+			noise_at({"sn": 650, "sg": 550, "smg": 380}.get(W0.id, 450))
+			cd = W0.rate
+			Sfx.play("gun_" + W0.id)
+			if W0.mech != "":
+				var mech: String = W0.mech
+				get_tree().create_timer(W0.mechD).timeout.connect(func(): Sfx.play("mech_" + mech))
+			if Sfx.pad_on:
+				var big: bool = W0.pel > 1 or W0.id == "sn"
+				Sfx.rumble(minf(1, 0.1 + W0.shake * 0.08), minf(1, W0.shake * 0.12), 140 if big else 45)
+			p.pitch = minf(0.85, p.pitch + W0.kick * (1 - 0.4 * ads))
+			p.ang += rnd(-1, 1) * W0.kick * 0.3
+			shake = maxf(shake, W0.shake)
+			if ammo[W0.id] == 0:
+				reload()
+		else:
+			Sfx.play("empty")
+			cd = 0.3
+			reload()
+	p.hit = maxf(0, p.hit - dt)
+	# Kisten
+	for c in crates:
+		if c.open:
+			continue
+		if dist_p(c) < 46:
+			c.prog += dt
+			if c.prog >= 0.7:
+				c.open = true
+				loot(c)
+				Sfx.rumble(0.2, 0, 60)
+				Sfx.play("loot")
+		else:
+			c.prog = maxf(0, c.prog - dt)
+	# Generator
+	var L3 := strom()
+	if not L3.on and hyp(gen.x - p.x, gen.y - p.y) < 60:
+		gen.prog += dt
+		if gen.prog >= 3:
+			L3.on = true
+			fx(gen.x, gen.y - 30, "Aufzug C hat Strom", "#f2c94c")
+	# Ausgänge
+	at = null
+	for L in lifts:
+		if dist_p(L) < 70:
+			at = L
+			if avail(L):
+				L.prog += dt
+				alarm -= dt
+				if alarm <= 0:
+					alarm = 1
+					for e in en:
+						if hyp(e.x - L.x, e.y - L.y) < 700 and e.st != "hunt":
+							e.aw = maxf(e.aw, 0.8); e.lx = L.x + rnd(-50, 50); e.ly = L.y + rnd(-50, 50); e.st = "search"; e.s_t = 10; e.ot = 0
+				beep -= dt
+				if beep <= 0:
+					beep = 0.55
+					Sfx.play("beep")
+					Sfx.rumble(0.12, 0, 60)
+				if L.prog >= need(L):
+					exit_l = L.n
+					if L.t == "luke":
+						used_key = not found_key
+					end(true)
+					return
+	# Verstärkung
+	rein -= dt
+	if rein <= 0:
+		rein = M.rein
+		for i in 2:
+			en.append(mk(spot(700, Vector2(p.x, p.y)), "d"))
+	# Ernter
+	var PH := 22.0 if p.crouch else 42.0
+	var moving := il > 0.1
+	var bush := in_bush(p.x, p.y)
+	for e in en:
+		_ai_enemy(e, dt, PH, moving, bush)
+	for h in hu:
+		if h.hp > 0:
+			_ai_human(h, dt, PH, moving, bush)
+	stl = 0
+	for e in en:
+		if e.st == "sus" or e.st == "search":
+			stl = maxi(stl, 1)
+		if e.st == "hunt":
+			stl = maxi(stl, 3 if e.vis > 0 else 2)
+	for h in hu:
+		if h.hp > 0 and h.st == "hunt" and h.vis > 0 and h.disp != "freund":
+			stl = 3
+	# Geschosse
+	for b in bul:
+		b.x += b.vx * dt
+		b.y += b.vy * dt
+		b.h += b.vh * dt
+		b.life -= dt
+		if b.h <= 1 or blocked(b.x, b.y, b.h, 0):
+			b.life = 0
+			spark(b.x, b.y, 0xffc080, 4, maxf(3, b.h))
+			continue
+		if b.team != "a":
+			for e in en:
+				if e.hp > 0 and hyp3(e.x - b.x, e.y - b.y, e.h - b.h) < e.r + 5:
+					if b.mine:
+						hm = 0.16
+						var sb := 1.5 if e.st != "hunt" else 1.0
+						if sb > 1:
+							fx(e.x, e.y, "×1,5", "#f5c51a")
+						e.hp -= b.dmg * sb
+						e.alert = 6
+						Sfx.hit()
+					else:
+						e.hp -= b.dmg
+					b.life = 0
+					spark(b.x, b.y, 0xffd27a, 5, b.h)
+					if e.hp <= 0:
+						Sfx.play_at(self, "boom", Vector3(e.x, e.h, e.y), 1.0)
+						var dd := dist_p(e)
+						if dd < 600 and Sfx.pad_on:
+							Sfx.rumble(0.5 * (1 - dd / 600), 0.9 * (1 - dd / 600), 260)
+						spark(e.x, e.y, 0xff7a2a, 24, e.h)
+						if b.mine:
+							hm_k = 0.4
+							Sfx.rumble(0.4, 0.3, 90)
+							kills += 1
+							var k := 2 if e.t == "w" else (1 if randf() < 0.5 else 0)
+							var el := 3 if e.t == "w" else 0
+							pouch.k += k
+							pouch.e += el
+							if k:
+								fx(e.x, e.y, "+%d Glutkern" % k, "#3fd0b8")
+							if el:
+								fx(e.x, e.y - 20, "+%d Elektronik" % el, "#efe8da")
+					break
+			if b.life <= 0:
+				continue
+		if b.team != "p" and hyp(p.x - b.x, p.y - b.y) < 14 and b.h < (36.0 if p.crouch else 54.0):
+			p.hp -= b.dmg
+			p.hit = 0.15
+			var sx := b.src.x if b.src else b.ox
+			var sz := b.src.y if b.src else b.oz
+			dmg_list.append({"x": sx, "y": sz, "t": 1.6})
+			if b.src:
+				b.src.mark = 2.5
+			dmg_f = 0.35
+			b.life = 0
+			Sfx.rumble(0.35, minf(1, 0.4 + b.dmg * 0.05), 160)
+			Sfx.play("hurt")
+			spark(p.x, p.y, 0xff4a2a, 5, b.h)
+			if p.hp <= 0:
+				end(false, "Ausgeschaltet")
+				return
+			continue
+		for h in hu:
+			if h.hp > 0 and team(h) != b.team and hyp(h.x - b.x, h.y - b.y) < 12 and b.h < 54:
+				h.hp -= b.dmg
+				h.hit = 0.15
+				b.life = 0
+				spark(b.x, b.y, 0xff4a2a, 4, b.h)
+				if b.mine:
+					Sfx.hit()
+					hm = 0.16
+					if h.hp <= 0:
+						hm_k = 0.4
+				if h.disp != "freund" and h.st != "hunt" and b.team == "p":
+					h.aw = 1.25; h.lx = p.x; h.ly = p.y; h.st = "hunt"
+					reveal(h)
+				elif h.hp > 0 and h.rev and randf() < 0.35:
+					say_fx(h, pick(Data.LINES.fHurt if h.disp == "freund" else Data.LINES.xHit))
+				if h.hp <= 0:
+					human_die(h, b.mine)
+				break
+	for b in bul:
+		if b.life <= 0 and b.node:
+			b.node.queue_free()
+			b.node = null
+	for e in en:
+		if e.hp <= 0 and e.node:
+			e.node.queue_free()
+			e.node = null
+	bul = bul.filter(func(b): return b.life > 0)
+	en = en.filter(func(e): return e.hp > 0)
+	for f in fxl:
+		f.life -= dt
+		f.y -= 28 * dt
+	fxl = fxl.filter(func(f): return f.life > 0)
+
+func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
+	var d := maxf(1.0, dist_p(e))
+	if e.alert > 0:
+		e.aw = 1.25; e.lx = p.x; e.ly = p.y; e.alert = 0; e.lost = 0
+	e.see_t -= dt
+	if e.see_t <= 0:
+		e.see_t = 0.12
+		e.vis = see_p(e, d, PH, moving, bush)
+	if e.vis > 0:
+		e.aw = minf(1.25, e.aw + dt * (0.45 + 2.3 * e.vis)); e.lx = p.x; e.ly = p.y; e.lost = 0
+	else:
+		e.lost += dt
+		if not p.crouch and moving and d < (170.0 if spr else 90.0):
+			e.aw = minf(1.25, e.aw + dt * 0.9); e.lx = p.x; e.ly = p.y
+		elif e.st != "hunt":
+			e.aw = maxf(0, e.aw - dt * 0.2)
+	if e.aw >= 1 and e.st != "hunt":
+		e.st = "hunt"
+		e.ot = 0
+		Sfx.play_at(self, "alert", Vector3(e.x, e.h, e.y))
+		for o in en:
+			if o != e and hyp(o.x - e.x, o.y - e.y) < 260 and o.st != "hunt":
+				o.aw = maxf(o.aw, 0.8); o.lx = e.lx; o.ly = e.ly; o.st = "search"; o.s_t = 8; o.ot = 0
+	if e.st == "hunt" and e.lost > 3.5:
+		e.st = "search"; e.s_t = 7; e.aw = 0.6; e.ot = 0
+	if e.st == "search":
+		e.s_t -= dt
+		if e.s_t <= 0:
+			e.st = "patrol"
+			e.aw = minf(e.aw, 0.3)
+	if e.st == "patrol" and e.aw > 0.35:
+		e.st = "sus"
+	if e.st == "sus" and e.aw < 0.2:
+		e.st = "patrol"
+	var hunt := e.st == "hunt"
+	var P0 := Vector2(p.x, p.y) if e.vis > 0 else Vector2(e.lx, e.ly)
+	var to_p := atan2(P0.y - e.y, P0.x - e.x)
+	var fa_t := e.fa
+	if e.t == "d":
+		e.ot -= dt
+		var near := hyp(e.tx - e.x, e.ty - e.y) < 25
+		if hunt and (e.ot <= 0 or near):
+			e.ot = rnd(2.5, 5)
+			if e.vis > 0 and randf() < 0.4:
+				var r := rnd(180, 260)
+				e.tx = P0.x + cos(to_p) * r; e.ty = P0.y + sin(to_p) * r; e.th = rnd(48, 68)
+			else:
+				var bb := rnd(0, 6.28)
+				var r := rnd(140, 240)
+				e.tx = P0.x + cos(bb) * r; e.ty = P0.y + sin(bb) * r; e.th = rnd(85, 170)
+		elif e.st == "sus":
+			var a := atan2(e.y - e.ly, e.x - e.lx)
+			e.tx = e.lx + cos(a) * 170; e.ty = e.ly + sin(a) * 170
+		elif e.st == "search" and (near or e.ot <= 0):
+			e.ot = rnd(1.5, 3)
+			var bb := rnd(0, 6.28)
+			e.tx = e.lx + cos(bb) * 90; e.ty = e.ly + sin(bb) * 90; e.th = rnd(70, 115)
+		elif e.st == "patrol" and near:
+			var q := spot(0)
+			e.tx = e.x + clampf(q.x - e.x, -350, 350); e.ty = e.y + clampf(q.y - e.y, -350, 350); e.th = rnd(70, 160)
+		var dx := e.tx - e.x
+		var dy := e.ty - e.y
+		var l := maxf(0.001, hyp(dx, dy))
+		var sp := e.spd * (1.6 if hunt else (1.1 if e.st == "search" else (0.45 if e.st == "sus" else 0.6)))
+		var k := minf(1.0, dt * 2.5)
+		e.vx += (dx / l * sp - e.vx) * k
+		e.vy += (dy / l * sp - e.vy) * k
+		e.x += e.vx * dt
+		e.y += e.vy * dt
+		e.h += clampf(e.th - e.h, -80 * dt, 80 * dt)
+		push_o(e, e.r, e.h)
+		fa_t = to_p if (hunt or e.st == "sus") else (e.fa + dt * 2 if e.st == "search" else atan2(e.vy, e.vx))
+	else:
+		var tx := e.x
+		var ty := e.y
+		var sf := 0.0
+		if hunt:
+			var dd := maxf(1.0, hyp(P0.x - e.x, P0.y - e.y))
+			var k := 1.0 if dd > 120 else -0.6
+			tx = e.x + (P0.x - e.x) / dd * k * 50; ty = e.y + (P0.y - e.y) / dd * k * 50; sf = 1.15; fa_t = to_p
+		elif e.st == "sus":
+			fa_t = to_p
+		elif e.st == "search":
+			if hyp(e.lx - e.x, e.ly - e.y) > 40:
+				tx = e.lx; ty = e.ly; sf = 0.9; fa_t = to_p
+			else:
+				fa_t = e.fa + dt * 1.6
+		else:
+			if hyp(e.tx - e.x, e.ty - e.y) < 20:
+				var q := spot(0)
+				e.tx = e.x + clampf(q.x - e.x, -300, 300); e.ty = e.y + clampf(q.y - e.y, -300, 300)
+			tx = e.tx; ty = e.ty; sf = 0.6; fa_t = atan2(ty - e.y, tx - e.x)
+		if sf > 0:
+			var dx := tx - e.x
+			var dy := ty - e.y
+			var l := maxf(0.001, hyp(dx, dy))
+			if l > 2:
+				e.x += dx / l * e.spd * sf * dt
+				e.y += dy / l * e.spd * sf * dt
+			var ox := e.x
+			var oy := e.y
+			push_o(e, e.r)
+			if e.st == "patrol" and absf(ox - e.x) + absf(oy - e.y) > 0.5:
+				e.tx = e.x; e.ty = e.y
+	e.fa += clampf(wrapa(fa_t - e.fa), -3 * dt, 3 * dt)
+	if hunt and e.vis > 0:
+		e.cd -= dt
+		if e.cd <= 0 and hyp(d, e.h - 30) < 500:
+			Sfx.play_at(self, "enemy_w" if e.t == "w" else "enemy_d", Vector3(e.x, e.h, e.y), 0.9)
+			if e.t == "w":
+				for i in [-1, 0, 1]:
+					shoot_at(e, p, i * 16, 430, 11)
+				e.cd = 2
+			else:
+				shoot_at(e, p, 0, 430, 7)
+				e.cd = rnd(1.1, 1.7)
+	elif not hunt:
+		e.ht -= dt
+		if e.ht <= 0:
+			e.ht = 0.5
+			e.htg = null
+			for h in hu:
+				if h.hp > 0 and hyp(h.x - e.x, h.y - e.y) < 280 and los(e.x, e.y, e.h, h.x, h.y, 32):
+					e.htg = h
+					break
+		if e.htg and e.htg.hp > 0:
+			e.fa = atan2(e.htg.y - e.y, e.htg.x - e.x)
+			e.cd -= dt
+			if e.cd <= 0:
+				shoot_at(e, e.htg, 0, 430, 9.0 if e.t == "w" else 6.0)
+				e.cd = rnd(1.4, 2.2)
+				if dist_p(e) < 600:
+					Sfx.play_at(self, "enemy_w" if e.t == "w" else "enemy_d", Vector3(e.x, e.h, e.y), 0.7)
+
+func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
+	var d := maxf(1.0, dist_p(h))
+	var fr := h.disp == "freund"
+	h.cd -= dt
+	h.scan -= dt
+	h.hit = maxf(0, h.hit - dt)
+	if h.scan <= 0:
+		h.scan = 0.4
+		h.arc = null
+		var bd := 380.0
+		for e in en:
+			var de := hyp(e.x - h.x, e.y - h.y)
+			if de < bd and los(h.x, h.y, 46, e.x, e.y, e.h):
+				bd = de
+				h.arc = e
+	if h.arc and h.arc.hp <= 0:
+		h.arc = null
+	var tx := h.x
+	var ty := h.y
+	var sp := 0.0
+	var face := h.fa
+	var busy := false
+	if fr:
+		if not h.rev and d < 230 and los(h.x, h.y, 48, p.x, p.y, PH):
+			reveal(h)
+		if h.rev:
+			busy = true
+			var bx := p.x - cos(p.ang) * 90 + cos(p.ang + 1.6) * 45 * h.side
+			var by := p.y - sin(p.ang) * 90 + sin(p.ang + 1.6) * 45 * h.side
+			var dd := hyp(bx - h.x, by - h.y)
+			if dd > 30:
+				tx = bx; ty = by; sp = 1.5 if dd > 200 else 1.05; face = atan2(ty - h.y, tx - h.x)
+			else:
+				face = p.ang
+	else:
+		h.see_t -= dt
+		if h.see_t <= 0:
+			h.see_t = 0.15
+			h.vis = see_p(h, d, PH, moving, bush)
+		if h.vis > 0:
+			h.aw = minf(1.25, h.aw + dt * (0.5 + 2.2 * h.vis)); h.lx = p.x; h.ly = p.y; h.lost = 0
+		else:
+			h.lost += dt
+			if h.st != "hunt":
+				h.aw = maxf(0, h.aw - dt * 0.2)
+		if h.aw >= 1 and h.st != "hunt":
+			h.st = "hunt"
+			reveal(h)
+		if h.st == "hunt" and h.lost > 4:
+			h.st = "search"; h.s_t = 7
+		if h.st == "search":
+			h.s_t -= dt
+			if h.s_t <= 0:
+				h.st = "patrol"; h.aw = 0.3
+		if h.st == "hunt":
+			busy = true
+			var P0 := Vector2(p.x, p.y) if h.vis > 0 else Vector2(h.lx, h.ly)
+			var a := atan2(P0.y - h.y, P0.x - h.x)
+			var dd := hyp(P0.x - h.x, P0.y - h.y)
+			var want := 140.0 if h.w == "sg" else 220.0
+			h.str_t -= dt
+			if h.str_t <= 0:
+				h.str_t = rnd(1, 2.2)
+				h.strv = -h.strv
+			var k := 1.0 if dd > want + 40 else (-0.7 if dd < want - 40 else 0.0)
+			tx = h.x + cos(a) * k * 60 + cos(a + 1.57) * h.strv * 50
+			ty = h.y + sin(a) * k * 60 + sin(a + 1.57) * h.strv * 50
+			sp = 0.95
+			face = a
+			if h.vis > 0 and h.cd <= 0:
+				fire_h(h, p.x, p.y, 30)
+			if h.vis > 0 and randf() < dt * 0.25:
+				say_fx(h, pick(Data.LINES.xHunt))
+		elif h.st == "search":
+			if randf() < dt * 0.3:
+				say_fx(h, pick(Data.LINES.xSearch))
+			busy = true
+			tx = h.lx; ty = h.ly; sp = 0.8
+			face = atan2(ty - h.y, tx - h.x)
+	if not busy:
+		if h.c == null or h.c.open:
+			h.c = null
+			var bd := 900.0
+			for c in crates:
+				if not c.open and not c.sack:
+					var dc := hyp(c.x - h.x, c.y - h.y)
+					if dc < bd:
+						bd = dc
+						h.c = c
+		if h.c:
+			if hyp(h.x - h.c.x, h.y - h.c.y) > 26:
+				tx = h.c.x; ty = h.c.y; sp = 0.75
+			else:
+				h.lt += dt
+				if h.lt > 1.3:
+					h.lt = 0
+					h.c.open = true
+					h.bag.s += ri(2, 5)
+					h.bag.e += ri(0, 2)
+					if d < 350:
+						fx(h.c.x, h.c.y, "%s plündert" % h.n, "#d8d2c4")
+					h.c = null
+		else:
+			if not h.has_w or hyp(h.wx - h.x, h.wy - h.y) < 25:
+				var q := spot(0)
+				h.wx = q.x; h.wy = q.y; h.has_w = true
+			tx = h.wx; ty = h.wy; sp = 0.6
+		face = atan2(ty - h.y, tx - h.x)
+	if h.arc and fr and h.rev and randf() < dt * 0.3:
+		say_fx(h, pick(Data.LINES.fArc))
+	if h.arc and not (h.st == "hunt" and not fr):
+		face = atan2(h.arc.y - h.y, h.arc.x - h.x)
+		if h.cd <= 0:
+			fire_h(h, h.arc.x, h.arc.y, h.arc.h)
+		if not fr and not h.rev and d < 300:
+			h.aw = maxf(h.aw, 0.4)
+	if sp > 0:
+		var dx := tx - h.x
+		var dy := ty - h.y
+		var l := hyp(dx, dy)
+		if l > 3:
+			h.x += dx / l * 120 * sp * dt
+			h.y += dy / l * 120 * sp * dt
+		push_o(h, 13)
+	h.fa += clampf(wrapa(face - h.fa), -5 * dt, 5 * dt)
+
+# ---------- Ende ----------
+func end(ok: bool, why := "") -> void:
+	if over:
+		return
+	over = true
+	Sfx.hush()
+	Sfx.rumble(0.4 if ok else 0.2, 0.5 if ok else 1.0, 500 if ok else 700)
+	if hum:
+		hum.stop()
+	if ok:
+		Sfx.play("win")
+	var S := Data.S
+	var P := pouch
+	var dl: int = S.lv.drohne
+	var ds := dl * 3
+	var de := dl
+	S.raids += 1
+	S.mat.s += ds
+	S.mat.e += de
+	var txt := ""
+	var ok_before: int = S.ok
+	if ok:
+		S.ok += 1
+		for k in Data.MAT:
+			S.mat[k] += P[k]
+		var v := value()
+		S.cr += v
+		if used_key:
+			S.key = maxi(0, S.key - 1)
+		txt = "+%d Schrott · +%d Elektronik · +%d Kern · +%d Credits" % [P.s, P.e, P.k, v]
+	else:
+		txt = "Tasche verloren. Upgrades bleiben."
+	var ws := []
+	for s in slots:
+		ws.append(s)
+	S.log.push_front({"at": int(Time.get_unix_time_from_system()), "map": M.n, "ok": ok, "why": "Entkommen" if ok else why, "exit": exit_l if exit_l != "" else null,
+		"t": roundi(t), "loot": {"s": P.s, "e": P.e, "k": P.k}, "v": value(), "kills": kills, "pk": pk, "heals": 5 - heals, "ws": ws})
+	S.log = S.log.slice(0, 40)
+	for i in Data.STORY.size():
+		var c: Dictionary = Data.STORY[i]
+		if c.need > ok_before and c.need <= S.ok:
+			txt += "\nNeu: Kapitel „%s“, Gebiet „%s“, Stufe %d!" % [c.t, Data.MAPS[i].n, Data.r_lvl()]
+			break
+	if dl:
+		txt += "\nDrohne: +%d Schrott, +%d Elektronik" % [ds, de]
+	Data.save()
+	mv = null
+	am = null
+	mouse_down = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ended.emit(ok, "Entkommen" if ok else why, txt)
+
+# ---------- 3D-Aufbau ----------
+func mat(col: int, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
+	var key := "%x_%.2f_%.2f" % [col, rough, metal]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Data.hexcol(col)
+	m.roughness = rough
+	m.metallic = metal
+	_mats[key] = m
+	return m
+
+func glow(col: int, energy := 1.6) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.BLACK
+	m.emission_enabled = true
+	m.emission = Data.hexcol(col)
+	m.emission_energy_multiplier = energy
+	return m
+
+func addm(mesh: Mesh, m: Material, x: float, y: float, z: float, parent: Node3D = null, cast := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.position = Vector3(x, y, z)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast and hi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(parent if parent else world).add_child(mi)
+	return mi
+
+static func bx(w: float, h: float, d: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(w, h, d)
+	return b
+
+static func cy(rt: float, rb: float, h: float, seg := 14, caps := true) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = rt
+	c.bottom_radius = rb
+	c.height = h
+	c.radial_segments = seg
+	c.rings = 1
+	c.cap_top = caps
+	c.cap_bottom = caps
+	return c
+
+static func sph(r: float, seg := 16, rings := 12, hemi := false) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2
+	s.radial_segments = seg
+	s.rings = rings
+	s.is_hemisphere = hemi
+	return s
+
+static func tor(r: float, tube: float, rs := 18, ring := 8) -> TorusMesh:
+	var t := TorusMesh.new()
+	t.inner_radius = r - tube
+	t.outer_radius = r + tube
+	t.rings = rs
+	t.ring_segments = ring
+	return t
+
+## Kantige Low-Poly-Form (wie flatShading in three.js)
+static func flat(m: PrimitiveMesh) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.create_from(m, 0)
+	st.deindex()
+	st.generate_normals()
+	return st.commit()
+
+func inst(mesh: Mesh, m: StandardMaterial3D, list: Array, cast: bool) -> void:
+	if list.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		var q: Dictionary = list[i]
+		var b := Basis.from_euler(Vector3(q.get("rx", 0.0), q.get("ry", 0.0), q.get("rz", 0.0)))
+		var s: float = q.get("s", 1.0)
+		b = b.scaled(Vector3(q.get("sx", s), q.get("sy", s), q.get("sz", s)))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(q.x, q.get("y", 0.0), q.z)))
+		mm.set_instance_color(i, Data.hexcol(q.c) if q.has("c") else Color.WHITE)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mt := m.duplicate() as StandardMaterial3D
+	mt.vertex_color_use_as_albedo = true
+	mi.material_override = mt
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast and hi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(mi)
+
+func free_spots(n: int, r: float) -> Array:
+	var out := []
+	for i in n * 5:
+		if out.size() >= n:
+			break
+		var x := rnd(30, W - 30)
+		var z := rnd(30, W - 30)
+		if in_wall(x, z, r) or (r > 12 and hyp(p.x - x, p.y - z) < 170) or hyp(gen.x - x, gen.y - z) < 60:
+			continue
+		var bad := false
+		for L in lifts:
+			if hyp(L.x - x, L.y - z) < 95:
+				bad = true
+				break
+		if not bad:
+			for c in crates:
+				if hyp(c.x - x, c.y - z) < 28:
+					bad = true
+					break
+		if not bad:
+			out.append({"x": x, "z": z})
+	return out
+
+func tex(path: String) -> Texture2D:
+	return load(path)
+
+func _build3d() -> void:
+	world = Node3D.new()
+	add_child(world)
+	var el: float = M.sun.el
+	var hz := sqrt(1 - el * el) / hyp(0.62, 0.78)
+	var SUN := Vector3(0.62 * hz, el, 0.78 * hz)
+	# Umgebung
+	env = Environment.new()
+	var sky := Sky.new()
+	var sm := PhysicalSkyMaterial.new()
+	sm.turbidity = M.sky[0]
+	sm.rayleigh_coefficient = M.sky[1]
+	sm.mie_coefficient = 0.005
+	sm.mie_eccentricity = 0.82
+	sm.ground_color = Data.hexcol(M.fog[0])
+	sm.energy_multiplier = 1.0
+	sky.sky_material = sm
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Data.hexcol(M.hemi[0]).lerp(Data.hexcol(M.hemi[1]), 0.35)
+	env.ambient_light_energy = M.hemi[2] * 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = M.exp * 1.1
+	env.fog_enabled = true
+	env.fog_light_color = Data.hexcol(M.fog[0])
+	env.fog_density = M.fog[1] * M.fog[1] * 700.0
+	env.fog_sky_affect = 0.25
+	env.fog_aerial_perspective = 0.0
+	if hi:
+		env.glow_enabled = true
+		env.glow_intensity = 0.7
+		env.glow_bloom = 0.05
+		env.glow_hdr_threshold = 0.95
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.light_color = Data.hexcol(M.sun.col)
+	sun.light_energy = M.sun.i * 0.62
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 750.0 if hi else 450.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if hi else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_blur = 1.5
+	add_child(sun)
+	sun.look_at_from_position(SUN * 1000.0, Vector3.ZERO, Vector3.UP)
+	RenderingServer.directional_shadow_atlas_set_size(4096 if (hi and not Data.touch_dev) else 2048, true)
+	cam = Camera3D.new()
+	cam.near = 3
+	cam.far = 9000
+	cam.fov = 62
+	add_child(cam)
+	cam.current = true
+	# Boden
+	var grm := StandardMaterial3D.new()
+	grm.albedo_texture = tex("res://assets/textures/ground.png")
+	grm.uv1_scale = Vector3(6, 6, 6)
+	grm.roughness = 1.0
+	grm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var pmesh := PlaneMesh.new()
+	pmesh.size = Vector2(W, W)
+	addm(pmesh, grm, W / 2, 0, W / 2, null, false)
+	var om := grm.duplicate() as StandardMaterial3D
+	om.uv1_scale = Vector3(40, 40, 40)
+	om.albedo_color = Data.hexcol(0xd8d0bc)
+	var po := PlaneMesh.new()
+	po.size = Vector2(16000, 16000)
+	addm(po, om, W / 2, -1.5, W / 2, null, false)
+	# Hügel am Horizont
+	var hills := []
+	for i in 34:
+		var a := i / 34.0 * TAU + rnd(-0.08, 0.08)
+		var r := rnd(2900, 4200)
+		hills.append({"x": W / 2 + cos(a) * r, "z": W / 2 + sin(a) * r, "y": -40.0, "sx": rnd(500, 1000), "sy": rnd(180, 420), "sz": rnd(500, 1000), "ry": rnd(0, 3), "c": [0x7d7f5c, 0x8a8466, 0x6f7756][i % 3]})
+	inst(flat(sph(1, 10, 6)), mat(0xffffff, 1.0), hills, false)
+	# Zaun
+	var posts := []
+	var dd := 0.0
+	while dd < W:
+		for q in [[dd, 0.0], [dd, W], [0.0, dd], [W, dd]]:
+			posts.append({"x": q[0], "z": q[1], "y": 20.0})
+		dd += 60
+	inst(bx(3, 40, 3), mat(0x6d5a44, 0.7, 0.4), posts, true)
+	var rail := mat(0x7a6650, 0.7, 0.4)
+	for y in [16.0, 34.0]:
+		for q in [[W / 2, 0.0, W, 2.0], [W / 2, W, W, 2.0], [0.0, W / 2, 2.0, W], [W, W / 2, 2.0, W]]:
+			addm(bx(q[2], 2, q[3]), rail, q[0], y, q[1])
+	# Gebäude und Wracks
+	var fmats := []
+	for i in 3:
+		var fm := StandardMaterial3D.new()
+		fm.albedo_texture = tex("res://assets/textures/facade_%d.png" % ri(0, 3))
+		fm.albedo_color = Data.hexcol(M.fac[i])
+		fm.uv1_triplanar = true
+		fm.uv1_world_triplanar = true
+		fm.uv1_scale = Vector3(1.0 / 130.0, -1.0 / 120.0, 1.0 / 130.0)
+		fm.roughness = 0.95
+		fmats.append(fm)
+	var roof := StandardMaterial3D.new()
+	roof.albedo_texture = tex("res://assets/textures/roof.png")
+	roof.uv1_triplanar = true
+	roof.uv1_world_triplanar = true
+	roof.uv1_scale = Vector3(1.0 / 130.0, 1.0 / 130.0, 1.0 / 130.0)
+	roof.roughness = 1.0
+	var rust := mat(0x9a5a32, 0.7, 0.3)
+	var dark := mat(0x3a3631, 0.8, 0.4)
+	var car_cols := [0x6f8a8c, 0xa4553a, 0xc9b48a, 0x59614e, 0x8c3f2f]
+	for w in walls:
+		var cxw := w.x + w.w / 2
+		var czw := w.y + w.h / 2
+		if w.mast:
+			var ms := mat(0x8a8f96, 0.4, 0.7)
+			for q in [[-16, -16], [16, -16], [-16, 16], [16, 16]]:
+				var l := addm(bx(4, 500, 4), ms, cxw + q[0] * 0.55, 250, czw + q[1] * 0.55)
+				l.rotation = Vector3(q[1] * 0.0012, 0, -q[0] * 0.0012)
+			var yy := 30.0
+			while yy < 500:
+				addm(bx(30 - yy * 0.03, 3, 30 - yy * 0.03), ms, cxw, yy, czw, null, false)
+				yy += 45
+			addm(bx(46, 20, 46), dark, cxw, 10, czw)
+			for y in [380.0, 440.0]:
+				addm(cy(14, 14, 10, 16), mat(0xe8e4dc), cxw + 12, y, czw)
+			mast_l = glow(0xff2a1a, 3.0)
+			addm(sph(6, 12, 8), mast_l, cxw, 508, czw, null, false)
+			continue
+		if w.wagon:
+			var g := Node3D.new()
+			g.position = Vector3(cxw, 0, czw)
+			g.rotation.y = 0.0 if w.w > w.h else PI / 2
+			world.add_child(g)
+			var wm := mat(pick([0x8a3f2f, 0x3d6a7a, 0x6a6a3a, 0x9a7a4a]), 0.8, 0.35)
+			addm(bx(118, 34, 30), wm, 0, 27, 0, g)
+			var x := -50.0
+			while x <= 50:
+				addm(bx(2.5, 34, 31), dark, x, 27, 0, g, false)
+				x += 20
+			addm(bx(124, 5, 32), dark, 0, 8, 0, g)
+			for xx in [-44.0, 44.0]:
+				for zz in [-13.0, 13.0]:
+					var wh := addm(cy(6, 6, 4, 12), dark, xx, 6, zz, g)
+					wh.rotation.x = PI / 2
+			continue
+		if w.car:
+			var g := Node3D.new()
+			g.position = Vector3(cxw, 0, czw)
+			g.rotation.y = rnd(-0.12, 0.12) if w.w > w.h else PI / 2 + rnd(-0.12, 0.12)
+			world.add_child(g)
+			var body := mat(pick(car_cols), 0.75, 0.35)
+			addm(bx(58, 14, 26), body, 0, 14, 0, g)
+			addm(bx(30, 12, 22), body, -4, 27, 0, g)
+			addm(bx(31, 7, 23), mat(0x1d2224, 0.3, 0.5), -4, 28, 0, g)
+			for q in [[-18, -13], [18, -13], [-18, 13], [18, 13]]:
+				var wh := addm(cy(7, 7, 5, 12), dark, q[0], 7, q[1], g)
+				wh.rotation.x = PI / 2
+			addm(bx(14, 1, 16), rust, 10, 21.2, 4, g, false)
+			continue
+		var h := w.hgt
+		var mt: StandardMaterial3D = pick(fmats)
+		addm(bx(w.w, h, w.h), mt, cxw, h / 2, czw)
+		addm(bx(w.w + 0.6, 0.8, w.h + 0.6), roof, cxw, h + 0.4, czw, null, false)
+		addm(bx(w.w + 3, 5, w.h + 3), rust, cxw, round(h / 60) * 30 + 2, czw, null, false)
+		if randf() < 0.6:
+			for k in ri(2, 4):
+				var bw := w.w * rnd(0.2, 0.45)
+				var bd := w.h * rnd(0.2, 0.45)
+				var bh := rnd(15, 60)
+				var bxp := w.x + rnd(bw / 2, w.w - bw / 2)
+				var bzp := w.y + rnd(bd / 2, w.h - bd / 2)
+				addm(bx(bw, bh, bd), mt, bxp, h + bh / 2, bzp)
+				addm(bx(bw + 0.6, 0.8, bd + 0.6), roof, bxp, h + bh + 0.4, bzp, null, false)
+		else:
+			addm(bx(w.w * 0.3, 18, w.h * 0.3), dark, cxw - w.w * 0.15, h + 9, czw)
+			addm(cy(2, 2, 60, 6), dark, cxw + w.w * 0.25, h + 30, czw + w.h * 0.2)
+		if M.get("chim", false) and randf() < 0.55:
+			var r := rnd(9, 15)
+			var ch := rnd(120, 230)
+			var x := w.x + rnd(r + 5, w.w - r - 5)
+			var z := w.y + rnd(r + 5, w.h - r - 5)
+			addm(cy(r * 0.85, r, ch, 16), mat(0x8a5a42, 0.9), x, h + ch / 2, z)
+			for k in [0.82, 0.92]:
+				addm(cy(r * 0.88, r * 0.88, 8, 16), mat(0xe8e4dc if k > 0.9 else 0xb8352a), x, h + ch * k, z, null, false)
+	if M.get("rails", false):
+		var rm := mat(0x5a5550, 0.4, 0.7)
+		var sl := []
+		for z in [420.0, 760.0, 1440.0, 1780.0]:
+			for o in [-9.0, 9.0]:
+				addm(bx(W, 3, 2.5), rm, W / 2, 1.5, z + o, null, false)
+			var x := 10.0
+			while x < W:
+				sl.append({"x": x, "z": z, "y": 0.8})
+				x += 22
+		inst(bx(6, 1.6, 30), mat(0x4a3a2c), sl, false)
+	# Pflanzen, Felsen, Fässer
+	var hiN := 1.0 if hi else 0.5
+	inst(cy(0, 2.6, 13, 3), mat(0xffffff, 1.0), free_spots(int(1500 * hiN * M.veg), 5).map(func(q): return {"x": q.x, "z": q.z, "y": 6.0, "s": rnd(0.7, 1.6), "ry": rnd(0, 3), "c": pick(M.grass)}), false)
+	var bl := free_spots(roundi(90 * M.veg) + 30, 26).map(func(q):
+		var sc := rnd(1.1, 1.9)
+		return {"x": q.x, "z": q.z, "y": 9 * sc, "s": sc, "sy": sc * rnd(0.85, 1.1), "ry": rnd(0, 3), "c": pick([0x56652f, 0x66733a, 0x4c5a2b])})
+	for q in bl:
+		bushes.append({"x": q.x, "y": q.z, "r": 13 * q.s})
+	inst(flat(sph(13, 8, 5)), mat(0xffffff, 1.0), bl, true)
+	var tr := free_spots(M.trees, 48)
+	var half := roundi(M.trees / 2.0)
+	var cyp := tr.slice(0, half)
+	var rnd2 := tr.slice(half)
+	inst(cy(3, 5, 40, 6), mat(0x5a4631), tr.map(func(q): return {"x": q.x, "z": q.z, "y": 20.0}), true)
+	inst(flat(cy(0, 16, 110, 8)), mat(0xffffff, 1.0), cyp.map(func(q): return {"x": q.x, "z": q.z, "y": 85.0, "s": rnd(0.8, 1.25), "c": pick([0x3f5228, 0x4a5e2e])}), true)
+	inst(flat(sph(34, 8, 5)), mat(0xffffff, 1.0), rnd2.map(func(q):
+		var s := rnd(0.8, 1.3)
+		return {"x": q.x, "z": q.z, "y": 62.0, "s": s, "sy": s * rnd(0.7, 0.9), "c": pick([0x5c6d33, 0x6b7a3c, 0x748040])}), true)
+	inst(flat(sph(12, 6, 3)), mat(0xffffff, 0.95), free_spots(M.rocks, 14).map(func(q):
+		var s := rnd(0.6, 2)
+		return {"x": q.x, "z": q.z, "y": 3.0, "s": s, "sy": s * rnd(0.4, 0.9), "ry": rnd(0, 3), "rx": rnd(0, 0.4), "c": pick([0x8a8578, 0x9b9484, 0x777168])}), true)
+	inst(cy(7, 7, 20, 14), mat(0xffffff, 0.6, 0.4), free_spots(M.barrels, 10).map(func(q): return {"x": q.x, "z": q.z, "y": 10.0, "ry": rnd(0, 3), "c": pick([0x9a4a2a, 0x3d6a7a, 0x6a6a3a, 0xb08a3a])}), true)
+	# Kisten
+	G.lid = bx(32, 4, 24)
+	G.cb = bx(30, 18, 22)
+	G.cs = bx(31, 3, 23)
+	G.cN = mat(0x5e6b3a, 0.6, 0.35)
+	G.cR = mat(0x3d5f78, 0.5, 0.45)
+	G.sN = mat(0xe0b12b, 0.5)
+	G.sR = glow(0x5ff4e0, 1.4)
+	G.sOff = mat(0x4a4640)
+	G.sack = mat(0x7a6448, 1.0)
+	for c in crates:
+		_crate_mesh(c)
+	# Ausgänge
+	var metal := mat(0x77736b, 0.45, 0.6)
+	var frame := mat(0xd8d2c4, 0.5, 0.3)
+	for L in lifts:
+		L.mat = StandardMaterial3D.new()
+		L.mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		L.mat.albedo_color = Data.hexcol(0x6b655a)
+		var ring := addm(tor(67, 3, 56, 4), L.mat, L.x, 1.2, L.y, null, false)
+		ring.scale = Vector3(1, 0.2, 1)
+		L.bm = StandardMaterial3D.new()
+		L.bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		L.bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		L.bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		L.bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		L.bm.disable_fog = true
+		L.bm.no_depth_test = false
+		L.bm.albedo_color = Color(Data.hexcol(0x6b655a), 0.18)
+		addm(cy(4, 30, 900, 16, false), L.bm, L.x, 450, L.y, null, false)
+		L.bc = glow(0x6b655a, 2.0)
+		if L.t == "luke":
+			addm(cy(32, 34, 6, 28), metal, L.x, 3, L.y)
+			addm(cy(22, 22, 7, 20), frame, L.x, 4, L.y)
+			addm(sph(5, 12, 8), L.bc, L.x + 28, 12, L.y, null, false)
+			_label(L.n, Vector3(L.x, 70, L.y))
+		else:
+			addm(cy(54, 58, 8, 32), metal, L.x, 4, L.y)
+			for q in [[-44, -44], [44, -44], [-44, 44], [44, 44]]:
+				addm(bx(7, 130, 7), frame, L.x + q[0], 65, L.y + q[1])
+			for q in [[0, -44, 95, 6], [0, 44, 95, 6], [-44, 0, 6, 95], [44, 0, 6, 95]]:
+				addm(bx(q[2], 7, q[3]), frame, L.x + q[0], 130, L.y + q[1])
+			addm(bx(14, 10, 14), dark, L.x + 44, 138, L.y + 44)
+			addm(sph(8, 14, 10), L.bc, L.x, 140, L.y, null, false)
+			_label(L.n, Vector3(L.x, 175, L.y))
+	# Generator
+	gm = glow(0x2a2a2a, 1.0)
+	var gb := mat(0x8b8f87, 0.5, 0.5)
+	addm(bx(52, 40, 40), gb, gen.x, 20, gen.y)
+	addm(bx(20, 12, 2), gm, gen.x, 26, gen.y + 21, null, false)
+	addm(cy(4, 4, 60, 8), dark, gen.x + 18, 60, gen.y - 12)
+	addm(bx(54, 4, 42), mat(0xc8a032), gen.x, 4, gen.y)
+	_build_player()
+	# Kugeln und Funken
+	_bm_tr = bx(1.6, 1.6, 26)
+	_m_tr = glow(0xffd98a, 2.5)
+	_bm_eb = sph(4.5, 10, 8)
+	_m_eb = glow(0xff4a2a, 2.5)
+	_bm_sp = bx(2.4, 2.4, 2.4)
+	lpx = p.x
+	lpy = p.y
+
+func _label(txt: String, pos: Vector3) -> void:
+	var l := Label3D.new()
+	l.text = txt
+	l.font = UI.f_chakra
+	l.font_size = 64 if txt.length() == 1 else 40
+	l.pixel_size = 0.55
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.modulate = Color("#f4ecdc")
+	l.outline_modulate = Color("#14110ecc")
+	l.outline_size = 24
+	l.position = pos
+	l.fixed_size = false
+	world.add_child(l)
+
+func _build_player() -> void:
+	pm = Node3D.new()
+	world.add_child(pm)
+	var up := Node3D.new()
+	pm.add_child(up)
+	var skin := mat(0xc69c7d, 0.7)
+	pmat = StandardMaterial3D.new()
+	pmat.albedo_color = Data.hexcol(0xa8834a)
+	pmat.roughness = 0.9
+	var jacket := pmat
+	var pants := mat(0x4a4a3f, 0.9)
+	var boot := mat(0x2c2620, 0.8)
+	var vest := mat(0x55603f, 0.85)
+	var helm := mat(0xb9b2a0, 0.5, 0.15)
+	var glove := mat(0x2e2a25, 0.8)
+	G.gun = mat(0x262626, 0.35, 0.65)
+	G.wood = mat(0x7a4a2a, 0.7)
+	for side in [["l", -3.4], ["r", 3.4]]:
+		var hip := Node3D.new()
+		hip.position = Vector3(0, 26, side[1])
+		pm.add_child(hip)
+		addm(cy(2.9, 2.3, 12.5), pants, 0, -6.2, 0, hip)
+		addm(sph(2.4), pants, 0, -12.4, 0, hip)
+		var knee := Node3D.new()
+		knee.position = Vector3(0, -12.4, 0)
+		hip.add_child(knee)
+		addm(cy(2.3, 1.8, 11.5), pants, 0, -5.8, 0, knee)
+		addm(cy(2.2, 2.3, 4), boot, 0, -10.4, 0, knee)
+		addm(bx(6.4, 2.6, 4.2), boot, 1.4, -12.3, 0, knee)
+		rig["h" + side[0]] = hip
+		rig["k" + side[0]] = knee
+	addm(cy(5.4, 5.8, 6, 14), pants, 0, 27, 0, up).scale = Vector3(0.85, 1, 1.25)
+	var torso := addm(cy(6.6, 5.2, 15, 18), jacket, 0, 36, 0, up)
+	torso.scale = Vector3(0.82, 1, 1.3)
+	addm(cy(6.1, 5.6, 7, 18), vest, 0.3, 32, 0, up).scale = Vector3(0.9, 1, 1.32)
+	addm(bx(1.2, 6, 5), mat(0x3e4530), 5.2, 33, -2.8, up)
+	addm(bx(1.2, 6, 5), mat(0x3e4530), 5.2, 33, 2.8, up)
+	addm(tor(3.4, 1.4), mat(0xa8352a, 0.9), 0, 43.2, 0, up)
+	addm(cy(1.8, 2, 3), skin, 0.4, 44.6, 0, up)
+	var head := Node3D.new()
+	head.position = Vector3(0.6, 48.6, 0)
+	up.add_child(head)
+	addm(sph(4.3), skin, 0, 0, 0, head).scale = Vector3(1, 1.08, 0.95)
+	addm(bx(1.4, 1.6, 1.4), skin, 4.2, -0.6, 0, head)
+	addm(sph(4.9, 18, 12, true), helm, -0.2, 0.6, 0, head)
+	addm(tor(4.6, 0.55, 24, 6), mat(0x3a352e), 0, 0.9, 0, head)
+	for z in [-1.6, 1.6]:
+		addm(cy(1.2, 1.2, 1.4, 12), glow(0xff8a2a, 2.0), 4.3, 1.9, z, head, false).rotation.z = PI / 2
+	addm(bx(9, 15, 12), mat(0x6a5a3e, 0.9), -8, 36.5, 0, up)
+	addm(bx(3, 10, 8), mat(0x5a4c34), -12.8, 34, 0, up)
+	addm(cy(3.4, 3.4, 14), mat(0x8a3b2a, 0.95), -8.5, 45.8, 0, up).rotation.x = PI / 2
+	rig.ar = _arm(up, 6.6, 0.1, 0.45, 1.45, jacket, glove)
+	rig.al = _arm(up, -6.6, 0.71, -0.79, 0.32, jacket, glove)
+	var gg := Node3D.new()
+	gg.position = Vector3(8, 33.5, 2.2)
+	up.add_child(gg)
+	rig.up = up
+	rig.gg = gg
+	rig.head = head
+	mf = addm(sph(2.6, 8, 6), _m_tr if _m_tr else glow(0xffd98a, 2.5), 29, 34.1, 2.2, pm, false)
+	mf.visible = false
+	pl = OmniLight3D.new()
+	pl.light_color = Data.hexcol(0xffc070)
+	pl.omni_range = 180
+	pl.light_energy = 0
+	pl.position = Vector3(31, 35, 2.2)
+	pm.add_child(pl)
+	_build_gun()
+
+func _arm(up: Node3D, z: float, s1: float, x1: float, e1: float, jacket: Material, glove: Material) -> Node3D:
+	var sh := Node3D.new()
+	sh.position = Vector3(0.4, 41.2, z)
+	up.add_child(sh)
+	addm(sph(2.6), jacket, 0, 0, 0, sh)
+	addm(cy(2.2, 1.9, 10), jacket, 0, -5, 0, sh)
+	var el := Node3D.new()
+	el.position.y = -10
+	sh.add_child(el)
+	addm(cy(1.9, 1.5, 9), jacket, 0, -4.5, 0, el)
+	addm(sph(1.7), glove, 0, -9.4, 0, el)
+	sh.rotation = Vector3(x1, 0, s1)
+	el.rotation.z = e1
+	return sh
+
+func _build_gun() -> void:
+	var gg: Node3D = rig.gg
+	for c in gg.get_children():
+		c.queue_free()
+	var w := cur_w()
+	var g: Material = G.gun
+	var wd: Material = G.wood
+	var B := func(a: float, b: float, c: float, x: float, y: float, z: float, m = null) -> MeshInstance3D:
+		return addm(bx(a, b, c), m if m else g, x, y, z, gg)
+	var C := func(r: float, l: float, x: float, y: float, z: float, m = null) -> MeshInstance3D:
+		var o := addm(cy(r, r, l, 10), m if m else g, x, y, z, gg)
+		o.rotation.z = PI / 2
+		return o
+	match w.id:
+		"ar":
+			B.call(14, 3.6, 2.6, 4, 0, 0); C.call(0.8, 10, 15.5, 0.6, 0)
+			B.call(2.4, 6, 2, 4, -4, 0).rotation.z = -0.25
+			B.call(2.2, 4, 2, -0.5, -3.4, 0); B.call(8, 3.4, 2.4, -6, -0.8, 0, wd); B.call(5, 1.6, 1.6, 5, 2.6, 0)
+		"smg":
+			B.call(10, 4, 2.6, 2, 0, 0); C.call(0.9, 5, 9.5, 0.6, 0); B.call(2, 8, 1.8, 3, -5.5, 0)
+			B.call(2.2, 4, 2, -1, -3.4, 0); B.call(6, 1.2, 1.2, -6, -0.4, 0); B.call(6, 1.2, 1.2, -6, 1.4, 0)
+		"sg":
+			C.call(1.3, 20, 13, 0.8, 0); B.call(12, 3.6, 2.8, 1, -0.6, 0); B.call(7, 2.6, 3, 9, -1.6, 0, wd)
+			B.call(9, 3.6, 2.6, -8, -1.2, 0, wd); B.call(2.2, 4, 2, -1, -3.6, 0)
+		_:
+			C.call(0.7, 22, 18, 1, 0); B.call(14, 3.4, 2.4, 2, 0, 0); C.call(1.6, 10, 4, 4.4, 0, mat(0x1d2a30, 0.3, 0.7))
+			B.call(10, 3.6, 2.4, -9, -0.8, 0, wd); B.call(2.2, 4, 2, -1, -3.4, 0)
+	mf.position = Vector3(8 + w.mz, 34.1, 2.2)
+	pl.position = Vector3(10 + w.mz, 35, 2.2)
+	mf.scale = Vector3.ONE * (1.8 if (w.pel > 1 or w.id == "sn") else 1.0)
+
+func _crate_mesh(c: Crate) -> void:
+	var g := Node3D.new()
+	g.position = Vector3(c.x, 0, c.y)
+	g.rotation.y = rnd(0, 3)
+	world.add_child(g)
+	if c.sack:
+		addm(sph(10, 12, 10), G.sack, 0, 8, 0, g).scale = Vector3(1.2, 0.85, 1)
+		addm(cy(2.5, 4, 6, 8), G.sack, 0, 16, 0, g)
+		c.st = addm(tor(3.6, 0.9, 12, 6), glow(0xf5c51a, 2.0), 0, 18, 0, g, false)
+	else:
+		var m: Material = G.cR if c.rare else G.cN
+		addm(G.cb, m, 0, 9, 0, g)
+		c.st = addm(G.cs, G.sR if c.rare else G.sN, 0, 12, 0, g, false)
+		c.lid = addm(G.lid, m, 0, 20, 0, g)
+	c.node = g
+
+func _human_mesh(h: Ent) -> void:
+	var g := Node3D.new()
+	var cl := h.cl
+	h.jm = StandardMaterial3D.new()
+	h.jm.albedo_color = Data.hexcol(cl[0])
+	h.jm.roughness = 0.85
+	var jacket := h.jm
+	var pants := mat(cl[1], 0.9)
+	var helm := mat(cl[2], 0.5)
+	var skin := mat(cl[3], 0.7)
+	var dk := mat(0x2c2620)
+	var gun := mat(0x262626, 0.4, 0.6)
+	h.legs = []
+	for z in [-3.4, 3.4]:
+		var hip := Node3D.new()
+		hip.position = Vector3(0, 26, z)
+		g.add_child(hip)
+		addm(cy(2.8, 2.2, 12.5, 10), pants, 0, -6.2, 0, hip)
+		var kn := Node3D.new()
+		kn.position.y = -12.4
+		hip.add_child(kn)
+		addm(cy(2.2, 1.8, 11.5, 10), pants, 0, -5.8, 0, kn)
+		addm(bx(6.2, 2.6, 4.2), dk, 1.4, -12.3, 0, kn)
+		hip.set_meta("kn", kn)
+		h.legs.append(hip)
+	addm(cy(5.4, 5.8, 6, 12), pants, 0, 27, 0, g).scale = Vector3(0.85, 1, 1.25)
+	addm(cy(6.4, 5.2, 15, 14), jacket, 0, 35.5, 0, g).scale = Vector3(0.82, 1, 1.3)
+	addm(bx(9, 14, 11), mat(cl[4], 0.9), -8, 36, 0, g)
+	addm(cy(1.8, 2, 3, 8), skin, 0.4, 44.4, 0, g)
+	addm(sph(4.3, 14, 10), skin, 0.6, 48.4, 0, g).scale = Vector3(1, 1.08, 0.95)
+	addm(sph(4.9, 14, 10, true), helm, 0.4, 49, 0, g)
+	addm(bx(1.2, 1.6, 5.4), mat(0x1d2224, 0.3, 0.5), 4.6, 49.2, 0, g, false)
+	for q in [[6.4, 0.45, 0.1, 1.45], [-6.4, -0.79, 0.71, 0.32]]:
+		var sh := Node3D.new()
+		sh.position = Vector3(0.4, 41, q[0])
+		g.add_child(sh)
+		addm(cy(2.1, 1.8, 10, 8), jacket, 0, -5, 0, sh)
+		var e := Node3D.new()
+		e.position.y = -10
+		sh.add_child(e)
+		addm(cy(1.8, 1.4, 9, 8), jacket, 0, -4.5, 0, e)
+		addm(sph(1.6, 8, 6), dk, 0, -9.2, 0, e)
+		sh.rotation = Vector3(q[1], 0, q[2])
+		e.rotation.z = q[3]
+	var gl := 24.0 if h.w == "sg" else (15.0 if h.w == "smg" else 21.0)
+	addm(bx(gl, 3.4, 2.4), gun, 8 + gl / 2, 33.5, 2.2, g)
+	addm(bx(2, 5, 2), gun, 12, 30, 2.2, g)
+	h.lab = Label3D.new()
+	h.lab.font = UI.f_inter_b
+	h.lab.font_size = 34
+	h.lab.pixel_size = 0.4
+	h.lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	h.lab.no_depth_test = true
+	h.lab.outline_size = 14
+	h.lab.outline_modulate = Color("#0d0c0acc")
+	world.add_child(h.lab)
+	world.add_child(g)
+	h.node = g
+
+func _enemy_mesh(e: Ent) -> void:
+	var g := Node3D.new()
+	var wk := e.t == "w"
+	var white := mat(0xe9e5dc, 0.35, 0.25)
+	var grey := mat(0x3a3d42, 0.5, 0.6)
+	var orange := mat(0xff6a1a, 0.5)
+	e.em = glow(0xffb14d, 2.2)
+	# Sichtkegel
+	var pivot := Node3D.new()
+	pivot.position = Vector3(e.r * 0.8, 4.0 if wk else 0.0, 0)
+	pivot.rotation.z = (PI / 2 - 0.12) if wk else 0.95
+	g.add_child(pivot)
+	var ch := 220.0 if wk else 200.0
+	e.cone_m = StandardMaterial3D.new()
+	e.cone_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	e.cone_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	e.cone_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	e.cone_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	e.cone_m.disable_fog = true
+	e.cone_m.albedo_color = Color(Data.hexcol(0x5ad8ff), 0.06)
+	var cmi := MeshInstance3D.new()
+	cmi.mesh = cy(0, 46.0 if wk else 62.0, ch, 20, false)
+	cmi.material_override = e.cone_m
+	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cmi.position.y = -ch / 2
+	pivot.add_child(cmi)
+	if wk:
+		var body := Node3D.new()
+		g.add_child(body)
+		addm(bx(44, 20, 34), white, 0, 0, 0, body)
+		addm(bx(46, 4, 36), orange, 0, -6, 0, body)
+		addm(bx(18, 16, 22), grey, 22, 6, 0, body)
+		addm(cy(6, 6, 4, 16), e.em, 31, 7, 0, body, false).rotation.z = PI / 2
+		addm(bx(10, 6, 6), grey, -20, 14, 8, body)
+		e.legs = []
+		var i := 0
+		for q in [[16, 18], [16, -18], [-16, 18], [-16, -18]]:
+			var hip := Node3D.new()
+			hip.position = Vector3(q[0], -4, q[1])
+			g.add_child(hip)
+			var pos: bool = q[1] > 0
+			addm(bx(6, 26, 6), grey, 0, -10, 6.0 if pos else -6.0, hip).rotation.x = -0.5 if pos else 0.5
+			addm(bx(5, 30, 5), white, 0, -30, 14.0 if pos else -14.0, hip)
+			hip.set_meta("ph", PI if i % 2 else 0.0)
+			e.legs.append(hip)
+			i += 1
+	else:
+		addm(sph(e.r * 0.75, 18, 14), white, 0, 0, 0, g).scale = Vector3(1.15, 0.75, 1)
+		addm(tor(e.r * 0.78, 1.6, 24, 6), orange, 0, 0, 0, g)
+		addm(sph(e.r * 0.28, 12, 10), e.em, e.r * 0.78, 0, 0, g, false)
+		e.rot = []
+		for i in 4:
+			var a := i / 4.0 * TAU + PI / 4
+			var ax := cos(a) * e.r * 1.35
+			var az := sin(a) * e.r * 1.35
+			var arm := addm(bx(e.r * 1.2, 2.4, 3), grey, ax * 0.55, 2, az * 0.55, g)
+			arm.rotation.y = -a
+			addm(cy(2.4, 2.4, 6, 8), grey, ax, 3, az, g)
+			e.rot.append(addm(bx(e.r * 1.1, 0.8, 2.6), mat(0x22252a), ax, 6.5, az, g, false))
+	world.add_child(g)
+	e.node = g
+
+func spark(x: float, z: float, col: int, n := 6, y := 26.0) -> void:
+	if not _sp_m.has(col):
+		_sp_m[col] = glow(col, 2.5)
+	for i in n:
+		var pt := Part.new()
+		pt.node = MeshInstance3D.new()
+		pt.node.mesh = _bm_sp
+		pt.node.material_override = _sp_m[col]
+		pt.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pt.node.position = Vector3(x, y, z)
+		world.add_child(pt.node)
+		pt.vx = rnd(-120, 120); pt.vy = rnd(40, 200); pt.vz = rnd(-120, 120); pt.life = rnd(0.25, 0.5)
+		parts.append(pt)
+
+func _name_txt(h: Ent) -> String:
+	if not h.rev:
+		return "Läufer ?"
+	return ("✓ " if h.disp == "freund" else "× ") + h.n
+
+# ---------- Darstellung pro Bild ----------
+func _draw3d(dt: float) -> void:
+	var on := strom().on
+	var ca := cos(p.ang)
+	var sa := sin(p.ang)
+	var rc := rig_c()
+	var vs := get_viewport().get_visible_rect().size
+	cam.position = rc.cam
+	var tgt: Vector3 = rc.pv + rc.dir * 200.0
+	if not cam.position.is_equal_approx(tgt):
+		cam.look_at(tgt, Vector3.UP)
+	var fv: float = (78.0 if vs.x < vs.y else 62.0) * (1 - cur_w().zoom * ads) * (1 + 0.08 * sp2)
+	cam.fov = fv
+	if shake > 0:
+		var k := shake * 0.35
+		cam.position += Vector3(rnd(-k, k), rnd(-k, k), rnd(-k, k))
+		shake = maxf(0, shake - dt * 30)
+	# Summen der nächsten Drohne
+	if hum and hum.playing:
+		var nd := 1e9
+		var ne: Ent = null
+		for e in en:
+			if e.t == "d":
+				var d := hyp3(e.x - p.x, e.y - p.y, e.h - 40)
+				if d < nd:
+					nd = d
+					ne = e
+		var v := 0.0 if (paused or ne == null or over) else 0.14 * pow(maxf(0, 1 - nd / 480), 2)
+		hum.volume_db = linear_to_db(maxf(0.0001, v / 0.14 * 0.5))
+		if ne:
+			hum.global_position = Vector3(ne.x, ne.h, ne.y)
+	# Spielfigur
+	var mvd := hyp(p.x - lpx, p.y - lpy)
+	var fx2 := (p.x - lpx) * ca + (p.y - lpy) * sa
+	lpx = p.x
+	lpy = p.y
+	mov += ((1.0 if mvd > 0.2 else 0.0) - mov) * minf(1, dt * 10)
+	var mo := mov
+	walk += mvd * 0.075
+	var ph := walk
+	sp2 += ((1.0 if spr else 0.0) - sp2) * minf(1, dt * 6)
+	var dirf := -1.0 if fx2 < -0.05 else 1.0
+	var sL := sin(ph) * 0.62 * (1 + 0.45 * sp2) * mo * dirf
+	rig.hl.rotation.z = sL
+	rig.hr.rotation.z = -sL
+	rig.kl.rotation.z = -(0.06 + 0.85 * maxf(0, -cos(ph)) * mo)
+	rig.kr.rotation.z = -(0.06 + 0.85 * maxf(0, cos(ph)) * mo)
+	rig.up.rotation.y = sin(ph) * 0.07 * mo
+	rig.up.position.y = -absf(cos(ph)) * 1.1 * mo + sin(t * 2.2) * 0.25
+	rig.up.rotation.z = -0.05 * mo + p.pitch * 0.22 - 0.24 * sp2
+	rig.head.rotation.z = 0.05 * mo
+	cr += ((1.0 if p.crouch else 0.0) - cr) * minf(1, dt * 8)
+	rig.hl.rotation.z += cr * 0.9
+	rig.hr.rotation.z += cr * 0.9
+	rig.kl.rotation.z -= cr * 1.6
+	rig.kr.rotation.z -= cr * 1.6
+	rig.hl.position.y = 26 - 8.3 * cr
+	rig.hr.position.y = 26 - 8.3 * cr
+	rig.up.position.y -= cr * 8.3
+	pm.position = Vector3(p.x, absf(sin(ph)) * 0.9 * mo * (1 - cr * 0.6), p.y)
+	pm.rotation.y = -p.ang
+	pmat.albedo_color = Data.hexcol(0xff5a4d if p.hit > 0 else 0xa8834a)
+	flash -= dt
+	mf.visible = flash > 0
+	pl.light_energy = 2.5 if flash > 0 else 0.0
+	# Kisten
+	for c in crates:
+		if c.node == null:
+			_crate_mesh(c)
+		if c.open and not c.done:
+			c.done = true
+			if c.lid:
+				c.lid.position = Vector3(-8, 17, 0)
+				c.lid.rotation.z = 0.9
+				c.st.material_override = G.sOff
+			else:
+				c.node.scale.y = 0.45
+				c.st.visible = false
+	# Ausgänge
+	for L in lifts:
+		var ok := avail(L)
+		var col := Data.hexcol(0x3fd0b8 if ok else (0xf2c94c if L.t == "zeit" else 0x6b655a))
+		L.mat.albedo_color = col
+		L.bm.albedo_color = Color(col, (0.22 + sin(t * 3) * 0.05) if ok else 0.05)
+		L.bc.emission = col
+	if mast_l:
+		mast_l.emission = Data.hexcol(0xff2a1a if sin(t * 4) > 0 else 0x300606)
+	if on and not g_on:
+		g_on = true
+		gm.emission = Data.hexcol(0xffd24a)
+		gm.emission_energy_multiplier = 2.0
+	# Ernter
+	for e in en:
+		if e.node == null:
+			_enemy_mesh(e)
+		var hunt := e.st == "hunt"
+		if e.t == "w":
+			e.node.position = Vector3(e.x, 44, e.y)
+			var ph2 := t * 7
+			for l in e.legs:
+				l.rotation.z = sin(ph2 + float(l.get_meta("ph"))) * 0.35
+		else:
+			e.node.position = Vector3(e.x, e.h + sin(t * 3 + e.x * 0.01) * 3, e.y)
+			for r in e.rot:
+				r.rotation.y += dt * 40
+			e.node.rotation.z = -0.12 if hunt else 0.0
+		e.node.rotation.y = -e.fa
+		var col := 0xff2a1a if hunt else (0xffc21a if (e.st == "sus" or e.st == "search") else 0x5ad8ff)
+		e.em.emission = Data.hexcol(col)
+		e.cone_m.albedo_color = Color(Data.hexcol(col), 0.09 if hunt else 0.06)
+	# Läufer
+	for h in hu:
+		if h.hp <= 0:
+			if h.node:
+				h.node.queue_free()
+				h.lab.queue_free()
+				h.node = null
+			continue
+		if h.node == null:
+			_human_mesh(h)
+		var mvh := hyp(h.x - h.px, h.y - h.py) if h.px != 0.0 else 0.0
+		h.px = h.x
+		h.py = h.y
+		h.wk += mvh * 0.075
+		var on2 := 1.0 if mvh > 0.15 else 0.0
+		var sw := sin(h.wk) * 0.6 * on2
+		h.legs[0].rotation.z = sw
+		h.legs[1].rotation.z = -sw
+		h.legs[0].get_meta("kn").rotation.z = -(0.06 + 0.8 * maxf(0, -cos(h.wk)) * on2)
+		h.legs[1].get_meta("kn").rotation.z = -(0.06 + 0.8 * maxf(0, cos(h.wk)) * on2)
+		h.node.position = Vector3(h.x, absf(sin(h.wk)) * 0.8 * on2, h.y)
+		h.node.rotation.y = -h.fa
+		h.jm.emission_enabled = h.hit > 0
+		h.jm.emission = Data.hexcol(0x661111)
+		var key := h.disp if h.rev else "?"
+		if h.lk != key:
+			h.lk = key
+			h.lab.text = _name_txt(h)
+			h.lab.modulate = (Color("#5fe08a") if h.disp == "freund" else Color("#ff5a4d")) if h.rev else Color("#d8d2c4")
+		h.lab.position = Vector3(h.x, 66, h.y)
+		h.lab.visible = dist_p(h) < 520
+	# Geschosse
+	for b in bul:
+		if b.node == null:
+			b.node = MeshInstance3D.new()
+			b.node.mesh = _bm_tr if b.mine else _bm_eb
+			b.node.material_override = _m_tr if b.mine else _m_eb
+			b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.add_child(b.node)
+		b.node.position = Vector3(b.x, b.h, b.y)
+		if b.mine:
+			var v := Vector3(b.vx, b.vh, b.vy)
+			if absf(v.normalized().y) < 0.98:
+				b.node.look_at(b.node.position + v, Vector3.UP)
+	for q in parts:
+		q.life -= dt
+		q.vy -= 500 * dt
+		q.node.position += Vector3(q.vx, q.vy, q.vz) * dt
+		if q.life <= 0:
+			q.node.queue_free()
+	parts = parts.filter(func(q): return q.life > 0)
+	aim_lock = aim_t(rc).lock or aa_t != null
+	hud.queue_redraw()
+
+## 3D-Punkt auf den Bildschirm (für das HUD)
+func proj(x: float, y: float, z: float) -> Dictionary:
+	var v := Vector3(x, y, z)
+	if cam.is_position_behind(v):
+		return {"ok": false}
+	var s := cam.unproject_position(v)
+	return {"ok": true, "p": s}

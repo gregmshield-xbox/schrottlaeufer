@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 0.90007
+- Godot-Fassung im Ordner `godot/`: das komplette Spiel als Godot-4.7-Projekt, bereit für den Export als Android-App
+- Töne, Musik und Texturen als Dateien; Android-Zurück-Taste; Pause, wenn die App in den Hintergrund geht
+
 ## 0.90006
 - Eigenes Design für Menü und Intro: Stahl, Grünspan und Bernstein-Glut, Tunnelbögen, Schablonen-Schrift, neues Logo, Lichtschacht im Intro
 - Die Maschinen heißen jetzt Ernter, das Material Glutkern

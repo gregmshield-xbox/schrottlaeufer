@@ -1,11 +1,15 @@
 # Schrottläufer
 
 Ein 3D-Extraction-Spiel von **Nebelwand** für Browser, Handy und Controller.
-Aktuelle Version: **0.90006**
+Aktuelle Version: **0.90007**
 
 Vor vierzig Jahren kamen die Ernter, Maschinen, die alles holen, was Strom trägt. Die Menschen leben seitdem in den Tunneln von Tiefstadt. Als Läufer gehst du nach oben, plünderst Material und versuchst, lebend zurückzukommen.
 
-## Starten
+## Godot-Fassung
+
+Im Ordner [`godot/`](godot/README.md) liegt das Spiel als Projekt für die Godot Engine 4.7, vorbereitet für den Export als Android-App (Play Store). Anleitung dort.
+
+## Starten (Web-Fassung)
 
 `index.html` im Browser öffnen (am besten Chrome oder Edge). Die Datei `nebelwand.webp` muss im selben Ordner liegen. Die 3D-Bibliothek three.js wird beim Start aus dem Internet geladen.
 
@@ -42,6 +46,7 @@ Vor vierzig Jahren kamen die Ernter, Maschinen, die alles holen, was Strom träg
 | `nebelwand.webp` | Studio-Logo fürs Intro |
 | `docs/geschichte.md` | die Story-Kapitel |
 | `CHANGELOG.md` | Versionsverlauf |
+| `godot/` | Godot-Fassung (App) |
 
 ## Versionierung
 

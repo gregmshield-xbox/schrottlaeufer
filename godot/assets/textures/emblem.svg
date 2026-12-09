@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256"><defs><radialGradient id="g" cx="100" cy="122" r="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff1cf"/><stop offset=".35" stop-color="#e8a33a"/><stop offset="1" stop-color="#e8a33a" stop-opacity="0"/></radialGradient></defs>
+<polygon points="100,8 180,54 180,146 100,192 20,146 20,54" fill="#172124" stroke="#c9c2b0" stroke-width="7" stroke-linejoin="round"/>
+<polygon points="100,26.4 164,63.2 164,136.8 100,173.6 36,136.8 36,63.2" fill="none" stroke="#33444a" stroke-width="3"/><circle cx="100" cy="26.4" r="4" fill="#8fa1a3"/><circle cx="164" cy="63.2" r="4" fill="#8fa1a3"/><circle cx="164" cy="136.8" r="4" fill="#8fa1a3"/><circle cx="100" cy="173.6" r="4" fill="#8fa1a3"/><circle cx="36" cy="136.8" r="4" fill="#8fa1a3"/><circle cx="36" cy="63.2" r="4" fill="#8fa1a3"/>
+<g stroke="#4f6267" stroke-width="5"><line x1="66" y1="70" x2="66" y2="150"/><line x1="82" y1="70" x2="82" y2="150"/><line x1="118" y1="70" x2="118" y2="150"/><line x1="134" y1="70" x2="134" y2="150"/></g>
+<circle cx="100" cy="122" r="40" fill="url(#g)"/><circle cx="100" cy="122" r="11" fill="#fff1cf"/>
+<path d="M100 40 L130 74 L112 74 L112 94 L88 94 L88 74 L70 74 Z" fill="#e6e1d3" stroke="#172124" stroke-width="4" stroke-linejoin="round"/></svg>

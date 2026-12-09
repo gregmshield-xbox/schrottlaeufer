@@ -1,0 +1,424 @@
+extends Control
+## Anzeigen im Raid: Leben, Ausdauer, Infos, Fadenkreuz, Markierungen, Minikarte, Touch-Knöpfe.
+
+var raid  ## raid.gd
+var hp_bar: ColorRect
+var hp_bg: Panel
+var st_bar: ColorRect
+var st_bg: Panel
+var pills := {}
+var mini: Control
+var quit: Button
+var prompt: PanelContainer
+var p_txt: Label
+var p_bar: ColorRect
+var pad_hud: PanelContainer
+var vig: GradientTexture2D
+var font: Font
+var _fs := 0
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	font = UI.f_inter_b
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0))
+	g.set_color(1, Color(0, 0, 0, 0.32))
+	g.add_point(0.55, Color(0, 0, 0, 0))
+	vig = GradientTexture2D.new()
+	vig.gradient = g
+	vig.fill = GradientTexture2D.FILL_RADIAL
+	vig.fill_from = Vector2(0.5, 0.5)
+	vig.fill_to = Vector2(1.05, 1.05)
+	var v := UI.vbox(5)
+	v.position = Vector2(10, 10)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(v)
+	hp_bg = _bar_bg(180, 12)
+	v.add_child(hp_bg)
+	hp_bar = _bar_fill(hp_bg, Data.C_OK)
+	st_bg = _bar_bg(150, 7)
+	v.add_child(st_bg)
+	st_bar = _bar_fill(st_bg, Color("#f5c51a"))
+	for k in ["heal", "w", "st", "pouch", "ziel"]:
+		var p := PanelContainer.new()
+		p.theme_type_variation = "Pill"
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		var r := UI.rich("", 13)
+		r.fit_content = true
+		r.autowrap_mode = TextServer.AUTOWRAP_OFF
+		r.custom_minimum_size.x = 10
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(r)
+		v.add_child(p)
+		pills[k] = r
+	mini = Control.new()
+	mini.custom_minimum_size = Vector2(124, 124)
+	mini.size = Vector2(124, 124)
+	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini.draw.connect(_draw_mini)
+	add_child(mini)
+	quit = UI.btn("Aufgeben", _quit)
+	quit.custom_minimum_size = Vector2(0, 32)
+	quit.add_theme_font_size_override("font_size", 13)
+	quit.focus_mode = Control.FOCUS_NONE
+	add_child(quit)
+	prompt = PanelContainer.new()
+	prompt.theme_type_variation = "Pill"
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pv := UI.vbox(4)
+	p_txt = UI.lbl("", "")
+	p_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(p_txt)
+	var pb := Panel.new()
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pb.custom_minimum_size = Vector2(340, 8)
+	var sb := UI.box(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 4, 0)
+	pb.add_theme_stylebox_override("panel", sb)
+	p_bar = ColorRect.new()
+	p_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_bar.color = Data.C_OK
+	p_bar.size = Vector2(0, 8)
+	pb.add_child(p_bar)
+	pv.add_child(pb)
+	prompt.add_child(pv)
+	prompt.visible = false
+	add_child(prompt)
+	pad_hud = PanelContainer.new()
+	pad_hud.theme_type_variation = "Pill"
+	pad_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pl := UI.lbl("🎮 L3 Sprint · R3 Ducken · LT Zielen · RT Feuer · B Heilen", "")
+	pl.add_theme_font_size_override("font_size", 12)
+	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad_hud.add_child(pl)
+	add_child(pad_hud)
+
+func _bar_bg(w: float, h: float) -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(w, h)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := UI.box(Color(0, 0, 0, 0.5), Color(1, 1, 1, 0.19), 1, int(h / 2), 0)
+	p.add_theme_stylebox_override("panel", s)
+	p.clip_contents = true
+	return p
+
+func _bar_fill(bg: Panel, c: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = c
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(r)
+	return r
+
+var _quit_t := 0
+func _quit() -> void:
+	if raid.over:
+		return
+	if Time.get_ticks_msec() - _quit_t < 2500:
+		raid.end(false, "Aufgegeben")
+	else:
+		_quit_t = Time.get_ticks_msec()
+		quit.text = "Sicher? Nochmal tippen"
+		get_tree().create_timer(2.5).timeout.connect(func():
+			if is_instance_valid(quit):
+				quit.text = "Aufgeben")
+
+# ---------- Positionen der Touch-Knöpfe ----------
+func _vs() -> Vector2:
+	return get_viewport().get_visible_rect().size
+
+func _by() -> float:
+	return maxf(_vs().y * 0.38, 196.0)
+
+func hb() -> Vector2:
+	return Vector2(_vs().x - 34, _by())
+
+func wb() -> Vector2:
+	return Vector2(_vs().x - 34, _by() + 56)
+
+func cb() -> Vector2:
+	return Vector2(_vs().x - 34, _by() + 112)
+
+func fbp() -> Vector2:
+	return Vector2(_vs().x - 76, _vs().y - 74)
+
+func show_fire() -> bool:
+	return Data.S.af == false
+
+func quit_rect() -> Rect2:
+	return quit.get_global_rect().grow(6)
+
+# ---------- Infos ----------
+func _process(_dt: float) -> void:
+	if raid == null:
+		return
+	var vs := _vs()
+	var small := Data.touch_dev
+	var p = raid.p
+	var w: Dictionary = raid.cur_w()
+	mini.size = Vector2(92, 92) if small else Vector2(124, 124)
+	mini.position = Vector2(vs.x - mini.size.x - 10, 10)
+	quit.position = Vector2(vs.x - quit.size.x - 10, mini.position.y + mini.size.y + 8)
+	var hpw := 130.0 if small else 180.0
+	hp_bg.custom_minimum_size.x = hpw
+	hp_bar.size = Vector2(hpw * clampf(p.hp / p.mx, 0, 1), 12)
+	hp_bar.color = Data.C_BAD if p.hp / p.mx < 0.3 else Data.C_OK
+	var stw: float = (110.0 if small else 150.0) * raid.sta_max / 100.0
+	st_bg.custom_minimum_size.x = stw
+	st_bar.size = Vector2(stw * raid.sta / raid.sta_max, 7)
+	st_bar.color = (Data.C_BAD if sin(raid.t * 10) > 0 else Color("#aa3333")) if raid.exh else Color("#f5c51a")
+	var fs := 11 if small else 13
+	if fs != _fs:
+		_fs = fs
+		for k in pills:
+			pills[k].add_theme_font_size_override("normal_font_size", fs)
+			pills[k].add_theme_font_size_override("bold_font_size", fs)
+	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b] · [b][color=#3fd0b8]✚ %d[/color][/b]%s" % [Data.r_lvl(), raid.heals, " · heilt …" if raid.heal_t > 0 else ""])
+	var ammo_t: String = "[color=#f2c94c]Nachladen …[/color]" if raid.rel_t > 0 else "[b][color=%s]%d[/color][/b]/%d" % ["#efe8da" if raid.ammo[w.id] else "#ff5a4d", raid.ammo[w.id], w.mag]
+	_setp("w", "[b]%s[/b] · %s" % [w.n.split(" ")[0], ammo_t])
+	var st: Array = [["Unentdeckt", "#5ad8ff"], ["Verdacht", "#ffc21a"], ["Gejagt", "#ff8a2a"], ["Entdeckt!", "#ff3b2a"]][raid.stl]
+	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
+	var hidden: bool = hid and raid.stl == 0
+	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
+	var tm := "%d:%02d" % [int(raid.t) / 60, int(raid.t) % 60]
+	_setp("pouch", "[b]Tasche[/b] %d Wert%s · %s" % [raid.value(), " · 🔑" if raid.has_key else "", tm])
+	var S := Data.S
+	var l: int = S.lv[S.ziel]
+	var zp: Control = pills.ziel.get_parent()
+	if l >= Data.MAX or small:
+		zp.visible = false
+	else:
+		zp.visible = true
+		var c := Data.cost(l)
+		var parts := []
+		for k in Data.MAT:
+			if c[k]:
+				var h: int = S.mat[k] + raid.pouch[k]
+				parts.append("[color=%s]%s %d/%d[/color]" % ["#3fd0b8" if h >= c[k] else "#efe8da", Data.MN[k][0], mini_(h, c[k]), c[k]])
+		_setp("ziel", "[b]Ziel[/b] " + " · ".join(parts))
+	# Ausgang / Generator
+	var L = raid.at
+	if L:
+		prompt.visible = true
+		if raid.avail(L):
+			var n: float = raid.need(L)
+			p_txt.text = "%s · %.1f s" % ["Notluke" if L.t == "luke" else "Aufzug " + L.n, maxf(0, n - L.prog)]
+			p_bar.size.x = 340 * minf(1, L.prog / n)
+		else:
+			p_txt.text = raid.lock_txt(L)
+			p_bar.size.x = 340 * (minf(1, raid.t / L.at) if L.t == "zeit" else 0.0)
+	elif raid.hyp(raid.gen.x - p.x, raid.gen.y - p.y) < 60 and not raid.strom().on:
+		prompt.visible = true
+		p_txt.text = "Generator startet …"
+		p_bar.size.x = 340 * raid.gen.prog / 3.0
+	else:
+		prompt.visible = false
+	if prompt.visible:
+		prompt.reset_size()
+		prompt.position = Vector2((vs.x - prompt.size.x) / 2, vs.y - prompt.size.y - 24)
+	pad_hud.visible = Sfx.pad_on and not raid.over and not raid.paused and not small
+	pad_hud.reset_size()
+	pad_hud.position = Vector2((vs.x - pad_hud.size.x) / 2, 10)
+	mini.queue_redraw()
+
+func _setp(k: String, txt: String) -> void:
+	if pills[k].text != txt:
+		pills[k].text = txt
+
+static func mini_(a: int, b: int) -> int:
+	return mini(a, b)
+
+# ---------- Zeichnen ----------
+func _txt(pos: Vector2, t: String, size: int, col: Color, shadow := true) -> void:
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := pos - Vector2(w / 2, -size * 0.35)
+	if shadow:
+		draw_string(font, at + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, col.a))
+	draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+func _ring(c: Vector2, r: float, frac: float, col: Color, w: float) -> void:
+	if frac <= 0:
+		return
+	draw_arc(c, r, -PI / 2, -PI / 2 + TAU * minf(1, frac), maxi(8, int(48 * frac)), col, w, true)
+
+func _draw() -> void:
+	if raid == null or raid.cam == null:
+		return
+	var R = raid
+	var vs := _vs()
+	var dt := minf(0.05, get_process_delta_time())
+	var p = R.p
+	var cx := vs / 2
+	draw_texture_rect(vig, Rect2(Vector2.ZERO, vs), false)
+	for c in R.crates:
+		if c.prog > 0 and not c.open:
+			var s: Dictionary = R.proj(c.x, 36, c.y)
+			if s.ok:
+				_ring(s.p, 20, c.prog / 0.7, Color.WHITE, 3)
+	if not R.strom().on and R.gen.prog > 0:
+		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
+		if s.ok:
+			_ring(s.p, 26, R.gen.prog / 3.0, Data.C_WARN, 5)
+	for e in R.en:
+		if e.hp < e.mx:
+			var s: Dictionary = R.proj(e.x, e.h + 26, e.y)
+			if s.ok:
+				draw_rect(Rect2(s.p.x - 20, s.p.y, 40, 5), Color(0, 0, 0, 0.67))
+				draw_rect(Rect2(s.p.x - 20, s.p.y, 40 * e.hp / e.mx, 5), Data.C_BAD)
+	for e in R.en:
+		if e.aw < 0.05 and e.st == "patrol":
+			continue
+		var s: Dictionary = R.proj(e.x, e.h + (40 if e.t == "w" else 30), e.y)
+		if not s.ok:
+			continue
+		var hn: bool = e.st == "hunt"
+		var col := Color("#ff3b2a") if hn else Color("#ffc21a")
+		draw_circle(s.p, 12, Color(0, 0, 0, 0.67))
+		_ring(s.p, 12, 1.0 if hn else e.aw, col, 3)
+		_txt(s.p, "!" if hn else "?", 15, col, false)
+	for f in R.fxl:
+		var s: Dictionary = R.proj(f.x, 60, f.y)
+		if s.ok:
+			var c: Color = f.col
+			c.a = minf(1, f.life)
+			_txt(s.p, f.txt, 16, c)
+	# Treffer-Richtung
+	var rr := minf(vs.x, vs.y) * 0.3
+	var keep := []
+	for q in R.dmg_list:
+		q.t -= dt
+		if q.t > 0:
+			keep.append(q)
+			var a: float = atan2(q.y - p.y, q.x - p.x) - p.ang - PI / 2
+			var al := minf(1, q.t / 0.8)
+			var col := Color(1, 0.165, 0.1, al)
+			draw_arc(cx, rr, a - 0.32, a + 0.32, 16, col, 10, true)
+			var tp := cx + Vector2(cos(a), sin(a)) * (rr + 16)
+			draw_colored_polygon(PackedVector2Array([tp + Vector2(cos(a), sin(a)) * 14, tp + Vector2(cos(a + 2.3), sin(a + 2.3)) * 10, tp + Vector2(cos(a - 2.3), sin(a - 2.3)) * 10]), col)
+	R.dmg_list = keep
+	if R.dmg_f > 0:
+		R.dmg_f -= dt
+		var a: float = R.dmg_f * 1.1
+		for i in 6:
+			var k := i / 6.0
+			var m := vs * (0.5 - k * 0.08)
+			draw_rect(Rect2(cx - m - Vector2(4, 4), (m + Vector2(4, 4)) * 2), Color(1, 0.12, 0.08, a * 0.14), false, maxf(vs.x, vs.y) * 0.04)
+	for e in R.en + R.hu:
+		if e.mark <= 0 or e.hp <= 0:
+			continue
+		e.mark -= dt
+		var s: Dictionary = R.proj(e.x, (e.h if e.t != "h" else 48.0) + (26 if e.t == "h" else (50 if e.t == "w" else 38)), e.y)
+		if not s.ok:
+			continue
+		var col := Color(1, 0.165, 0.1, minf(1, e.mark))
+		var sp: Vector2 = s.p
+		draw_colored_polygon(PackedVector2Array([sp + Vector2(0, 12), sp + Vector2(-10, -6), sp + Vector2(10, -6)]), col)
+		draw_arc(sp + Vector2(0, 30), 24, 0, TAU, 32, col, 2, true)
+	if R.hm > 0 or R.hm_k > 0:
+		var k: bool = R.hm_k > 0
+		var z := 13.0 if k else 9.0
+		var g2 := 5.0
+		var col := Color("#ff3b2a") if k else Color.WHITE
+		for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			draw_line(cx + d * g2, cx + d * (g2 + z), col, 3.5 if k else 2.5, true)
+		R.hm -= dt
+		R.hm_k -= dt
+	if R.aa_t:
+		var s: Dictionary = R.proj(R.aa_t.x, 34.0 if R.aa_t.t == "h" else R.aa_t.h, R.aa_t.y)
+		if s.ok:
+			var z := 16.0
+			var col := Color("#ff5a2a")
+			for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var sp: Vector2 = s.p
+				draw_polyline(PackedVector2Array([sp + Vector2(d.x * z, d.y * (z - 7)), sp + d * z, sp + Vector2(d.x * (z - 7), d.y * z)]), col, 2.5, true)
+	# Fadenkreuz
+	var lock: bool = R.aim_lock
+	var ccol := Color("#ff5a2a") if lock else Color(1, 1, 1, 0.94)
+	var g3: float = 5 - 2 * R.ads
+	var l2: float = 14 - 5 * R.ads
+	for q in [[-l2, 0, -g3, 0], [g3, 0, l2, 0], [0, -l2, 0, -g3], [0, g3, 0, l2]]:
+		draw_line(cx + Vector2(q[0], q[1]), cx + Vector2(q[2], q[3]), ccol, 2, true)
+	if R.ads > 0.05:
+		var c2 := ccol
+		c2.a *= R.ads
+		draw_arc(cx, 20, 0, TAU, 40, c2, 2, true)
+		draw_circle(cx, 1.8, c2)
+	if R.cur_w().id == "sn" and R.ads > 0.6:
+		var r := minf(vs.x, vs.y) * 0.42
+		var al := minf(1, (R.ads - 0.6) * 3)
+		var bk := Color(0.02, 0.02, 0.02, al)
+		var pts := PackedVector2Array()
+		for i in 65:
+			var a := TAU * i / 64.0
+			pts.append(cx + Vector2(cos(a), sin(a)) * r)
+		draw_rect(Rect2(0, 0, cx.x - r + 1, vs.y), bk)
+		draw_rect(Rect2(cx.x + r - 1, 0, vs.x - cx.x - r + 1, vs.y), bk)
+		var thick := r * 0.6
+		draw_arc(cx, r + thick / 2, 0, TAU, 96, bk, thick + 2, true)
+		var lc := Color(0, 0, 0, al)
+		draw_line(Vector2(cx.x - r, cx.y), Vector2(cx.x - 8, cx.y), lc, 2)
+		draw_line(Vector2(cx.x + 8, cx.y), Vector2(cx.x + r, cx.y), lc, 2)
+		draw_line(Vector2(cx.x, cx.y + 8), Vector2(cx.x, cx.y + r), lc, 2)
+	if R.heal_t > 0:
+		draw_rect(Rect2(5, 5, vs.x - 10, vs.y - 10), Color(0.247, 0.816, 0.722, 0.45), false, 10)
+	# Touch
+	if R.touch_ui():
+		if show_fire():
+			var f := fbp()
+			var on: bool = R.am != null and R.am.fire
+			draw_circle(f, 36, Color(1, 0.54, 0.16, 0.73 if on else 0.27))
+			draw_arc(f, 36, 0, TAU, 40, Color("#ff8a2a"), 2, true)
+			_txt(f, "Feuer", 13, Color.WHITE, false)
+		var btns := [[hb(), "✚%d" % R.heals, R.heal_t > 0], [cb(), "⤓", p.crouch]]
+		if R.slots.size() > 1:
+			btns.append([wb(), "⇄", false])
+		for b in btns:
+			draw_circle(b[0], 24, Color(0.247, 0.816, 0.722, 0.67) if b[2] else Color(0.05, 0.047, 0.04, 0.47))
+			draw_arc(b[0], 24, 0, TAU, 32, Color(1, 1, 1, 0.33), 1.5, true)
+			_txt(b[0], b[1], 15, Color.WHITE, false)
+		if R.t < 6:
+			var al := minf(1, (6 - R.t) / 1.5)
+			var tip := "Links laufen · rechts ziehen = umsehen · tippen = schießen" if Data.S.af == false else "Links laufen · rechts ziehen = umsehen · Feuer automatisch auf Ziele"
+			var tw := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24
+			draw_rect(Rect2(vs.x / 2 - tw / 2, vs.y - 54, tw, 30), Color(0.05, 0.047, 0.04, 0.8 * al))
+			_txt(Vector2(vs.x / 2, vs.y - 39), tip, 13, Color(1, 1, 1, al), false)
+	for o in [R.mv, R.am]:
+		if o and not o.fire:
+			var oc := Vector2(o.ox, o.oy)
+			draw_arc(oc, 55, 0, TAU, 48, Color(1, 1, 1, 0.38), 3, true)
+			var d := Vector2(o.x, o.y) - oc
+			if d.length() > 55:
+				d = d.normalized() * 55
+			draw_circle(oc + d, 24, Color(1, 0.54, 0.16, 0.53) if o == R.am else Color(1, 1, 1, 0.4))
+
+func _draw_mini() -> void:
+	var R = raid
+	var sz := mini.size.x
+	var m: float = sz / 2200.0
+	var c := mini
+	c.draw_style_box(UI.box(Color("#0d0c0acc"), Color(1, 1, 1, 0.19), 1, 12, 0), Rect2(Vector2.ZERO, mini.size))
+	for w in R.walls:
+		c.draw_rect(Rect2(w.x * m, w.y * m, maxf(1, w.w * m), maxf(1, w.h * m)), Color("#6b5a44") if w.car else Color("#4a443a"))
+	var k := sz / 248.0
+	for L in R.lifts:
+		var ok: bool = R.avail(L)
+		var col := Data.C_OK if ok else (Data.C_WARN if L.t == "zeit" else Color("#6b655a"))
+		var pp := Vector2(L.x * m, L.y * m)
+		c.draw_circle(pp, 13 * k, col)
+		var fs := int(22 * k)
+		var tw := UI.f_chakra.get_string_size(L.n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		c.draw_string(UI.f_chakra, pp + Vector2(-tw / 2, fs * 0.36), L.n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#13120f"))
+	var on: bool = R.strom().on
+	c.draw_rect(Rect2(R.gen.x * m - 6 * k, R.gen.y * m - 6 * k, 12 * k, 12 * k), Data.C_WARN if on else Color("#6b655a"))
+	var p = R.p
+	for h in R.hu:
+		if h.hp <= 0:
+			continue
+		if not h.rev and R.dist_p(h) > 450:
+			continue
+		var col := (Color("#5fe08a") if h.disp == "freund" else Data.C_BAD) if h.rev else Color("#d8d2c4")
+		c.draw_circle(Vector2(h.x * m, h.y * m), 6 * k, col)
+	var pp := Vector2(p.x * m, p.y * m)
+	c.draw_line(pp, pp + Vector2(cos(p.ang), sin(p.ang)) * 22 * k, Color("#ff8a2a"), 4 * k)
+	c.draw_circle(pp, 7 * k, Color("#ff8a2a"))
