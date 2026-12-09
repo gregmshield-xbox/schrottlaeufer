@@ -27,13 +27,13 @@ func _ready() -> void:
 			if w.mast or w.wagon or w.car:
 				continue
 			var cx: float = w.x + w.w / 2
-			var cz: float = w.y + w.h + 170
-			if w.hgt > 70 and cz < r.W - 40 and not r.in_wall(cx + 60, cz, 40):
+			var cz: float = w.y + w.h + 300
+			if w.hgt > 200 and cz < r.W - 40 and not r.in_wall(cx + 60, cz, 40):
 				best = w
 				break
 		if best:
 			r.p.x = best.x + best.w / 2 + 60
-			r.p.y = best.y + best.h + 170
+			r.p.y = best.y + best.h + 300
 			r.p.ang = -PI / 2
 			r.p.pitch = 0.18
 		for i in 20:

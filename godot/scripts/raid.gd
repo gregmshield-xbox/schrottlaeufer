@@ -1838,95 +1838,49 @@ func free_spots(n: int, r: float) -> Array:
 func tex(path: String) -> Texture2D:
 	return load(path)
 
-## Kenney-Häuser: Modell → Dachhöhe (Anteil der Kachelbreite)
-const KEN := {"building-garage": 0.5, "building-small-a": 0.9, "building-small-d": 0.9, "building-small-b": 1.3, "building-small-c": 1.7}
+## Zerbombte Häuser (Ruins) für Block w; Schutt sammelt sich in rub.
+var _ruin_mat: ShaderMaterial
 
-## Füllt die Gebäudefläche w mit Kenney-Häusern. Das Dach liegt genau auf w.hgt,
-## damit Kollision und begehbare Dächer unverändert bleiben.
-func _kenney_block(w, gn: Node3D, bld: Dictionary) -> void:
+func _ruin_block(w, gn: Node3D, rub: Dictionary) -> void:
+	if _ruin_mat == null:
+		_ruin_mat = toon(Color.WHITE, 0.45, 0.0, true)
+		_ruin_mat.set_shader_parameter("use_vertex_color", true)
+		_ruin_mat.set_shader_parameter("desat", 0.25)
+		_ruin_mat.set_shader_parameter("grime", 1.0)
+		_ruin_mat.set_shader_parameter("grime_h", 95.0)
+		_ruin_mat.set_shader_parameter("brick", 1.0)
+		_ruin_mat.set_shader_parameter("brick_col", Color(0.48, 0.26, 0.19))
+	var r := Ruins.new()
+	var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
+	var mesh := r.build(w, fac, M.get("chim", false) or randf() < 0.2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _ruin_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gn.add_child(mi)
+	# Schutt am Blockrand und innen (nur Optik)
+	if not rub.has("r"):
+		rub["r"] = []
+		rub["s"] = []
+	var rc := [0x6e6a62, 0x7d776c, 0x5e5850, 0x7a5a48, 0x6a5040]
 	var gy := gn.position.y
-	var h: float = w.hgt
-	var cell := clampf(h / rnd(1.0, 1.8), 60.0, 130.0)
-	var nx := maxi(2, roundi(w.w / cell))
-	var nz := maxi(2, roundi(w.h / cell))
-	var cw: float = w.w / nx
-	var cd: float = w.h / nz
-	var tint := Color.WHITE.lerp(Data.hexcol(pick(M.fac)), 0.55) * 0.8
-	tint.a = 1.0
-	# passende Modelle für das Verhältnis Höhe : Breite
-	var r := h / minf(cw, cd)
-	var names := KEN.keys()
-	names.sort_custom(func(a, b): return absf(KEN[a] - r) < absf(KEN[b] - r))
-	var cand := names.slice(0, 2)
-	# Sockel gegen Lücken am Hang
-	addm(bx(w.w * 0.97, 16, w.h * 0.97), mat(0x55524c, 0.9), w.x + w.w / 2, -6, w.y + w.h / 2, gn, false)
-	for ix in nx:
-		for iz in nz:
-			var nm: String = pick(cand)
-			# Nur die Vorderseite (+z) hat Fenster: nach außen drehen.
-			# 0 = +z, 1 = +x, 2 = -z, 3 = -x
-			var outs := []
-			if iz == nz - 1: outs.append(0)
-			if ix == nx - 1: outs.append(1)
-			if iz == 0: outs.append(2)
-			if ix == 0: outs.append(3)
-			var rot: int = pick(outs) if outs.size() > 0 else ri(0, 3)
-			var sx := cw / 0.94
-			var sz := cd / 0.94
-			if rot % 2 == 1:
-				var t := sx
-				sx = sz
-				sz = t
-			var b := Basis(Vector3.UP, rot * PI / 2) * Basis.from_scale(Vector3(sx, h / KEN[nm], sz))
-			var pos := Vector3(w.x + cw * (ix + 0.5), gy, w.y + cd * (iz + 0.5))
-			if not bld.has(nm):
-				bld[nm] = []
-			bld[nm].append([Transform3D(b, pos), tint])
-	# Schutt und Trümmer am Blockrand (nur Optik, flach)
-	if not bld.has("_rubble"):
-		bld["_rubble"] = []
-		bld["_slabs"] = []
-	var rc := [0x6e6a62, 0x7d776c, 0x5e5850, 0x8a7f70, 0x6a5a48]
-	for k in ri(3, 8):
+	for q in r.extra_rubble:
+		var sc := rnd(1.2, 2.4)
+		rub["r"].append({"x": q.x, "z": q.z, "y": q.y + gy - gh(q.x, q.z), "s": sc, "sy": sc * rnd(0.35, 0.6), "ry": rnd(0, 3), "c": pick(rc)})
+	for k in ri(4, 9):
 		var e := ri(0, 3)
 		var t := randf()
-		var o := rnd(2, 16)
+		var o := rnd(4, 22)
 		var x: float = w.x + (t * w.w if e % 2 == 0 else (-o if e == 3 else w.w + o))
 		var z: float = w.y + (t * w.h if e % 2 == 1 else (-o if e == 2 else w.h + o))
-		var sc := rnd(0.6, 1.7)
-		bld["_rubble"].append({"x": x, "z": z, "y": 0.0, "s": sc, "sy": sc * rnd(0.3, 0.55), "ry": rnd(0, 3), "c": pick(rc)})
-		if randf() < 0.45:
-			bld["_slabs"].append({"x": x + rnd(-10, 10), "z": z + rnd(-10, 10), "y": 3.0, "s": rnd(0.6, 1.3), "ry": rnd(0, 3), "rx": rnd(-0.35, 0.35), "rz": rnd(-0.35, 0.35), "c": pick(rc)})
+		var sc := rnd(0.7, 2.0)
+		rub["r"].append({"x": x, "z": z, "y": 0.0, "s": sc, "sy": sc * rnd(0.3, 0.55), "ry": rnd(0, 3), "c": pick(rc)})
+		if randf() < 0.5:
+			rub["s"].append({"x": x + rnd(-12, 12), "z": z + rnd(-12, 12), "y": 3.0, "s": rnd(0.6, 1.3), "ry": rnd(0, 3), "rx": rnd(-0.35, 0.35), "rz": rnd(-0.35, 0.35), "c": pick(rc)})
 
-func _kenney_emit(bld: Dictionary) -> void:
-	var cm := toon(Color.WHITE, 0.45)
-	cm.set_shader_parameter("use_tex", true)
-	cm.set_shader_parameter("albedo_tex", tex("res://assets/buildings/Textures/colormap.png"))
-	cm.set_shader_parameter("use_vertex_color", true)
-	cm.set_shader_parameter("desat", 0.75)
-	cm.set_shader_parameter("grime", 1.0)
-	inst(flat(sph(11, 7, 4)), mat(0xffffff, 0.95), bld.get("_rubble", []), true)
-	inst(bx(26, 3, 16), mat(0xffffff, 0.9), bld.get("_slabs", []), true)
-	for nm in bld:
-		if nm.begins_with("_"):
-			continue
-		var list: Array = bld[nm]
-		var sc: Node = (load("res://assets/buildings/%s.glb" % nm) as PackedScene).instantiate()
-		var mesh: Mesh = (sc.get_child(0) as MeshInstance3D).mesh
-		sc.free()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i][0])
-			mm.set_instance_color(i, list[i][1])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.material_override = cm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(mi)
+func _ruin_emit(rub: Dictionary) -> void:
+	inst(flat(sph(11, 7, 4)), mat(0xffffff, 0.95), rub.get("r", []), true)
+	inst(bx(26, 3, 16), mat(0xffffff, 0.9), rub.get("s", []), true)
 
 func _build3d() -> void:
 	world = Node3D.new()
@@ -2025,7 +1979,7 @@ func _build3d() -> void:
 		dd += 60
 	inst(bx(3, 40, 3), mat(0x6d5a44, 0.7, 0.4), posts, true)
 	inst(bx(61, 2, 2), mat(0x7a6650, 0.7, 0.4), rails, true)
-	# Gebäude (Kenney City Builder) und Wracks
+	# Ruinen und Wracks
 	var bld := {}
 	var rust := mat(0x9a5a32, 0.7, 0.3)
 	var dark := mat(0x3a3631, 0.8, 0.4)
@@ -2082,16 +2036,16 @@ func _build3d() -> void:
 			addm(bx(14, 1, 16), rust, 10, 21.2, 4, g, false)
 			continue
 		var h := w.hgt
-		_kenney_block(w, gn, bld)
+		_ruin_block(w, gn, bld)
 		if M.get("chim", false) and randf() < 0.55:
 			var r := rnd(9, 15)
 			var ch := rnd(120, 230)
 			var x := w.x + rnd(r + 5, w.w - r - 5)
 			var z := w.y + rnd(r + 5, w.h - r - 5)
-			addm(cy(r * 0.85, r, ch, 16), mat(0x8a5a42, 0.9), x, h + ch / 2, z, gn)
+			addm(cy(r * 0.85, r, h + ch, 16), mat(0x8a5a42, 0.9), x, (h + ch) / 2, z, gn)
 			for k in [0.82, 0.92]:
 				addm(cy(r * 0.88, r * 0.88, 8, 16), mat(0xe8e4dc if k > 0.9 else 0xb8352a), x, h + ch * k, z, gn, false)
-	_kenney_emit(bld)
+	_ruin_emit(bld)
 	if M.get("rails", false):
 		var rm := mat(0x5a5550, 0.4, 0.7)
 		var sl := []

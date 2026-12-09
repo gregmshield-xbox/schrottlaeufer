@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90013
+- Godot-Fassung: eigene Ruinen im Stil des Zweiten Weltkriegs statt Kenney-Häusern – Putz mit abgeplatzten Stellen und Backstein, leere Fensterhöhlen, Türen, Gesimse, Sockel, gezackte Mauerkronen, eingestürzte Ecken mit Balken, vernagelte Fenster, Schutt; Maßstab passend zur Spielfigur
+
 ## 0.90012
 - Godot-Fassung: Häuser verfallen und dreckig – Farben stark gedämpft, Regenschlieren, Dreck am Sockel, Flecken, Brandspuren, staubige Dächer, Schutt und Betonplatten rund um die Blöcke
 

@@ -15,6 +15,9 @@ uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
 uniform float desat = 0.0;        // Farben dämpfen (0..1)
 uniform float grime = 0.0;        // Verfall: Schlieren, Dreck unten, Flecken, Brandspuren (0..1)
+uniform float grime_h = 1.0;      // Höhe des Sockeldrecks in Modell-Einheiten (x 0,35)
+uniform float brick = 0.0;        // Backstein unter abgeplatztem Putz (Vertex-Alpha: 1 Putz, 0,75 Backstein)
+uniform vec4 brick_col : source_color = vec4(0.48, 0.26, 0.19, 1.0);
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
@@ -65,10 +68,29 @@ void fragment() {
 	if (grime > 0.0) {
 		float side = n.y > 0.6 ? 0.0 : 1.0;
 		vec2 hp = n.x > n.z ? w_pos.zy : w_pos.xy;
+		if (brick > 0.0 && use_vertex_color && COLOR.a > 0.6 && side > 0.5) {
+			// Mauerwerk: Ziegel 24 x 7 cm, versetzt, mit Fugen
+			vec2 bp = vec2(hp.x / 7.2, hp.y / 2.3);
+			float row = floor(bp.y);
+			bp.x += mod(row, 2.0) * 0.5;
+			vec2 f = fract(bp);
+			float mortar = max(step(f.x, 0.07), step(f.y, 0.16));
+			float var_b = t_hash(floor(bp));
+			vec3 bc = brick_col.rgb * (0.78 + 0.4 * var_b);
+			bc = mix(bc, vec3(0.42, 0.4, 0.37), mortar);
+			float loss = 1.0;
+			if (COLOR.a > 0.9) {
+				float ln = t_noise(puv * 1.3 + 5.0) * 0.55 + t_noise(puv * 4.6) * 0.3 + t_noise(puv * 13.0) * 0.15;
+				loss = smoothstep(0.6, 0.63, ln);
+				// dunkler Rand um abgeplatzten Putz
+				c *= 1.0 - 0.25 * smoothstep(0.55, 0.6, ln) * (1.0 - loss);
+			}
+			c = mix(c, bc, loss);
+		}
 		// Regenschlieren an den Wänden
 		float streak = smoothstep(0.4, 0.75, t_noise(vec2(hp.x * 0.11, hp.y * 0.005))) * side;
 		// Dreck am Boden (in Modell-Einheiten: unteres Stockwerk)
-		float bottom = (1.0 - smoothstep(0.0, 0.35, loc_y)) * side;
+		float bottom = (1.0 - smoothstep(0.0, 0.35 * grime_h, loc_y)) * side;
 		// Flecken und Moos
 		float blot = smoothstep(0.5, 0.8, t_noise(puv * 0.6) * 0.7 + t_noise(puv * 2.3) * 0.3);
 		float dirt_a = clamp(streak * 0.7 + bottom * 0.7 + blot * 0.3, 0.0, 1.0) * grime;
@@ -77,8 +99,8 @@ void fragment() {
 		c = mix(c, c * vec3(0.62, 0.6, 0.55), (1.0 - side) * grime);
 		// Brandspuren
 		float bn = t_noise(puv * 0.25 + 11.0) * 0.75 + t_noise(puv * 1.9) * 0.25;
-		c = mix(c, c * vec3(0.55, 0.42, 0.3), smoothstep(0.6, 0.68, bn) * grime);
-		c = mix(c, vec3(0.045, 0.04, 0.035), smoothstep(0.68, 0.76, bn) * grime * 0.92);
+		c = mix(c, c * vec3(0.55, 0.42, 0.3), smoothstep(0.64, 0.7, bn) * grime);
+		c = mix(c, vec3(0.045, 0.04, 0.035), smoothstep(0.7, 0.77, bn) * grime * 0.85);
 	}
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
