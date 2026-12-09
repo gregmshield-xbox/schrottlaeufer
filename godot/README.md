@@ -92,7 +92,7 @@ Neu in Godot:
 | `assets/` | Schriften, Texturen, Logo, Töne und Musik |
 | `tests/` | automatische Tests (werden nicht mit exportiert) |
 
-Die Töne und die Menümusik sind mit `tests/render_audio2.py` erzeugt, die Texturen aus deren Zeichenroutinen.
+Die Töne und die Menümusik sind mit `tests/render_audio2.py` erzeugt, die Texturen aus den Zeichenroutinen der Web-Fassung.
 Gelände: Terrain3D von Cory Petkovsek und Roope Palmroos (MIT-Lizenz, siehe `addons/terrain_3d/LICENSE.txt`).
 Figuren und Animationen: Quaternius, Universal Base Characters und Universal Animation Library (CC0, quaternius.com).
 Schriften: Inter, Barlow Condensed, Big Shoulders Stencil, Chakra Petch (SIL Open Font License, siehe `assets/fonts/OFL.txt`).
