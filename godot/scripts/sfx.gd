@@ -3,7 +3,7 @@ extends Node
 
 const NAMES := ["gun_ar", "gun_smg", "gun_sg", "gun_sn", "mech_pump", "mech_bolt", "reload_a", "reload_b", "swap", "empty",
 	"enemy_w", "enemy_d", "npc_shot", "boom", "alert", "breath", "hurt", "heal", "loot", "beep", "win", "fog", "impact",
-	"hit_0", "hit_1", "hit_2", "hum"]
+	"hit_0", "hit_1", "hit_2", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "flame"]
 
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
@@ -20,11 +20,12 @@ func _ready() -> void:
 		var s = load("res://assets/audio/%s.wav" % n)
 		if s:
 			streams[n] = s
-	var h: AudioStreamWAV = streams.get("hum")
-	if h:
-		h.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		h.loop_begin = 0
-		h.loop_end = int(h.get_length() * h.mix_rate) - 1
+	for ln in ["hum", "flame"]:
+		var h: AudioStreamWAV = streams.get(ln)
+		if h:
+			h.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			h.loop_begin = 0
+			h.loop_end = int(h.get_length() * h.mix_rate) - 1
 	for i in 20:
 		var p := AudioStreamPlayer.new()
 		add_child(p)

@@ -107,6 +107,19 @@ class Ent:
 	var spk_t := 0.0
 	var limp := 1.0
 	var climb := 0.0
+	# Bewaffnung: Drohnen "laser" / "rakete" / "flamme"; Läufer und Koloss MG + Raketen
+	var wv := ""
+	var chg := 0.0
+	var lz := Vector3.ZERO
+	var lz_node: MeshInstance3D
+	var fl_ps: CPUParticles3D
+	var fl_snd: AudioStreamPlayer3D
+	var fl_dir := 0.0
+	var fl_on := false
+	var rk_t := 0.0
+	var rk_n := 0
+	var mg_n := 0
+	var mz: Node3D
 	var clt := 0.0
 	var stk := 0.0
 	var sx := 0.0
@@ -158,6 +171,19 @@ class Part:
 	var vy := 0.0
 	var vz := 0.0
 	var life := 0.0
+
+## Rakete der Ernter: fliegt, lenkt kurz nach, explodiert bei Berührung
+class Rkt:
+	var x := 0.0
+	var y := 0.0
+	var h := 0.0
+	var v := Vector3.ZERO
+	var life := 4.0
+	var home := 1.3
+	var dmg := 24.0
+	var node: Node3D
+	var sm: CPUParticles3D
+	var src
 
 ## Trümmerteil oder Wrack: fällt, dreht sich, bleibt liegen, raucht
 class Deb:
@@ -213,6 +239,9 @@ var bul: Array[Bul] = []
 var fxl: Array = []
 var parts: Array[Part] = []
 var debs: Array[Deb] = []
+var rkts: Array[Rkt] = []
+var beams: Array = []
+var burn_snd := 0.0
 var dnum: Array = []
 var hb_t := 0.0
 var pvx := 0.0
@@ -725,6 +754,13 @@ func mk(q: Vector2, ty: String) -> Ent:
 	elif ty == "b":
 		# Koloss: schwerer sechsbeiniger Läufer
 		e.h = 86.0; e.hp = 1000.0; e.spd = 34.0; e.r = 46.0
+	if ty == "d":
+		e.wv = pick(["laser", "rakete", "flamme"])
+		if e.wv == "flamme":
+			e.spd = 130.0
+	elif ty == "w" or ty == "b":
+		e.wv = "mg"
+		e.rk_t = rnd(2.0, 4.0)
 	e.mx = e.hp
 	return e
 
@@ -1664,6 +1700,8 @@ func step(dt: float) -> void:
 	var bush := in_bush(p.x, p.y)
 	for e in en:
 		_ai_enemy(e, dt, PH, moving, bush)
+		if over:
+			return
 	for h in hu:
 		if h.hp > 0:
 			_ai_human(h, dt, PH, moving, bush)
@@ -1791,6 +1829,9 @@ func step(dt: float) -> void:
 			e.node.queue_free()
 			e.node = null
 	bul = bul.filter(func(b): return b.life > 0)
+	_rockets(dt)
+	if over:
+		return
 	en = en.filter(func(e): return e.hp > 0)
 	for f in fxl:
 		f.life -= dt
@@ -1818,9 +1859,9 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		e.ot = 0
 		Sfx.play_at(self, "alert", Vector3(e.x, e.h, e.y))
 		for o in en:
-			if o != e and hyp(o.x - e.x, o.y - e.y) < 260 and o.st != "hunt":
+			if o != e and hyp(o.x - e.x, o.y - e.y) < (420.0 if e.t == "w" else 260.0) and o.st != "hunt":
 				o.aw = maxf(o.aw, 0.8); o.lx = e.lx; o.ly = e.ly; o.st = "search"; o.s_t = 8; o.ot = 0
-	if e.st == "hunt" and e.lost > 3.5:
+	if e.st == "hunt" and e.lost > (7.0 if e.t == "w" or e.t == "b" else 3.5):
 		e.st = "search"; e.s_t = 7; e.aw = 0.6; e.ot = 0
 	if e.st == "search":
 		e.s_t -= dt
@@ -1838,7 +1879,13 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 	if e.t == "d":
 		e.ot -= dt
 		var near := hyp(e.tx - e.x, e.ty - e.y) < 25
-		if hunt and (e.ot <= 0 or near):
+		if hunt and e.wv == "flamme" and (e.ot <= 0 or near):
+			# Flammenwerfer: dicht heran, tief anfliegen
+			e.ot = rnd(1.0, 1.8)
+			var bb := to_p + PI + rnd(-0.9, 0.9)
+			var r := rnd(95, 140)
+			e.tx = P0.x + cos(bb) * r; e.ty = P0.y + sin(bb) * r; e.th = rnd(38, 52)
+		elif hunt and (e.ot <= 0 or near):
 			e.ot = rnd(2.5, 5)
 			if e.vis > 0 and randf() < 0.4:
 				var r := rnd(180, 260)
@@ -1912,8 +1959,8 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		var y_before := e.y
 		if hunt:
 			var dd := maxf(1.0, hyp(P0.x - e.x, P0.y - e.y))
-			var k := (1.0 if dd > 120 else -0.6) if e.t == "w" else (1.0 if dd > 230 else -0.4)
-			tx = e.x + (P0.x - e.x) / dd * k * 50; ty = e.y + (P0.y - e.y) / dd * k * 50; sf = 1.15; fa_t = to_p
+			var k := (1.0 if dd > 110 else -0.6) if e.t == "w" else (1.0 if dd > 200 else -0.4)
+			tx = e.x + (P0.x - e.x) / dd * k * 50; ty = e.y + (P0.y - e.y) / dd * k * 50; sf = 1.55 if e.t == "w" else 1.3; fa_t = to_p
 		elif e.st == "sus":
 			fa_t = to_p
 		elif e.st == "search":
@@ -1961,11 +2008,23 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 					Sfx.rumble(0.7, 0.8, 300)
 	var turn: float = {"t": 1.8, "b": 1.1}.get(e.t, 3.0)
 	e.fa += clampf(wrapa(fa_t - e.fa), -turn * dt, turn * dt)
-	if hunt and e.vis > 0:
+	# Sonderwaffen der Drohnen (Laser, Flamme) und Raketen
+	if e.wv == "laser" or e.wv == "flamme":
+		_drone_weapon(e, dt, hunt and e.vis > 0, d)
+	if (e.wv == "rakete" or e.wv == "mg") and hunt:
+		e.rk_t -= dt
+		if e.rk_n > 0 and e.rk_t <= 0:
+			fire_rocket(e)
+			e.rk_n -= 1
+			e.rk_t = 0.28 if e.rk_n > 0 else (rnd(2.4, 3.2) if e.t == "d" else rnd(4.0, 5.5))
+		elif e.vis > 0 and e.rk_t <= 0 and d < 820.0:
+			e.rk_n = {"d": 2, "w": 2, "b": 4}.get(e.t, 2)
+	if hunt and e.vis > 0 and e.wv != "laser" and e.wv != "flamme" and e.wv != "rakete":
 		e.cd -= dt
-		var reach := 620.0 if e.t == "b" else (560.0 if e.t == "t" else 500.0)
+		var reach := 680.0 if e.t == "b" else (560.0 if e.t == "t" else (620.0 if e.t == "w" else 500.0))
 		if e.cd <= 0 and hyp(d, e.h - 30) < reach:
-			Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.9)
+			if e.wv != "mg":
+				Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.9)
 			if e.t == "t":
 				# Salve aus fünf Schüssen, dann Pause
 				shoot_at(e, p, 0, 640, 9)
@@ -1975,14 +2034,16 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 					e.cd = 2.0
 				else:
 					e.cd = 0.16
-			elif e.t == "b":
-				for i in [-2, -1, 0, 1, 2]:
-					shoot_at(e, p, i * 18, 520, 13)
-				e.cd = 2.0
-			elif e.t == "w":
-				for i in [-1, 0, 1]:
-					shoot_at(e, p, i * 16, 500, 13)
-				e.cd = 1.6
+			elif e.t == "b" or e.t == "w":
+				# MG: lange Feuerstöße, wechselnd aus beiden Seitenkanonen
+				if e.mg_n <= 0:
+					e.mg_n = 16 if e.t == "b" else 12
+				var side := 10.0 if e.mg_n % 2 == 0 else -10.0
+				shoot_at(e, p, side + rnd(-16, 16), 780, 5.0 if e.t == "w" else 6.0)
+				Sfx.play_at(self, "mg", Vector3(e.x, e.h, e.y), 0.85)
+				spark(e.x + cos(e.fa) * e.r, e.y + sin(e.fa) * e.r, 0xffc860, 2, e.h)
+				e.mg_n -= 1
+				e.cd = 0.075 if e.mg_n > 0 else rnd(1.0, 1.5)
 			else:
 				# Drohne: Doppelschuss
 				shoot_at(e, p, 0, 520, 8)
@@ -3182,11 +3243,42 @@ func _drone_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
 	eh.rotation.z = PI / 2
 	var lens := addm(cy(r * 0.27, r * 0.27, 1.5, 16), e.em, r * 0.98, -1, 0, hull, false)
 	lens.rotation.z = PI / 2
-	# Waffenträger mit Doppellauf
+	# Waffe je nach Typ: Laser, Raketenwerfer, Flammenwerfer
 	addm(bx(r * 0.7, r * 0.3, r * 0.5), grey, r * 0.1, -r * 0.48, 0, hull)
-	for zz in [-r * 0.14, r * 0.14]:
-		var bar := addm(cy(1.3, 1.3, r * 0.9, 8), dk, r * 0.6, -r * 0.5, zz, hull)
-		bar.rotation.z = PI / 2
+	e.mz = Node3D.new()
+	hull.add_child(e.mz)
+	match e.wv:
+		"laser":
+			var bar := addm(cy(1.8, 2.4, r * 1.2, 10), dk, r * 0.75, -r * 0.5, 0, hull)
+			bar.rotation.z = PI / 2
+			for k in 3:
+				var rg := addm(cy(2.8, 2.8, 1.0, 10), grey, r * (0.35 + k * 0.22), -r * 0.5, 0, hull)
+				rg.rotation.z = PI / 2
+			var lz := addm(cy(1.6, 1.6, 1.2, 10), glow(0xff3a2a, 3.0), r * 1.36, -r * 0.5, 0, hull, false)
+			lz.rotation.z = PI / 2
+			e.mz.position = Vector3(r * 1.45, -r * 0.5, 0)
+		"rakete":
+			for zz in [-1.0, 1.0]:
+				addm(bx(r * 0.75, r * 0.42, r * 0.36), grey, r * 0.25, -r * 0.45, zz * r * 0.42, hull)
+				for k in 4:
+					var tu := addm(cy(1.5, 1.5, 1.0, 8), dk, r * 0.63, -r * 0.45 + (k / 2) * 3.4 - 1.7, zz * r * 0.42 + (k % 2) * 3.4 - 1.7, hull, false)
+					tu.rotation.z = PI / 2
+				addm(bx(1.0, r * 0.42, r * 0.36), mat(0xc83a2a, 0.6), r * 0.64, -r * 0.45, zz * r * 0.42 + 0.01, hull, false).visible = false
+			e.mz.position = Vector3(r * 0.7, -r * 0.45, 0)
+		"flamme":
+			var tank := addm(cy(r * 0.2, r * 0.2, r * 0.7, 10), mat(0xb8452e, 0.5), -r * 0.05, -r * 0.62, 0, hull)
+			tank.rotation.x = PI / 2
+			var noz := addm(cy(1.4, 2.4, r * 0.9, 10), dk, r * 0.7, -r * 0.55, 0, hull)
+			noz.rotation.z = PI / 2
+			_seg(Vector3(0, -r * 0.62, 0), Vector3(r * 0.35, -r * 0.55, 0), 0.8, dk, hull, false)
+			var pil := addm(sph(1.4, 8, 6), glow(0x5ab0ff, 2.5), r * 1.18, -r * 0.55, 0, hull, false)
+			pil.scale = Vector3(1.6, 1, 1)
+			e.mz.position = Vector3(r * 1.2, -r * 0.55, 0)
+		_:
+			for zz in [-r * 0.14, r * 0.14]:
+				var bar := addm(cy(1.3, 1.3, r * 0.9, 8), dk, r * 0.6, -r * 0.5, zz, hull)
+				bar.rotation.z = PI / 2
+			e.mz.position = Vector3(r * 1.05, -r * 0.5, 0)
 	# Energiekanister oben hinten (gelb, typisches Ziel)
 	var can := addm(cy(r * 0.17, r * 0.17, r * 0.55, 10), yel, -r * 0.55, r * 0.42, 0, hull)
 	can.rotation.x = PI / 2
@@ -3255,6 +3347,13 @@ func _walker_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
 		for yy in [-2.0, 2.0]:
 			var bar := addm(cy(1.6, 1.6, 16, 8), dk, 15, yy, 0, pod)
 			bar.rotation.z = PI / 2
+	# Raketenwerfer auf dem Rücken
+	for zz in [-1.0, 1.0]:
+		var rp := addm(bx(14, 8, 9), grey, 2, 20, zz * 9, body)
+		rp.rotation.z = 0.25
+		for k in 4:
+			var tu := addm(cy(1.4, 1.4, 1.0, 8), dk, 8.8, 21.7 + (k / 2) * 3.2 - 1.6, zz * 9 + (k % 2) * 3.4 - 1.7, body, false)
+			tu.rotation.z = PI / 2 - 0.25
 	# Glutkern hinten (gelber Behälter mit Glühen)
 	var core := addm(cy(7, 7, 18, 12), yel, -24, 12, 0, body)
 	core.rotation.x = PI / 2
@@ -3657,6 +3756,19 @@ func enemy_die(e: Ent, dir: Vector3) -> void:
 	if e.node == null:
 		return
 	_mats_fx()
+	if e.lz_node:
+		e.lz_node.queue_free()
+		e.lz_node = null
+	if e.fl_ps:
+		e.fl_ps.emitting = false
+		var dd := Deb.new()
+		dd.node = e.fl_ps
+		dd.rest = true
+		dd.life = 1.0
+		debs.append(dd)
+		e.fl_ps = null
+	if e.fl_snd:
+		e.fl_snd.stop()
 	for m in e.ov:
 		if is_instance_valid(m):
 			m.material_overlay = null
@@ -3731,6 +3843,344 @@ func enemy_die(e: Ent, dir: Vector3) -> void:
 		d.smoke_t = 28.0
 		debs.append(d)
 	e.node = null
+
+# ---------- Waffen der Ernter: Laser, Raketen, Flammenwerfer ----------
+## Mündung einer Drohne oder eines Läufers in Weltkoordinaten
+func _muzzle(e: Ent) -> Vector3:
+	if e.mz and is_instance_valid(e.mz):
+		return e.mz.global_position
+	return Vector3(e.x + cos(e.fa) * e.r, gh(e.x, e.y) + e.h, e.y + sin(e.fa) * e.r)
+
+## Schaden am Spieler aus Laser, Flamme oder Explosion (ohne Kugel)
+func hurt_p(dmg: float, sx: float, sy: float, src = null, quiet := false) -> void:
+	if over or beam_t > 0.0 or dmg <= 0.0:
+		return
+	p.hp -= dmg
+	p.hit = 0.15
+	dmg_f = maxf(dmg_f, minf(0.5, 0.15 + dmg * 0.012))
+	dmg_list.append({"x": sx, "y": sy, "t": 1.6})
+	if src:
+		src.mark = 2.5
+	if not quiet:
+		if prun:
+			prun.hit()
+		Sfx.rumble(minf(1, 0.45 + dmg * 0.02), minf(1, 0.5 + dmg * 0.04), 220)
+		shake = maxf(shake, 3.0 + dmg * 0.18)
+		Sfx.play("hurt")
+	if p.hp <= 0:
+		end(false, "Ausgeschaltet")
+
+func _glow_add(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
+	m.albedo_color = col
+	return m
+
+## dünner oder dicker Lichtstrahl zwischen zwei Punkten
+func _ray_node(a: Vector3, b: Vector3, r: float, m: Material, node: MeshInstance3D = null) -> MeshInstance3D:
+	if node == null:
+		node = MeshInstance3D.new()
+		node.mesh = cy(1, 1, 1, 8, false)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.material_override = m
+		world.add_child(node)
+	var l := maxf(0.01, a.distance_to(b))
+	var up := (b - a) / l
+	var side := up.cross(Vector3.UP if absf(up.y) < 0.95 else Vector3.RIGHT).normalized()
+	var fw := side.cross(up).normalized()
+	node.global_transform = Transform3D(Basis(side * r, up * l, fw * r), (a + b) * 0.5)
+	return node
+
+## Laser- und Flammenwerfer-Drohnen
+func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
+	if e.node == null:
+		return
+	var tgt := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz, p.y)
+	var mz := _muzzle(e)
+	if e.wv == "laser":
+		if e.chg > 0.0:
+			# Aufladen: roter Zielstrahl folgt dem Spieler mit Verzögerung, kurz vor dem Schuss bleibt er stehen
+			e.chg -= dt
+			if e.chg > 0.25:
+				e.lz = e.lz.lerp(tgt, minf(1.0, dt * 4.0))
+			var dirv := (e.lz - mz).normalized()
+			var endp := mz + dirv * 900.0
+			var wt := seg_wall(mz.x, mz.z, mz.y - gh(mz.x, mz.z), endp.x, endp.z, endp.y - gh(endp.x, endp.z))
+			if wt >= 0.0:
+				endp = mz.lerp(endp, wt)
+			var blink := 0.5 + 0.5 * sin(t * (30.0 if e.chg < 0.3 else 14.0))
+			var lm: StandardMaterial3D = e.lz_node.material_override if e.lz_node else _glow_add(Color(1, 0.15, 0.1, 0.5))
+			lm.albedo_color = Color(1.0, 0.15, 0.1, 0.25 + 0.45 * blink)
+			e.lz_node = _ray_node(mz, endp, 0.45, lm, e.lz_node)
+			e.lz_node.visible = true
+			if e.chg <= 0.0:
+				_laser_fire(e, mz, dirv)
+				e.lz_node.visible = false
+				e.cd = rnd(1.5, 2.1)
+			return
+		if e.lz_node:
+			e.lz_node.visible = false
+		if not active:
+			return
+		e.cd -= dt
+		if e.cd <= 0.0 and d < 720.0:
+			e.chg = 0.85
+			e.lz = tgt + Vector3(rnd(-40, 40), 0, rnd(-40, 40))
+			Sfx.play_at(self, "laser_charge", mz, 0.9)
+		return
+	# Flammenwerfer
+	if e.fl_ps == null:
+		_mats_fx()
+		var c := CPUParticles3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(16, 16)
+		q.material = _fire_m
+		c.mesh = q
+		c.local_coords = false
+		c.amount = 70 if hi else 40
+		c.lifetime = 0.55
+		c.spread = 9
+		c.initial_velocity_min = 300
+		c.initial_velocity_max = 380
+		c.gravity = Vector3(0, 60, 0)
+		c.damping_min = 120
+		c.damping_max = 200
+		var sc := Curve.new()
+		sc.add_point(Vector2(0, 0.25))
+		sc.add_point(Vector2(0.5, 1.2))
+		sc.add_point(Vector2(1, 1.8))
+		c.scale_amount_curve = sc
+		c.angle_max = 360
+		var g := Gradient.new()
+		g.set_color(0, Color(0.6, 0.8, 1.0, 0.9))
+		g.add_point(0.12, Color(1.0, 0.85, 0.35, 1.0))
+		g.add_point(0.5, Color(1.0, 0.4, 0.08, 0.85))
+		g.set_color(g.get_point_count() - 1, Color(0.25, 0.1, 0.05, 0.0))
+		c.color_ramp = g
+		c.emitting = false
+		world.add_child(c)
+		e.fl_ps = c
+		e.fl_snd = AudioStreamPlayer3D.new()
+		e.fl_snd.stream = Sfx.streams.get("flame")
+		e.fl_snd.unit_size = 260.0
+		e.fl_snd.max_distance = 1000.0
+		e.fl_snd.volume_db = 2.0
+		e.node.add_child(e.fl_snd)
+		e.fl_dir = e.fa
+	var to_p := atan2(p.y - e.y, p.x - e.x)
+	var fire := active and d < 250.0
+	if fire:
+		# Flamme schwenkt mit begrenzter Geschwindigkeit hinterher: seitlich ausweichen hilft
+		e.fl_dir += clampf(wrapa(to_p - e.fl_dir), -1.7 * dt, 1.7 * dt)
+	if fire != e.fl_on:
+		e.fl_on = fire
+		e.fl_ps.emitting = fire
+		if fire and Data.S.snd:
+			e.fl_snd.play()
+		else:
+			e.fl_snd.stop()
+	if not fire:
+		return
+	var dh := clampf((tgt.y - mz.y) / maxf(40.0, d), -0.9, 0.4)
+	var dirv := Vector3(cos(e.fl_dir), dh, sin(e.fl_dir)).normalized()
+	e.fl_ps.global_position = mz
+	e.fl_ps.direction = dirv
+	# Schaden, wenn der Spieler im Flammenkegel steht
+	if d < 240.0 and absf(wrapa(to_p - e.fl_dir)) < 0.3 and los(e.x, e.y, e.h, p.x, p.y, 30):
+		burn_snd -= dt
+		var loud := burn_snd <= 0.0
+		if loud:
+			burn_snd = 0.4
+		hurt_p(26.0 * dt, e.x, e.y, e, not loud)
+		if loud:
+			fx(p.x, p.y, "Brennt!", "#ff8a2a")
+			Sfx.rumble(0.35, 0.25, 380)
+
+func _laser_fire(e: Ent, mz: Vector3, dirv: Vector3) -> void:
+	var endp := mz + dirv * 900.0
+	var wt := seg_wall(mz.x, mz.z, mz.y - gh(mz.x, mz.z), endp.x, endp.z, endp.y - gh(endp.x, endp.z))
+	if wt >= 0.0:
+		endp = mz.lerp(endp, wt)
+	# Boden
+	var steps := 24
+	for i in range(1, steps + 1):
+		var q := mz.lerp(endp, float(i) / steps)
+		if q.y < gh(q.x, q.z):
+			endp = q
+			break
+	# Spieler getroffen? Abstand der Brust zum Strahl
+	var chest := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz, p.y)
+	var ab := endp - mz
+	var tt := clampf((chest - mz).dot(ab) / maxf(1.0, ab.length_squared()), 0.0, 1.0)
+	var cp := mz + ab * tt
+	if cp.distance_to(chest) < 17.0:
+		endp = cp
+		hurt_p(20.0, e.x, e.y, e)
+		fx(p.x, p.y, "Laser!", "#ff4a3a")
+	else:
+		for h in hu:
+			if h.hp > 0:
+				var hc := Vector3(h.x, gh(h.x, h.y) + 34.0, h.y)
+				var t2 := clampf((hc - mz).dot(ab) / maxf(1.0, ab.length_squared()), 0.0, 1.0)
+				if (mz + ab * t2).distance_to(hc) < 15.0:
+					h.hp -= 20.0
+					h.hit = 0.2
+					endp = mz + ab * t2
+					break
+	var core := _ray_node(mz, endp, 1.6, _glow_add(Color(1.0, 0.85, 0.8, 1.0)))
+	var glow2 := _ray_node(mz, endp, 4.5, _glow_add(Color(1.0, 0.12, 0.08, 0.7)))
+	beams.append({"n": [core, glow2], "t": 0.22})
+	spark(endp.x, endp.z, 0xff5a3a, 8, endp.y - gh(endp.x, endp.z))
+	Sfx.play_at(self, "laser", mz, 1.0)
+
+## Rakete abfeuern (Drohne oder Läufer/Koloss)
+func fire_rocket(e: Ent) -> void:
+	_mats_fx()
+	var mz := _muzzle(e)
+	if e.t != "d":
+		var side := 1.0 if e.rk_n % 2 == 0 else -1.0
+		mz = Vector3(e.x - sin(e.fa) * e.r * 0.6 * side, gh(e.x, e.y) + e.h + (14.0 if e.t == "w" else 28.0), e.y + cos(e.fa) * e.r * 0.6 * side)
+	var r := Rkt.new()
+	r.x = mz.x; r.y = mz.z; r.h = mz.y - gh(mz.x, mz.z)
+	var tg := Vector3(p.x + pvx * 0.6, gh(p.x, p.y) + 30.0, p.y + pvy * 0.6)
+	var dirv := (tg - mz).normalized()
+	dirv.y += 0.35
+	r.v = dirv.normalized() * 330.0
+	r.dmg = 26.0 if e.t != "d" else 22.0
+	r.src = e
+	var n := Node3D.new()
+	world.add_child(n)
+	n.global_position = mz
+	var body := addm(cy(1.6, 1.6, 11, 8), mat(0xd8d2c4, 0.5), 0, 0, 0, n)
+	body.rotation.x = PI / 2
+	var tip := addm(cy(0, 1.6, 3.5, 8), mat(0xc83a2a, 0.6), 0, 0, -7.2, n)
+	tip.rotation.x = -PI / 2
+	for i in 4:
+		var f := addm(bx(0.4, 3.2, 3.0), mat(0x3a3a3a), 0, 0, 4.6, n)
+		f.rotation.z = i * PI / 2
+	var fl := addm(sph(2.2, 8, 6), _glow_add(Color(1.0, 0.7, 0.3, 0.9)), 0, 0, 6.5, n, false)
+	fl.scale = Vector3(1, 1, 2.2)
+	n.scale = Vector3.ONE * 1.4
+	r.node = n
+	r.sm = smoke_fx(n, Vector3(0, 0, 6), 13, 0.12)
+	r.sm.lifetime = 1.8
+	r.sm.amount = 44
+	r.sm.initial_velocity_min = 4
+	r.sm.initial_velocity_max = 12
+	rkts.append(r)
+	Sfx.play_at(self, "rocket", mz, 1.0)
+	spark(mz.x, mz.z, 0xffb050, 6, r.h)
+
+func _rockets(dt: float) -> void:
+	for i in range(beams.size() - 1, -1, -1):
+		var bm: Dictionary = beams[i]
+		bm.t -= dt
+		for n in bm.n:
+			var m: StandardMaterial3D = n.material_override
+			m.albedo_color.a = maxf(0.0, bm.t / 0.22) * (1.0 if n == bm.n[0] else 0.7)
+		if bm.t <= 0.0:
+			for n in bm.n:
+				n.queue_free()
+			beams.remove_at(i)
+	var keep: Array[Rkt] = []
+	for r in rkts:
+		r.life -= dt
+		r.home -= dt
+		if r.home > 0.0:
+			# leicht nachlenken
+			var tg := Vector3(p.x, gh(p.x, p.y) + 30.0 + jz, p.y)
+			var cur := Vector3(r.x, gh(r.x, r.y) + r.h, r.y)
+			var want := (tg - cur).normalized() * r.v.length()
+			r.v = r.v.lerp(want, minf(1.0, dt * 1.6))
+		var ox := r.x
+		var oz := r.y
+		var oh := r.h
+		r.x += r.v.x * dt
+		r.y += r.v.z * dt
+		var g0 := gh(r.x, r.y)
+		r.h = oh + r.v.y * dt + (gh(ox, oz) - g0)
+		var pos := Vector3(r.x, g0 + r.h, r.y)
+		r.node.global_position = pos
+		if r.v.length() > 1.0:
+			r.node.look_at(pos + r.v, Vector3.UP)
+		var hit := r.life <= 0.0 or r.h <= 2.0
+		if not hit and seg_wall(ox, oz, oh, r.x, r.y, r.h) >= 0.0:
+			hit = true
+		if not hit and hyp3(r.x - p.x, r.y - p.y, r.h - 30.0 - jz) < 26.0:
+			hit = true
+		if not hit:
+			for h in hu:
+				if h.hp > 0 and hyp3(r.x - h.x, r.y - h.y, r.h - 30.0) < 22.0:
+					hit = true
+					break
+		if hit:
+			explode(r.x, r.y, maxf(r.h, 4.0), r.dmg, 95.0, r.src)
+			r.sm.emitting = false
+			var d := Deb.new()
+			d.node = Node3D.new()
+			world.add_child(d.node)
+			r.sm.reparent(d.node)
+			d.rest = true
+			d.life = 2.0
+			debs.append(d)
+			r.node.queue_free()
+			if over:
+				return
+			continue
+		keep.append(r)
+	rkts = keep
+
+## Explosion: Feuerball, Rauch, Splitter, Druckwelle mit Flächenschaden
+func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null) -> void:
+	_mats_fx()
+	var gy := gh(x, z)
+	var n := Node3D.new()
+	world.add_child(n)
+	n.global_position = Vector3(x, gy + h, z)
+	var ball := smoke_fx(n, Vector3.ZERO, 34, 0, true)
+	ball.one_shot = true
+	ball.explosiveness = 0.9
+	ball.amount = 26
+	ball.lifetime = 0.6
+	ball.initial_velocity_min = 40
+	ball.initial_velocity_max = 120
+	ball.direction = Vector3.UP
+	ball.spread = 180
+	var smk := smoke_fx(n, Vector3.ZERO, 30, 0.85)
+	smk.one_shot = true
+	smk.explosiveness = 0.7
+	smk.amount = 18
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.6, 0.25)
+	lt.omni_range = rad * 2.2
+	lt.light_energy = 6.0
+	n.add_child(lt)
+	create_tween().tween_property(lt, "light_energy", 0.0, 0.35)
+	var d := Deb.new()
+	d.node = n
+	d.rest = true
+	d.life = 4.0
+	debs.append(d)
+	for i in 3:
+		spark(x + rnd(-10, 10), z + rnd(-10, 10), 0xffb050, 8, h + 4)
+	Sfx.play_at(self, "rocket_hit", Vector3(x, gy + h, z), 1.0)
+	var dp := hyp3(x - p.x, z - p.y, h - 30.0 - jz)
+	shake = maxf(shake, clampf(16.0 - dp * 0.02, 2.0, 16.0))
+	if Sfx.pad_on and dp < 700.0:
+		Sfx.rumble(0.8 * (1.0 - dp / 700.0), 0.9 * (1.0 - dp / 700.0), 320)
+	if dp < rad and los(x, z, h + 6.0, p.x, p.y, 30):
+		hurt_p(dmg * (1.0 - 0.55 * dp / rad), x, z, src)
+		if not over:
+			fx(p.x, p.y, "Explosion!", "#ff8a2a")
+	for hh in hu:
+		var dh := hyp3(x - hh.x, z - hh.y, h - 30.0)
+		if hh.hp > 0 and dh < rad:
+			hh.hp -= dmg * (1.0 - 0.55 * dh / rad)
+			hh.hit = 0.2
 
 ## Extraktion: Lichtsäule über dem Ausgang, die Figur leuchtet auf, hebt ab und
 ## löst sich in einem Lichtblitz auf; danach der Ergebnisbildschirm.

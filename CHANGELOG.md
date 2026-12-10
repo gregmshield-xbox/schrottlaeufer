@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90026
+- Godot-Fassung: drei Drohnen-Bewaffnungen – Laser (roter Zielstrahl, Aufladen, greller Strahl, 20 Schaden), Raketen (Doppelstart, lenken kurz nach, Explosion mit Flächenschaden), Flammenwerfer (kommt nah heran, schwenkender Flammenstrahl, Brandschaden); Ernter-Läufer und Koloss mit MG-Feuerstößen und Raketensalven, aggressiver (schneller, verfolgen länger, alarmieren weiter); neue wuchtige Klänge für Laser, Aufladen, Raketenstart, Einschlag, MG und Flammenwerfer
+
 ## 0.90025
 - Godot-Fassung: Ernter schwerer – Drohnen 55 statt 32 Leben, schneller, Doppelschuss; Läufer 200 statt 130 Leben, schnellere und stärkere Salven; Geschütztürme 170 Leben und Fünfersalven; Koloss 1000 Leben; alle Ernter zielen etwas voraus und streuen weniger
 
