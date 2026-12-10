@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90028
+- Godot-Fassung: Grenzen für Munition und Verbände – neuer Bereich „Ausrüstung“ in der Werkstatt (Stufe 1: 100 Patronen und 1 Verband, Stufe 2: 200 und 2, Stufe 3: 300 und 3); gemeinsamer Patronenvorrat für alle Waffen (geladene Magazine zählen mit), Nachladen nur aus dem Vorrat, Anzeige Magazin · Vorrat; Patronen und Verbände in Kisten und von befreundeten Läufern, höchstens bis zur Grenze
+
 ## 0.90027
 - Godot-Fassung: Gegner schießen echte Gewehrkugeln statt Leuchtkugeln – schnelle, dünne Leuchtspuren, Mündungsfeuer, Streuung mit der Entfernung, Staub und Einschlagsknall in der Nähe, Überschallknall und Pfeifen bei knappen Vorbeischüssen; Geschütztürme mit MG-Klang
 

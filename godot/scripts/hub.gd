@@ -262,6 +262,32 @@ func _cost_txt(c: Dictionary) -> String:
 
 func _werk_tab() -> void:
 	var S := Data.S
+	# Ausrüstung: Patronen und Verbände für den Raid
+	var au := UI.card(content, "Ausrüstung")
+	var lv: int = clampi(int(S.get("ausr", 1)), 1, Data.AUSR.size())
+	var A: Dictionary = Data.AUSR[lv - 1]
+	var arow := UI.hbox(10)
+	var atv := UI.vbox(2)
+	atv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ath := UI.hbox(8)
+	ath.add_child(UI.lbl("Munitionsgurt & Sanitasche", "H3"))
+	ath.add_child(UI.pips(Data.AUSR.size(), lv))
+	atv.add_child(ath)
+	atv.add_child(UI.lbl("Stufe %d: %d Patronen · %d Verband%s pro Raid" % [lv, A.ammo, A.med, "" if A.med == 1 else "e"], "Note"))
+	if lv < Data.AUSR.size():
+		var nx: Dictionary = Data.AUSR[lv]
+		atv.add_child(UI.lbl("Nächste Stufe: %d Patronen · %d Verbände" % [nx.ammo, nx.med], "Note"))
+		atv.add_child(UI.rich(_cost_txt(nx.cost), 13))
+		arow.add_child(atv)
+		var ab := UI.btn("Ausbauen", _build_ausr, "Pri", "b_ausr")
+		ab.disabled = not Data.can_pay(nx.cost)
+		ab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		arow.add_child(ab)
+	else:
+		atv.add_child(UI.rich("[color=#a89f8c]Maximal ausgebaut[/color]", 13))
+		arow.add_child(atv)
+	au.add_child(arow)
+	au.add_child(UI.lbl("Patronen gelten für alle Waffen, die geladenen Magazine zählen mit. In Kisten findet man Nachschub, aber nie mehr, als die Ausrüstung fasst.", "Note", true))
 	var v := UI.card(content, "Werkbank")
 	var first := true
 	for u in Data.UPG:
@@ -391,6 +417,18 @@ func _trade(a: String, b: String) -> void:
 		Data.S.mat[b] += 1
 	_act()
 
+func _build_ausr() -> void:
+	var S := Data.S
+	var lv: int = clampi(int(S.get("ausr", 1)), 1, Data.AUSR.size())
+	if lv >= Data.AUSR.size():
+		return
+	var c: Dictionary = Data.AUSR[lv].cost
+	if Data.can_pay(c):
+		Data.pay(c)
+		S.ausr = lv + 1
+		Sfx.play("loot")
+	_act()
+
 func _buy_key() -> void:
 	if Data.S.cr >= 120:
 		Data.S.cr -= 120
@@ -482,9 +520,9 @@ func _log_tab() -> void:
 		for id in x.ws:
 			wn.append(Data.WP[id].n.split(" ")[0] if Data.WP.has(id) else str(id))
 		var heals: int = x.heals
-		tv.add_child(UI.lbl("%s%02d.%02d. %02d:%02d · %s min · %d Ernter%s · %d Heilung%s · %s" % [
+		tv.add_child(UI.lbl("%s%02d.%02d. %02d:%02d · %s min · %d Ernter%s · %d Verb%s · %s" % [
 			(x.map + " · ") if x.get("map") else "", d.day, d.month, d.hour, d.minute, _fmt_t(x.t), x.kills,
-			(" · %d Läufer" % x.pk) if x.get("pk") else "", heals, "" if heals == 1 else "en", " + ".join(wn)], "Note", true))
+			(" · %d Läufer" % x.pk) if x.get("pk") else "", heals, "and" if heals == 1 else "ände", " + ".join(wn)], "Note", true))
 		tv.add_child(UI.lbl("%d Schrott · %d Elektronik · %d Kern%s" % [x.loot.s, x.loot.e, x.loot.k, "" if x.ok else " (verloren)"], "Note"))
 		row.add_child(tv)
 		var vv := UI.vbox(0)

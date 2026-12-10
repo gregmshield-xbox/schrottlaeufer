@@ -59,7 +59,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	touch(2, hb, false)
 	await get_tree().process_frame
-	print("Heilung genutzt: ", r.heals == 4, " Ducken vorher: ", r.p.crouch)
+	print("Heilung genutzt: ", r.heals == Data.ausr().med - 1, " Ducken vorher: ", r.p.crouch)
 	touch(3, r.hud.cb(), true)
 	await get_tree().process_frame
 	touch(3, r.hud.cb(), false)

@@ -230,7 +230,10 @@ var ads := 0.0
 var ads_t := false
 var ads_prev := false
 var ads_t0 := 0.0
-var heals := 5
+var heals := 1
+var heals_used := 0
+var res := 0        ## Patronen im Rucksack (ohne geladene Magazine)
+var no_ammo_t := 0.0
 var heal_t := 0.0
 var walls: Array[Wall] = []
 var crates: Array[Crate] = []
@@ -405,8 +408,15 @@ func _ready() -> void:
 	add_child(cl)
 	hud.theme = UI.theme
 	cl.add_child(hud)
+	# Ausrüstung: Patronen und Verbände nach Stufe; die Magazine werden aus dem Vorrat geladen
+	var A := Data.ausr()
+	heals = A.med
+	var pool: int = A.ammo
 	for id in slots:
-		ammo[id] = Data.WP[id].mag
+		var m: int = mini(Data.WP[id].mag, pool)
+		ammo[id] = m
+		pool -= m
+	res = pool
 	hum = AudioStreamPlayer3D.new()
 	hum.stream = Sfx.streams.get("hum")
 	hum.unit_size = 400.0
@@ -957,6 +967,20 @@ func loot(c: Crate) -> void:
 			var want: bool = Data.S.mat[k] + pouch[k] - g[k] < zc[k]
 			fx(c.x, y, "+%d %s%s" % [g[k], Data.MN[k], " ★" if want else ""], "#3fd0b8" if want else "#efe8da")
 			y -= 20
+	# Patronen und Verbände, aber nur bis zur Grenze der Ausrüstung
+	var A := Data.ausr()
+	var carried := res
+	for id in slots:
+		carried += ammo[id]
+	if carried < A.ammo and randf() < (0.75 if c.rare else 0.45):
+		var n: int = mini(ri(25, 40) if c.rare else ri(10, 22), A.ammo - carried)
+		res += n
+		fx(c.x, y, "+%d Patronen" % n, "#f2c94c")
+		y -= 20
+	if heals < A.med and randf() < (0.4 if c.rare else 0.12):
+		heals += 1
+		fx(c.x, y, "+1 Verband", "#5fe08a")
+		y -= 20
 	if c.rare and not has_key and randf() < 0.35:
 		has_key = true
 		found_key = true
@@ -1155,17 +1179,18 @@ func reveal(h: Ent) -> void:
 	fx(h.x, h.y, "%s: „%s“" % [h.n, line], "#5fe08a" if fr else "#ff5a4d")
 	say(h, line, true)
 	if fr:
-		var med := heals < 5 and randf() < 0.5
+		var med: bool = heals < Data.ausr().med and randf() < 0.5
 		if med:
 			heals += 1
 		else:
 			pouch.s += 3
 			pouch.e += 1
+			res += 15
 		get_tree().create_timer(1.5).timeout.connect(func():
 			if is_instance_valid(self) and not over:
-				fx(h.x, h.y, "+1 Heilung" if med else "+3 Schrott +1 Elektronik", "#3fd0b8" if med else "#efe8da")
+				fx(h.x, h.y, "+1 Verband" if med else "+3 Schrott +1 Elektronik +15 Patronen", "#3fd0b8" if med else "#efe8da")
 				Sfx.play("loot")
-				say(h, "Hier, nimm das Medkit!" if med else "Nimm das, ich hab genug Schrott!", true))
+				say(h, "Hier, nimm den Verband!" if med else "Nimm das, ich hab genug Schrott!", true))
 	else:
 		Sfx.play_at(self, "alert", Vector3(h.x, 40, h.y))
 
@@ -1202,7 +1227,7 @@ func heal() -> void:
 	if over or paused:
 		return
 	if heals <= 0:
-		fx(p.x, p.y, "Keine Heilung mehr", "#ff5a4d")
+		fx(p.x, p.y, "Keine Verbände mehr", "#ff5a4d")
 		return
 	if heal_t > 0:
 		return
@@ -1210,9 +1235,10 @@ func heal() -> void:
 		fx(p.x, p.y, "Volle Gesundheit", "#efe8da")
 		return
 	heals -= 1
+	heals_used += 1
 	heal_t = 1.2
 	Sfx.play("heal")
-	fx(p.x, p.y, "+ Heilung", "#5fe08a")
+	fx(p.x, p.y, "+ Verband", "#5fe08a")
 	Sfx.rumble(0.25, 0, 150)
 	heal_tick = 0.0
 
@@ -1221,6 +1247,11 @@ func reload() -> void:
 		return
 	var w := cur_w()
 	if ammo[w.id] >= w.mag:
+		return
+	if res <= 0:
+		if no_ammo_t <= 0.0:
+			no_ammo_t = 1.2
+			fx(p.x, p.y, "Keine Munition mehr", "#ff5a4d")
 		return
 	rel_t = w.rel
 	if prun:
@@ -1626,11 +1657,14 @@ func step(dt: float) -> void:
 			dnum[-1].txt = "+12"
 			Sfx.rumble(0.14, 0.0, 60)
 	cd -= dt
+	no_ammo_t -= dt
 	var W0 := cur_w()
 	if rel_t > 0:
 		rel_t -= dt
 		if rel_t <= 0:
-			ammo[W0.id] = W0.mag
+			var take: int = mini(W0.mag - ammo[W0.id], res)
+			ammo[W0.id] += take
+			res -= take
 	elif fire and cd <= 0:
 		if ammo[W0.id] > 0:
 			ammo[W0.id] -= 1
@@ -2274,7 +2308,7 @@ func end(ok: bool, why := "") -> void:
 	for s in slots:
 		ws.append(s)
 	S.log.push_front({"at": int(Time.get_unix_time_from_system()), "map": M.n, "ok": ok, "why": "Entkommen" if ok else why, "exit": exit_l if exit_l != "" else null,
-		"t": roundi(t), "loot": {"s": P.s, "e": P.e, "k": P.k}, "v": value(), "kills": kills, "pk": pk, "heals": 5 - heals, "ws": ws})
+		"t": roundi(t), "loot": {"s": P.s, "e": P.e, "k": P.k}, "v": value(), "kills": kills, "pk": pk, "heals": heals_used, "ws": ws})
 	S.log = S.log.slice(0, 40)
 	for i in Data.STORY.size():
 		var c: Dictionary = Data.STORY[i]

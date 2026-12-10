@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90027"
+const VERSION := "0.90028"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -13,6 +13,15 @@ const UPG := [
 	{"id": "drohne", "n": "Sammeldrohne", "d": "Material nach jedem Raid"},
 ]
 const MAX := 5
+## Ausrüstung: wie viele Patronen und Verbände man in den Raid mitnimmt
+const AUSR := [
+	{"ammo": 100, "med": 1, "cost": null},
+	{"ammo": 200, "med": 2, "cost": {"s": 20, "e": 8, "k": 2}},
+	{"ammo": 300, "med": 3, "cost": {"s": 40, "e": 16, "k": 5}},
+]
+
+func ausr() -> Dictionary:
+	return AUSR[clampi(int(S.get("ausr", 1)), 1, AUSR.size()) - 1]
 const LV_HP := 15
 const LV_ST := 20
 
@@ -173,7 +182,7 @@ func pay(c: Dictionary) -> void:
 # ---------- Spielstand ----------
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
-		"ziel": "waffe", "key": 0, "raids": 0, "ok": 0, "own": ["ar"], "load": ["ar", null], "snd": true,
+		"ziel": "waffe", "ausr": 1, "key": 0, "raids": 0, "ok": 0, "own": ["ar"], "load": ["ar", null], "snd": true,
 		"map": 0, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
 
 func load_state() -> void:

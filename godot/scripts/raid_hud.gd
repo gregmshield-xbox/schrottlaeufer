@@ -177,8 +177,8 @@ func _process(_dt: float) -> void:
 		for k in pills:
 			pills[k].add_theme_font_size_override("normal_font_size", fs)
 			pills[k].add_theme_font_size_override("bold_font_size", fs)
-	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b] · [b][color=#3fd0b8]✚ %d[/color][/b]%s" % [Data.r_lvl(), raid.heals, " · heilt …" if raid.heal_t > 0 else ""])
-	var ammo_t: String = "[color=#f2c94c]Nachladen …[/color]" if raid.rel_t > 0 else "[b][color=%s]%d[/color][/b]/%d" % ["#efe8da" if raid.ammo[w.id] else "#ff5a4d", raid.ammo[w.id], w.mag]
+	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b] · [b][color=#3fd0b8]✚ %d/%d[/color][/b]%s" % [Data.r_lvl(), raid.heals, Data.ausr().med, " · heilt …" if raid.heal_t > 0 else ""])
+	var ammo_t: String = "[color=#f2c94c]Nachladen …[/color]" if raid.rel_t > 0 else "[b][color=%s]%d[/color][/b]/%d · [color=%s]%d[/color]" % ["#efe8da" if raid.ammo[w.id] else "#ff5a4d", raid.ammo[w.id], w.mag, "#a89f8c" if raid.res > 0 else "#ff5a4d", raid.res]
 	_setp("w", "[b]%s[/b] · %s" % [w.n.split(" ")[0], ammo_t])
 	var st: Array = [["Unentdeckt", "#5ad8ff"], ["Verdacht", "#ffc21a"], ["Gejagt", "#ff8a2a"], ["Entdeckt!", "#ff3b2a"]][raid.stl]
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
