@@ -23,7 +23,7 @@ var pad_diag: RichTextLabel
 var del_arm := false
 var _diag_t := 0.0
 var _bg_t := 0.0
-var raider_tex: Texture2D = preload("res://assets/ui/raider_outline.png")
+var raider_tex: Texture2D = load("res://assets/ui/raider_outline.png") if ResourceLoader.exists("res://assets/ui/raider_outline.png") else null
 # Tooltip für Controller: erscheint am ausgewählten Knopf
 var tipbox: PanelContainer
 var tiplbl: Label
