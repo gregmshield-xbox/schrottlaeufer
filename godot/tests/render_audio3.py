@@ -90,6 +90,21 @@ def flame():
     save('flame', y)
 
 
-for fn in [laser_charge, laser, rocket, rocket_hit, mg, flame]:
+def whiz():
+    # Vorbeizischen einer Gewehrkugel: scharfer Überschallknall, kurzes Pfeifen mit Doppler
+    n = int(0.45 * SR)
+    b = np.zeros(n)
+    k = int(0.004 * SR)
+    b[:k] = np.linspace(1, -1, k) * 1.6
+    b = hp(b, 600) if 'hp' in globals() else b
+    b += bp(noise(n), 3500, 2.5) * env(n, 0.0005, 0.01) * 2.0
+    f = glide(4200, 1300, n, 0.5)
+    b += bp(noise(n), 3000, 1.2) * sine(f * 0.02) * 0 
+    b += sine(f) * env(n, 0.002, 0.07) * 0.35
+    b += bp(noise(n), 1800, 1.0) * env(n, 0.003, 0.09) * 1.2
+    save('whiz', finish(b, 0.15, 0.8, maxlen=0.45))
+
+
+for fn in [laser_charge, laser, rocket, rocket_hit, mg, flame, whiz]:
     fn()
 print('fertig')

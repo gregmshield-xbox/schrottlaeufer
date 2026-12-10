@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90027
+- Godot-Fassung: Gegner schießen echte Gewehrkugeln statt Leuchtkugeln – schnelle, dünne Leuchtspuren, Mündungsfeuer, Streuung mit der Entfernung, Staub und Einschlagsknall in der Nähe, Überschallknall und Pfeifen bei knappen Vorbeischüssen; Geschütztürme mit MG-Klang
+
 ## 0.90026
 - Godot-Fassung: drei Drohnen-Bewaffnungen – Laser (roter Zielstrahl, Aufladen, greller Strahl, 20 Schaden), Raketen (Doppelstart, lenken kurz nach, Explosion mit Flächenschaden), Flammenwerfer (kommt nah heran, schwenkender Flammenstrahl, Brandschaden); Ernter-Läufer und Koloss mit MG-Feuerstößen und Raketensalven, aggressiver (schneller, verfolgen länger, alarmieren weiter); neue wuchtige Klänge für Laser, Aufladen, Raketenstart, Einschlag, MG und Flammenwerfer
 

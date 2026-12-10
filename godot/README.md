@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90026** · ein Spiel von **Nebelwand**
+Version **0.90027** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Realistische Gegnerschüsse: Gewehrkugeln mit dünner Leuchtspur und Mündungsfeuer, Staub beim Einschlag, Knall und Pfeifen bei knappen Vorbeischüssen
 - Drohnen mit drei Waffen: Laser (blinkender Zielstrahl, dann greller Schuss – rechtzeitig zur Seite gehen), Raketen (zwei pro Salve, lenken kurz nach, Explosion mit Flächenschaden) und Flammenwerfer (kommt nah heran, die Flamme schwenkt langsam hinterher); erkennbar an Laserlauf, Raketenwerfern oder Düse mit blauer Zündflamme
 - Ernter-Läufer und Koloss: MG-Feuerstöße und Raketensalven vom Rücken, aggressiver (laufen schneller heran, verfolgen länger, rufen weiter entfernte Ernter zu Hilfe)
 - neue wuchtige Klänge: Laser aufladen und feuern, Raketenstart, Raketeneinschlag, MG, Flammenwerfer

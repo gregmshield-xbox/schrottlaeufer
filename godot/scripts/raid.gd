@@ -164,6 +164,7 @@ class Bul:
 	var oz := 0.0
 	var src: Ent = null
 	var node: MeshInstance3D
+	var wz := false
 
 class Part:
 	var node: MeshInstance3D
@@ -241,6 +242,8 @@ var parts: Array[Part] = []
 var debs: Array[Deb] = []
 var rkts: Array[Rkt] = []
 var beams: Array = []
+var _mf_m: StandardMaterial3D
+var imp_t := 0.0
 var burn_snd := 0.0
 var dnum: Array = []
 var hb_t := 0.0
@@ -345,7 +348,7 @@ var post: ColorRect
 var hi := true
 var _mats := {}
 var _bm_tr: BoxMesh
-var _bm_eb: SphereMesh
+var _bm_eb: BoxMesh
 var _bm_sp: BoxMesh
 var _m_tr: StandardMaterial3D
 var _m_eb: StandardMaterial3D
@@ -982,13 +985,32 @@ func shoot_at(e: Ent, tg, side: float, spd: float, dmg: float) -> void:
 	var py: float = (tg.x - e.x) / d
 	var ax: float = tg.x
 	var ay: float = tg.y
+	# Gewehrkugeln: schnell, dafür streuen sie mit der Entfernung
+	spd *= 2.4
+	var sp := 10.0 + d * 0.05
 	if tg == p:
 		# Vorhalten: dorthin zielen, wo der Spieler gleich ist (nicht ganz perfekt)
 		var tt := d / spd * 0.75
 		ax += pvx * tt
 		ay += pvy * tt
-	shoot3(e.x, e.y, e.h, ax + px * side + rnd(-9, 9), ay + py * side + rnd(-9, 9), 30 + rnd(-7, 7), spd, dmg, false)
+	var mz := _muzzle(e) if e.t == "d" else Vector3(e.x + cos(e.fa) * e.r * 0.9, gh(e.x, e.y) + e.h, e.y + sin(e.fa) * e.r * 0.9)
+	shoot3(mz.x, mz.z, mz.y - gh(mz.x, mz.z), ax + px * side + rnd(-sp, sp), ay + py * side + rnd(-sp, sp), 30 + rnd(-sp, sp) * 0.5, spd, dmg, false)
+	muzzle_flash(mz, 1.0 if e.t != "b" else 1.6)
 	src_now = null
+
+## Mündungsfeuer: kurzer, greller Stern an der Mündung
+func muzzle_flash(pos: Vector3, size := 1.0) -> void:
+	if _mf_m == null:
+		_mf_m = _glow_add(Color(1.0, 0.8, 0.45, 1.0))
+	var m := _mf_m.duplicate() as StandardMaterial3D
+	var n := MeshInstance3D.new()
+	n.mesh = sph(4.0 * size, 8, 6)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(n)
+	n.global_position = pos
+	n.scale = Vector3(rnd(0.8, 1.3), rnd(0.8, 1.3), rnd(0.8, 1.3))
+	beams.append({"n": [n], "t": 0.06, "t0": 0.06})
 
 func team(h: Ent) -> String:
 	return "p" if h.disp == "freund" else "x"
@@ -1007,7 +1029,8 @@ func fire_h(h: Ent, tx: float, ty: float, th: float) -> void:
 	var dd := hyp(tx - x0, ty - z0)
 	var off: float = dd * wp.spr + 8
 	for i in wp.pel:
-		shoot3(x0, z0, 36, tx + rnd(-off, off), ty + rnd(-off, off), th + rnd(-off, off) * 0.4, 820, wp.dmg, false, 1.2, team(h))
+		shoot3(x0, z0, 36, tx + rnd(-off, off), ty + rnd(-off, off), th + rnd(-off, off) * 0.4, 1900, wp.dmg, false, 0.9, team(h))
+	muzzle_flash(Vector3(x0, gh(x0, z0) + 36, z0), 0.8)
 	Sfx.play_at(self, "npc_shot", Vector3(h.x, 40 + gh(h.x, h.y), h.y), 0.9)
 	src_now = null
 
@@ -1434,6 +1457,7 @@ func step(dt: float) -> void:
 		if absf(pvx) > 600.0 or absf(pvy) > 600.0:
 			pvx = 0.0; pvy = 0.0
 	_ppx = p.x; _ppy = p.y
+	imp_t -= dt
 	if beam_t > 0.0:
 		_beam_step(dt)
 		return
@@ -1730,7 +1754,15 @@ func step(dt: float) -> void:
 				b.y = by0 + (b.y - by0) * tw
 				b.h = bh0 + (b.h - bh0) * tw
 			b.life = 0
-			spark(b.x, b.y, 0xffc080, 4, maxf(3, b.h))
+			if b.mine:
+				spark(b.x, b.y, 0xffc080, 4, maxf(3, b.h))
+			else:
+				# Einschlag: Staub und ein paar Funken, Knall in der Nähe
+				spark(b.x, b.y, 0x8c7c62, 5, maxf(3, b.h))
+				spark(b.x, b.y, 0xffc080, 2, maxf(3, b.h))
+				if imp_t <= 0.0 and hyp(b.x - p.x, b.y - p.y) < 260.0:
+					imp_t = 0.09
+					Sfx.play_at(self, "impact", Vector3(b.x, b.h, b.y), 0.8)
 			continue
 		if b.team != "a":
 			for e in en:
@@ -1777,6 +1809,13 @@ func step(dt: float) -> void:
 					break
 			if b.life <= 0:
 				continue
+		if b.team != "p" and not b.wz and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz) < 75.0:
+			# knapp vorbei: Überschallknall und Pfeifen
+			b.wz = true
+			Sfx.play("whiz")
+			shake = maxf(shake, 1.2)
+			if Sfx.pad_on:
+				Sfx.rumble(0.12, 0.0, 40)
 		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, (36.0 if p.crouch else 54.0) + jz, jz):
 			p.hp -= b.dmg
 			p.hit = 0.15
@@ -2024,7 +2063,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		var reach := 680.0 if e.t == "b" else (560.0 if e.t == "t" else (620.0 if e.t == "w" else 500.0))
 		if e.cd <= 0 and hyp(d, e.h - 30) < reach:
 			if e.wv != "mg":
-				Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.9)
+				Sfx.play_at(self, "mg" if e.t == "t" else "npc_shot", Vector3(e.x, e.h, e.y), 0.95)
 			if e.t == "t":
 				# Salve aus fünf Schüssen, dann Pause
 				shoot_at(e, p, 0, 640, 9)
@@ -3041,8 +3080,9 @@ func _build3d() -> void:
 	# Kugeln und Funken
 	_bm_tr = bx(1.6, 1.6, 26)
 	_m_tr = glow(0xffd98a, 2.5)
-	_bm_eb = sph(4.5, 10, 8)
-	_m_eb = glow(0xff4a2a, 2.5)
+	# Gegner: Leuchtspur einer Gewehrkugel (warm, dünn, lang)
+	_bm_eb = bx(1.2, 1.2, 38)
+	_m_eb = glow(0xffa64a, 2.4)
 	_bm_sp = bx(2.4, 2.4, 2.4)
 	lpx = p.x
 	lpy = p.y
@@ -4081,7 +4121,7 @@ func _rockets(dt: float) -> void:
 		bm.t -= dt
 		for n in bm.n:
 			var m: StandardMaterial3D = n.material_override
-			m.albedo_color.a = maxf(0.0, bm.t / 0.22) * (1.0 if n == bm.n[0] else 0.7)
+			m.albedo_color.a = maxf(0.0, bm.t / bm.get("t0", 0.22)) * (1.0 if n == bm.n[0] else 0.7)
 		if bm.t <= 0.0:
 			for n in bm.n:
 				n.queue_free()
@@ -4734,10 +4774,9 @@ func _draw3d(dt: float) -> void:
 			b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world.add_child(b.node)
 		b.node.position = Vector3(b.x, b.h + gh(b.x, b.y), b.y)
-		if b.mine:
-			var v := Vector3(b.vx, b.vh, b.vy)
-			if absf(v.normalized().y) < 0.98:
-				b.node.look_at(b.node.position + v, Vector3.UP)
+		var v := Vector3(b.vx, b.vh, b.vy)
+		if absf(v.normalized().y) < 0.98:
+			b.node.look_at(b.node.position + v, Vector3.UP)
 	for q in parts:
 		q.life -= dt
 		q.vy -= 500 * dt
