@@ -28,3 +28,14 @@ for k, src in enumerate([on[-1], on[2], on[4], on[6]]):
     y = y / (np.max(np.abs(y)) + 1e-9) * 0.92
     wf.write(os.path.join(OUT, 'mg_%d.wav' % k), SR, (y * 32000).astype(np.int16))
 print('Schüsse', len(on), 'Einzelschuss', round(len(last) / SR, 2), 's')
+
+# Dauerfeuer wie in der Aufnahme: Schleife über 6 Schüsse (genau auf Schussanfängen geschnitten)
+# und das Ende (letzter Schuss mit Nachhall) für das Ende des Feuerstoßes.
+loop = x[on[1]:on[7]].copy()
+xf = int(0.004 * SR)   # weicher Übergang an der Nahtstelle
+loop[:xf] = loop[:xf] * np.linspace(0, 1, xf) + x[on[7]:on[7] + xf] * np.linspace(1, 0, xf)
+pk_all = max(np.max(np.abs(loop)), np.max(np.abs(last)))
+wf.write(os.path.join(OUT, 'mg_loop.wav'), SR, (loop / pk_all * 0.92 * 32000).astype(np.int16))
+tail = last.copy(); f = int(0.05 * SR); tail[-f:] *= np.linspace(1, 0, f)
+wf.write(os.path.join(OUT, 'mg_tail.wav'), SR, (tail / pk_all * 0.92 * 32000).astype(np.int16))
+print('Schleife', round(len(loop) / SR, 3), 's =', 6, 'Schüsse')

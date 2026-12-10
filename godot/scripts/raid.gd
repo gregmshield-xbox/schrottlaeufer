@@ -119,6 +119,8 @@ class Ent:
 	var rk_t := 0.0
 	var rk_n := 0
 	var mg_n := 0
+	var mg_snd: AudioStreamPlayer3D
+	var mg_idle := 0.0
 	var mz: Node3D
 	var clt := 0.0
 	var stk := 0.0
@@ -2137,6 +2139,11 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 	# Sonderwaffen der Drohnen (Laser, Flamme) und Raketen
 	if e.wv == "laser" or e.wv == "flamme":
 		_drone_weapon(e, dt, hunt and e.vis > 0, d)
+	if e.mg_snd and e.mg_snd.playing and e.mg_snd.stream == Sfx.streams.get("mg_loop"):
+		e.mg_idle += dt
+		if e.mg_idle > 0.2:
+			e.mg_n = 0
+			_mg_sound(e, false)
 	if (e.wv == "rakete" or e.wv == "mg") and hunt:
 		e.rk_t -= dt
 		if e.rk_n > 0 and e.rk_t <= 0:
@@ -2164,11 +2171,14 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 				# MG: lange Feuerstöße, wechselnd aus beiden Seitenkanonen
 				if e.mg_n <= 0:
 					e.mg_n = 16 if e.t == "b" else 12
+					_mg_sound(e, true)
 				var side := 10.0 if e.mg_n % 2 == 0 else -10.0
 				shoot_at(e, p, side + rnd(-16, 16), 780, 5.0 if e.t == "w" else 6.0)
-				Sfx.play_at(self, "mg_%d" % randi_range(0, 3), Vector3(e.x, e.h, e.y), 0.85)
+				e.mg_idle = 0.0
 				spark(e.x + cos(e.fa) * e.r, e.y + sin(e.fa) * e.r, 0xffc860, 2, e.h)
 				e.mg_n -= 1
+				if e.mg_n <= 0:
+					_mg_sound(e, false)
 				e.cd = 0.09 if e.mg_n > 0 else rnd(1.0, 1.5)
 			else:
 				# Drohne: Doppelschuss
@@ -3888,6 +3898,25 @@ func enemy_hit(e: Ent, dir: Vector3) -> void:
 
 ## Ernter zerstört: Drohnen zerbrechen und stürzen rauchend ab,
 ## Läufer und Koloss sacken brennend zusammen, Türme knicken ein
+## Ernter-MG: Dauerfeuer als nahtlose Schleife (wie die Aufnahme), am Ende letzter Schuss mit Nachhall
+func _mg_sound(e: Ent, on: bool) -> void:
+	if e.node == null or not Data.S.snd:
+		return
+	if e.mg_snd == null:
+		e.mg_snd = AudioStreamPlayer3D.new()
+		e.mg_snd.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		e.mg_snd.unit_size = 340.0
+		e.mg_snd.max_distance = 1400.0
+		e.mg_snd.panning_strength = 0.8
+		e.node.add_child(e.mg_snd)
+	if on:
+		e.mg_idle = 0.0
+		e.mg_snd.stream = Sfx.streams.get("mg_loop")
+		e.mg_snd.play()
+	elif e.mg_snd.playing and e.mg_snd.stream == Sfx.streams.get("mg_loop"):
+		e.mg_snd.stream = Sfx.streams.get("mg_tail")
+		e.mg_snd.play()
+
 func enemy_die(e: Ent, dir: Vector3) -> void:
 	if e.node == null:
 		return

@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90043
+- Godot-Fassung: Ernter-MG klingt jetzt wirklich wie die Aufnahme – Dauerfeuer als nahtlose Schleife direkt aus der Aufnahme (statt einzeln angestoßener Schüsse, die sich überlagerten und bei vielen gleichzeitigen Klängen verschluckt wurden), am Ende des Feuerstoßes der letzte Schuss mit Nachhall; etwas lauter und weiter hörbar; mehr gleichzeitige Raumklänge möglich (48 statt 24)
+
 ## 0.90042
 - Godot-Fassung: Atombombe klingt jetzt wie die Vorlage `tests/nuke_vorlage.mp3` (mit langem, dunklem Nachhall); Zerstörung von Drohnen und Erntern wie `tests/explosion_vorlage.mp3` (erzeugt mit `tests/make_explosion.py`)
 
