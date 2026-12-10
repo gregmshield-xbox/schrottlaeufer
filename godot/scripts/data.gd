@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90028"
+const VERSION := "0.90029"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -15,10 +15,14 @@ const UPG := [
 const MAX := 5
 ## Ausrüstung: wie viele Patronen und Verbände man in den Raid mitnimmt
 const AUSR := [
-	{"ammo": 100, "med": 1, "cost": null},
-	{"ammo": 200, "med": 2, "cost": {"s": 20, "e": 8, "k": 2}},
-	{"ammo": 300, "med": 3, "cost": {"s": 40, "e": 16, "k": 5}},
+	{"ammo": 100, "sp": 50, "med": 1, "cost": null},
+	{"ammo": 200, "sp": 100, "med": 2, "cost": {"s": 20, "e": 8, "k": 2}},
+	{"ammo": 300, "sp": 150, "med": 3, "cost": {"s": 40, "e": 16, "k": 5}},
 ]
+
+## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
+const SAVE_VER := 2
+const KEEP_ON_RESET := ["snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
 
 func ausr() -> Dictionary:
 	return AUSR[clampi(int(S.get("ausr", 1)), 1, AUSR.size()) - 1]
@@ -26,12 +30,15 @@ const LV_HP := 15
 const LV_ST := 20
 
 const WP := {
-	"ar": {"id": "ar", "n": "Sturmgewehr „Ferro“", "d": "Vollautomatisch, vielseitig", "rate": 0.11, "dmg": 9, "pel": 1, "spr": 0.022, "mag": 30, "rel": 1.8, "kick": 0.012, "shake": 1.4, "zoom": 0.3, "spd": 950.0, "range": 900.0, "mz": 20.5, "cost": null, "mech": "", "mechD": 0.0},
-	"smg": {"id": "smg", "n": "MP „Hornisse“", "d": "Sehr schnell, kurze Reichweite", "rate": 0.07, "dmg": 6, "pel": 1, "spr": 0.045, "mag": 40, "rel": 1.5, "kick": 0.008, "shake": 0.9, "zoom": 0.22, "spd": 850.0, "range": 600.0, "mz": 12.5, "cost": {"s": 10, "e": 4, "k": 0}, "mech": "", "mechD": 0.0},
-	"sg": {"id": "sg", "n": "Schrotflinte „Brecher“", "d": "8 Kugeln, stark auf kurze Distanz", "rate": 0.85, "dmg": 8, "pel": 8, "spr": 0.09, "mag": 6, "rel": 2.4, "kick": 0.07, "shake": 5.0, "zoom": 0.18, "spd": 800.0, "range": 380.0, "mz": 23.0, "cost": {"s": 18, "e": 6, "k": 2}, "mech": "pump", "mechD": 0.38},
-	"sn": {"id": "sn", "n": "Präzisionsgewehr „Falke“", "d": "Hoher Schaden, Zielfernrohr", "rate": 1.2, "dmg": 65, "pel": 1, "spr": 0.003, "mag": 5, "rel": 2.6, "kick": 0.09, "shake": 6.0, "zoom": 0.62, "spd": 1700.0, "range": 1600.0, "mz": 29.0, "cost": {"s": 25, "e": 10, "k": 5}, "mech": "bolt", "mechD": 0.52},
+	"rf": {"id": "rf", "n": "Startgewehr „Rost“", "d": "Einzelschuss – jeder Schuss ein Abzug", "rate": 0.3, "dmg": 14, "pel": 1, "spr": 0.012, "mag": 10, "rel": 2.0, "kick": 0.03, "shake": 2.2, "zoom": 0.35, "spd": 1100.0, "range": 1000.0, "mz": 23.0, "cost": null, "mech": "", "mechD": 0.0, "semi": true, "am": "n"},
+	"ar": {"id": "ar", "n": "Sturmgewehr „Ferro“", "d": "Vollautomatisch, vielseitig – ersetzt das Startgewehr", "rate": 0.11, "dmg": 9, "pel": 1, "spr": 0.022, "mag": 30, "rel": 1.8, "kick": 0.012, "shake": 1.4, "zoom": 0.3, "spd": 950.0, "range": 900.0, "mz": 20.5, "cost": {"s": 15, "e": 6, "k": 1}, "mech": "", "mechD": 0.0, "am": "n"},
+	"smg": {"id": "smg", "n": "MP „Hornisse“", "d": "Sehr schnell, kurze Reichweite", "rate": 0.07, "dmg": 6, "pel": 1, "spr": 0.045, "mag": 40, "rel": 1.5, "kick": 0.008, "shake": 0.9, "zoom": 0.22, "spd": 850.0, "range": 600.0, "mz": 12.5, "cost": {"s": 10, "e": 4, "k": 0}, "mech": "", "mechD": 0.0, "am": "s"},
+	"sg": {"id": "sg", "n": "Schrotflinte „Brecher“", "d": "8 Kugeln, stark auf kurze Distanz", "rate": 0.85, "dmg": 8, "pel": 8, "spr": 0.09, "mag": 6, "rel": 2.4, "kick": 0.07, "shake": 5.0, "zoom": 0.18, "spd": 800.0, "range": 380.0, "mz": 23.0, "cost": {"s": 18, "e": 6, "k": 2}, "mech": "pump", "mechD": 0.38, "am": "s"},
+	"sn": {"id": "sn", "n": "Präzisionsgewehr „Falke“", "d": "Hoher Schaden, Zielfernrohr", "rate": 1.2, "dmg": 65, "pel": 1, "spr": 0.003, "mag": 5, "rel": 2.6, "kick": 0.09, "shake": 6.0, "zoom": 0.62, "spd": 1700.0, "range": 1600.0, "mz": 29.0, "cost": {"s": 25, "e": 10, "k": 5}, "mech": "bolt", "mechD": 0.52, "am": "s"},
 }
-const WP_ORDER := ["ar", "smg", "sg", "sn"]
+const WP_ORDER := ["rf", "ar", "smg", "sg", "sn"]
+## Munitionsarten: normale Patronen (Start- und Sturmgewehr) und Sondermunition (alle anderen)
+const AM_N := {"n": "Patronen", "s": "Sondermunition"}
 
 ## Waffen der anderen Läufer
 const HW := {
@@ -182,7 +189,7 @@ func pay(c: Dictionary) -> void:
 # ---------- Spielstand ----------
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
-		"ziel": "waffe", "ausr": 1, "key": 0, "raids": 0, "ok": 0, "own": ["ar"], "load": ["ar", null], "snd": true,
+		"ziel": "waffe", "ausr": 1, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
 		"map": 0, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
 
 func load_state() -> void:
@@ -192,11 +199,17 @@ func load_state() -> void:
 		if f:
 			var j = JSON.parse_string(f.get_as_text())
 			if typeof(j) == TYPE_DICTIONARY and j.has("mat"):
-				for k in j:
-					d[k] = j[k]
+				if int(j.get("sv", 1)) < SAVE_VER:
+					# neuer Spielstand-Aufbau: Fortschritt zurücksetzen, Einstellungen behalten
+					for k in KEEP_ON_RESET:
+						if j.has(k):
+							d[k] = j[k]
+				else:
+					for k in j:
+						d[k] = j[k]
 	S = _ints(d)
 	if typeof(S.load) != TYPE_ARRAY or S.load.size() < 2:
-		S.load = ["ar", null]
+		S.load = ["rf", null]
 	if not map_open(int(S.map)):
 		S.map = 0
 

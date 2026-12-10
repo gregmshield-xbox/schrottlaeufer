@@ -273,10 +273,10 @@ func _werk_tab() -> void:
 	ath.add_child(UI.lbl("Munitionsgurt & Sanitasche", "H3"))
 	ath.add_child(UI.pips(Data.AUSR.size(), lv))
 	atv.add_child(ath)
-	atv.add_child(UI.lbl("Stufe %d: %d Patronen · %d Verband%s pro Raid" % [lv, A.ammo, A.med, "" if A.med == 1 else "e"], "Note"))
+	atv.add_child(UI.lbl("Stufe %d: %d Patronen · %d Sondermunition · %d Verband%s pro Raid" % [lv, A.ammo, A.sp, A.med, "" if A.med == 1 else "e"], "Note"))
 	if lv < Data.AUSR.size():
 		var nx: Dictionary = Data.AUSR[lv]
-		atv.add_child(UI.lbl("Nächste Stufe: %d Patronen · %d Verbände" % [nx.ammo, nx.med], "Note"))
+		atv.add_child(UI.lbl("Nächste Stufe: %d Patronen · %d Sondermunition · %d Verbände" % [nx.ammo, nx.sp, nx.med], "Note"))
 		atv.add_child(UI.rich(_cost_txt(nx.cost), 13))
 		arow.add_child(atv)
 		var ab := UI.btn("Ausbauen", _build_ausr, "Pri", "b_ausr")
@@ -287,7 +287,7 @@ func _werk_tab() -> void:
 		atv.add_child(UI.rich("[color=#a89f8c]Maximal ausgebaut[/color]", 13))
 		arow.add_child(atv)
 	au.add_child(arow)
-	au.add_child(UI.lbl("Patronen gelten für alle Waffen, die geladenen Magazine zählen mit. In Kisten findet man Nachschub, aber nie mehr, als die Ausrüstung fasst.", "Note", true))
+	au.add_child(UI.lbl("Patronen für Start- und Sturmgewehr, Sondermunition für MP, Schrotflinte und Präzisionsgewehr; die geladenen Magazine zählen mit. In Kisten findet man Nachschub, aber nie mehr, als die Ausrüstung fasst.", "Note", true))
 	var v := UI.card(content, "Werkbank")
 	var first := true
 	for u in Data.UPG:
@@ -345,6 +345,9 @@ func _waff_tab() -> void:
 	for id in Data.WP_ORDER:
 		var wp: Dictionary = Data.WP[id]
 		var own: bool = S.own.has(id)
+		# Startgewehr nur, solange man es hat; das Sturmgewehr ersetzt es
+		if id == "rf" and not own:
+			continue
 		if not first:
 			w.add_child(UI.sep())
 		first = false
@@ -354,8 +357,9 @@ func _waff_tab() -> void:
 		tv.add_child(UI.lbl(wp.n, "H3"))
 		tv.add_child(UI.lbl(wp.d, "Note"))
 		if own:
-			tv.add_child(UI.lbl("Schaden %d%s · %d Schuss/min · Magazin %d" % [wp.dmg, (" × %d" % wp.pel) if wp.pel > 1 else "", round(60.0 / wp.rate), wp.mag], "Note"))
+			tv.add_child(UI.lbl("Schaden %d%s · %s · Magazin %d · %s" % [wp.dmg, (" × %d" % wp.pel) if wp.pel > 1 else "", "Einzelschuss" if wp.get("semi", false) else "%d Schuss/min" % round(60.0 / wp.rate), wp.mag, Data.AM_N[wp.get("am", "n")]], "Note"))
 		else:
+			tv.add_child(UI.lbl("Braucht %s" % Data.AM_N[wp.get("am", "n")], "Note"))
 			tv.add_child(UI.rich(_cost_txt(wp.cost), 13))
 		row.add_child(tv)
 		if own:
@@ -405,9 +409,16 @@ func _make_wp(id: String) -> void:
 	var c = Data.WP[id].cost
 	if Data.can_pay(c):
 		Data.pay(c)
-		S.own.append(id)
-		if S.load[1] == null:
-			S.load[1] = id
+		if id == "ar" and S.own.has("rf"):
+			# Sturmgewehr ersetzt das Startgewehr
+			S.own[S.own.find("rf")] = "ar"
+			for i in 2:
+				if S.load[i] == "rf":
+					S.load[i] = "ar"
+		else:
+			S.own.append(id)
+			if S.load[1] == null:
+				S.load[1] = id
 		Sfx.play("loot")
 	_act()
 

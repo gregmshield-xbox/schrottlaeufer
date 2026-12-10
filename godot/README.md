@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90028** · ein Spiel von **Nebelwand**
+Version **0.90029** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Startgewehr „Rost“ zum Start (Einzelschuss: jeder Schuss ein Abzug); das Sturmgewehr wird in der Werkstatt gebaut und ersetzt es; MP, Schrotflinte und Präzisionsgewehr brauchen Sondermunition (50/100/150 je Ausrüstungsstufe)
 - Ausrüstung (Werkstatt): Stufe 1 = 100 Patronen + 1 Verband, Stufe 2 = 200 + 2 (20 Schrott, 8 Elektronik, 2 Glutkerne), Stufe 3 = 300 + 3 (40 Schrott, 16 Elektronik, 5 Glutkerne); Patronen gelten für alle Waffen, Nachschub aus Kisten nur bis zur Grenze
 - Realistische Gegnerschüsse: Gewehrkugeln mit dünner Leuchtspur und Mündungsfeuer, Staub beim Einschlag, Knall und Pfeifen bei knappen Vorbeischüssen
 - Drohnen mit drei Waffen: Laser (blinkender Zielstrahl, dann greller Schuss – rechtzeitig zur Seite gehen), Raketen (zwei pro Salve, lenken kurz nach, Explosion mit Flächenschaden) und Flammenwerfer (kommt nah heran, die Flamme schwenkt langsam hinterher); erkennbar an Laserlauf, Raketenwerfern oder Düse mit blauer Zündflamme

@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90029
+- Godot-Fassung: Start mit einfachem Startgewehr „Rost“ (Einzelschuss, 10 Schuss, 14 Schaden); Sturmgewehr wird gebaut (15 Schrott, 6 Elektronik, 1 Glutkern) und ersetzt das Startgewehr; MP, Schrotflinte und Präzisionsgewehr brauchen Sondermunition (je Ausrüstungsstufe halb so viel wie Patronen: 50/100/150), auch in Kisten zu finden; Spielstand wird einmalig zurückgesetzt (Einstellungen bleiben)
+
 ## 0.90028
 - Godot-Fassung: Grenzen für Munition und Verbände – neuer Bereich „Ausrüstung“ in der Werkstatt (Stufe 1: 100 Patronen und 1 Verband, Stufe 2: 200 und 2, Stufe 3: 300 und 3); gemeinsamer Patronenvorrat für alle Waffen (geladene Magazine zählen mit), Nachladen nur aus dem Vorrat, Anzeige Magazin · Vorrat; Patronen und Verbände in Kisten und von befreundeten Läufern, höchstens bis zur Grenze
 

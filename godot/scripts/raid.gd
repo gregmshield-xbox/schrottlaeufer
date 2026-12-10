@@ -233,6 +233,8 @@ var ads_t0 := 0.0
 var heals := 1
 var heals_used := 0
 var res := 0        ## Patronen im Rucksack (ohne geladene Magazine)
+var res_s := 0      ## Sondermunition im Rucksack
+var semi_lock := false
 var no_ammo_t := 0.0
 var heal_t := 0.0
 var walls: Array[Wall] = []
@@ -411,12 +413,14 @@ func _ready() -> void:
 	# Ausrüstung: Patronen und Verbände nach Stufe; die Magazine werden aus dem Vorrat geladen
 	var A := Data.ausr()
 	heals = A.med
-	var pool: int = A.ammo
+	var pool := {"n": int(A.ammo), "s": int(A.sp)}
 	for id in slots:
-		var m: int = mini(Data.WP[id].mag, pool)
+		var k: String = Data.WP[id].get("am", "n")
+		var m: int = mini(Data.WP[id].mag, pool[k])
 		ammo[id] = m
-		pool -= m
-	res = pool
+		pool[k] -= m
+	res = pool.n
+	res_s = pool.s
 	hum = AudioStreamPlayer3D.new()
 	hum.stream = Sfx.streams.get("hum")
 	hum.unit_size = 400.0
@@ -456,7 +460,7 @@ func _setup() -> void:
 		if s != null:
 			slots.append(s)
 	if slots.is_empty():
-		slots = ["ar"]
+		slots = ["rf"]
 	has_key = S.key > 0
 	rein = M.rein
 	p.x = sp.x
@@ -969,13 +973,21 @@ func loot(c: Crate) -> void:
 			y -= 20
 	# Patronen und Verbände, aber nur bis zur Grenze der Ausrüstung
 	var A := Data.ausr()
-	var carried := res
+	var carried := {"n": res, "s": res_s}
+	var uses_s := false
 	for id in slots:
-		carried += ammo[id]
-	if carried < A.ammo and randf() < (0.75 if c.rare else 0.45):
-		var n: int = mini(ri(25, 40) if c.rare else ri(10, 22), A.ammo - carried)
+		var k: String = Data.WP[id].get("am", "n")
+		carried[k] += ammo[id]
+		uses_s = uses_s or k == "s"
+	if carried.n < A.ammo and randf() < (0.75 if c.rare else 0.45):
+		var n: int = mini(ri(25, 40) if c.rare else ri(10, 22), A.ammo - carried.n)
 		res += n
 		fx(c.x, y, "+%d Patronen" % n, "#f2c94c")
+		y -= 20
+	if uses_s and carried.s < A.sp and randf() < (0.6 if c.rare else 0.3):
+		var n2: int = mini(ri(12, 20) if c.rare else ri(5, 11), A.sp - carried.s)
+		res_s += n2
+		fx(c.x, y, "+%d Sondermunition" % n2, "#f5a23a")
 		y -= 20
 	if heals < A.med and randf() < (0.4 if c.rare else 0.12):
 		heals += 1
@@ -1242,16 +1254,29 @@ func heal() -> void:
 	Sfx.rumble(0.25, 0, 150)
 	heal_tick = 0.0
 
+## Munitionsvorrat passend zur Waffe (normale Patronen oder Sondermunition)
+func pool_of(w: Dictionary) -> int:
+	return res_s if w.get("am", "n") == "s" else res
+
+func take_pool(w: Dictionary, n: int) -> int:
+	if w.get("am", "n") == "s":
+		var t := mini(n, res_s)
+		res_s -= t
+		return t
+	var t2 := mini(n, res)
+	res -= t2
+	return t2
+
 func reload() -> void:
 	if rel_t > 0:
 		return
 	var w := cur_w()
 	if ammo[w.id] >= w.mag:
 		return
-	if res <= 0:
+	if pool_of(w) <= 0:
 		if no_ammo_t <= 0.0:
 			no_ammo_t = 1.2
-			fx(p.x, p.y, "Keine Munition mehr", "#ff5a4d")
+			fx(p.x, p.y, "Keine %s mehr" % ("Sondermunition" if w.get("am", "n") == "s" else "Munition"), "#ff5a4d")
 		return
 	rel_t = w.rel
 	if prun:
@@ -1662,10 +1687,14 @@ func step(dt: float) -> void:
 	if rel_t > 0:
 		rel_t -= dt
 		if rel_t <= 0:
-			var take: int = mini(W0.mag - ammo[W0.id], res)
-			ammo[W0.id] += take
-			res -= take
-	elif fire and cd <= 0:
+			ammo[W0.id] += take_pool(W0, W0.mag - ammo[W0.id])
+	if not fire or (touch_ui() and cd < -0.12):
+		semi_lock = false
+	if rel_t > 0:
+		pass
+	elif fire and cd <= 0 and not (W0.get("semi", false) and semi_lock):
+		if W0.get("semi", false):
+			semi_lock = true
 		if ammo[W0.id] > 0:
 			ammo[W0.id] -= 1
 			flash = 0.06
@@ -3226,6 +3255,12 @@ func _build_gun() -> void:
 		o.rotation.z = PI / 2
 		return o
 	match w.id:
+		"rf":
+			# einfaches Repetier-/Einzelschussgewehr: langer Lauf, Holzschaft, Kimme
+			C.call(0.7, 20, 17, 0.8, 0); B.call(12, 3.0, 2.2, 3, 0, 0)
+			B.call(18, 3.2, 2.6, -2, -1.0, 0, wd); B.call(10, 3.8, 2.4, -11, -1.8, 0, wd)
+			B.call(2.0, 3.6, 1.8, 0, -3.2, 0); B.call(1.2, 1.6, 1.2, 25, 2.0, 0)
+			C.call(0.5, 4, 4, 2.2, 1.8)
 		"ar":
 			B.call(14, 3.6, 2.6, 4, 0, 0); C.call(0.8, 10, 15.5, 0.6, 0)
 			B.call(2.4, 6, 2, 4, -4, 0).rotation.z = -0.25
