@@ -2492,8 +2492,8 @@ func _build_terrain() -> void:
 	terrain.vertex_spacing = 8.0
 	terrain.collision_mode = 0
 	terrain.cast_shadows = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	terrain.mesh_lods = 6 if hi else 5
-	terrain.mesh_size = 48 if hi else 32
+	terrain.mesh_lods = 7 if hi else 5
+	terrain.mesh_size = 64 if hi else 32
 	world.add_child(terrain)
 	var mt = terrain.material
 	mt.world_background = 1
@@ -2925,6 +2925,40 @@ func _build3d() -> void:
 		env.glow_bloom = 0.04
 		env.glow_hdr_threshold = 1.1
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		# PC-Grafik: Umgebungsverdeckung (Kontaktschatten in Ecken, unter Kisten, an Wandfüßen)
+		env.ssao_enabled = true
+		env.ssao_radius = 16.0
+		env.ssao_intensity = 2.4
+		env.ssao_power = 1.6
+		env.ssao_detail = 0.6
+		env.ssao_horizon = 0.06
+		env.ssao_sharpness = 0.98
+		env.ssao_light_affect = 0.25
+		# Indirektes Licht: Farben strahlen auf benachbarte Flächen ab (warmes Licht von Mauern, Gras färbt Boden)
+		env.ssil_enabled = true
+		env.ssil_radius = 16.0
+		env.ssil_intensity = 0.9
+		env.ssil_sharpness = 0.98
+		env.ssil_normal_rejection = 1.0
+		# Volumetrischer Nebel: Sonnenstrahlen zwischen Ruinen, Lichtkegel der Suchscheinwerfer
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_density = minf(0.00028, env.fog_density * 0.4)
+		env.volumetric_fog_albedo = fogc.lerp(Color.WHITE, 0.25)
+		env.volumetric_fog_length = 1024.0
+		env.volumetric_fog_detail_spread = 2.2
+		env.volumetric_fog_anisotropy = 0.55
+		env.volumetric_fog_ambient_inject = 0.35
+		env.volumetric_fog_sky_affect = 0.0
+		env.volumetric_fog_temporal_reprojection_enabled = true
+		env.fog_density *= 0.8
+		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128)
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, true, 0.5, 2, 50, 300)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50, 300)
+		env.set("glow_levels/1", 0.0)
+		env.set("glow_levels/2", 0.6)
+		env.set("glow_levels/3", 1.0)
+		env.set("glow_levels/4", 0.8)
+		env.set("glow_levels/5", 0.4)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -2933,12 +2967,25 @@ func _build3d() -> void:
 	sun.light_energy = M.sun.i * 0.52
 	sun.light_angular_distance = 0.8
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 750.0 if hi else 450.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if hi else DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.shadow_blur = 1.5
+	sun.directional_shadow_max_distance = 1300.0 if hi else 450.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if hi else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_split_1 = 0.06
+	sun.directional_shadow_split_2 = 0.18
+	sun.directional_shadow_split_3 = 0.45
+	sun.directional_shadow_blend_splits = hi
+	sun.shadow_blur = 1.2 if hi else 1.5
+	sun.light_volumetric_fog_energy = 1.4
 	add_child(sun)
 	sun.look_at_from_position(SUN * 1000.0, Vector3.ZERO, Vector3.UP)
-	RenderingServer.directional_shadow_atlas_set_size(4096 if (hi and not Data.touch_dev) else 2048, true)
+	RenderingServer.directional_shadow_atlas_set_size(8192 if hi else 2048, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if hi else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if hi else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	# Kantenglättung und Detailstufe: am PC volle Qualität
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_4X if hi else Viewport.MSAA_2X
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if hi else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.mesh_lod_threshold = 0.4 if hi else 1.0
+	vp.positional_shadow_atlas_size = 4096
 	var pl_layer := CanvasLayer.new()
 	pl_layer.layer = 1
 	add_child(pl_layer)
@@ -2955,6 +3002,14 @@ func _build3d() -> void:
 	cam.near = 3
 	cam.far = 9000
 	cam.fov = 62
+	if hi:
+		# leichte Tiefenunschärfe in der Ferne: Berge und Horizont wirken weiter weg
+		var ca := CameraAttributesPractical.new()
+		ca.dof_blur_far_enabled = true
+		ca.dof_blur_far_distance = 1500.0
+		ca.dof_blur_far_transition = 1400.0
+		ca.dof_blur_amount = 0.05
+		cam.attributes = ca
 	add_child(cam)
 	cam.current = true
 	# Gelände (Terrain3D) mit Bergkranz um das Gebiet
@@ -3068,7 +3123,7 @@ func _build3d() -> void:
 		inst(bx(7, 2.4, 70), mat(0xffffff), sl, false)
 	# Pflanzen, Felsen, Fässer – je nach Klima
 	var biome: String = M.get("biome", "temperate")
-	var hiN := 1.0 if hi else 0.5
+	var hiN := 1.6 if hi else 0.5
 	var af := (W * W) / (2200.0 * 2200.0)
 	var pm := _prop_mat()
 	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
@@ -3132,7 +3187,7 @@ func _build3d() -> void:
 	if terrain:
 		var ot := []
 		var orc := []
-		var n_out := 260 if hi else 110
+		var n_out := 420 if hi else 110
 		for i in n_out * 4:
 			if ot.size() >= n_out:
 				break
@@ -4885,7 +4940,9 @@ func _spots() -> void:
 	if spots.is_empty():
 		for i in n:
 			var s := SpotLight3D.new()
-			s.shadow_enabled = false
+			s.shadow_enabled = hi
+			s.shadow_blur = 1.5
+			s.light_volumetric_fog_energy = 0.7
 			s.light_energy = 0.0
 			s.spot_attenuation = 0.6
 			s.spot_angle_attenuation = 1.6

@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90045
+- Godot-Fassung: PC-Grafik (Stufe „Hoch“): Umgebungsverdeckung (SSAO) für Kontaktschatten, indirektes Licht (SSIL), volumetrischer Nebel mit Sonnenstrahlen und sichtbaren Suchscheinwerfer-Kegeln, Suchscheinwerfer werfen Schatten, Sonnenschatten mit 4 Stufen bis 1300 Einheiten Weite und 8192er-Auflösung, weiche Schatten in hoher Qualität, 4x-MSAA plus SMAA-Kantenglättung, 16x anisotrope Filterung, feinere Detailstufen und Gelände, leichte Tiefenunschärfe in der Ferne, abgestuftes Glühen, 60 % mehr Gras und mehr Bäume rund ums Gebiet; Stufe „Mittel“ bleibt für schwächere Geräte
+
 ## 0.90044
 - Godot-Fassung: Treffer klingen jetzt wie die Vorlagen `tests/impact_vorlage.mp3` und `tests/impact2_vorlage.mp3` (je drei einzelne Einschläge, zufällig gemischt); Sturmgewehr klingt wie `tests/sturmgewehr_vorlage.mp3` – Dauerfeuer als nahtlose Schleife aus der Aufnahme, beim Loslassen der echte Ausklang; Feuertempo wie in der Aufnahme (alle 0,088 s statt 0,11 s), Schaden pro Schuss 7 statt 9, damit die Waffe insgesamt gleich stark bleibt; gleichmäßigerer Feuerrhythmus bei allen Waffen (erzeugt mit `tests/make_impact_ar.py`)
 
