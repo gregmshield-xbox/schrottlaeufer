@@ -8,7 +8,6 @@ var st_bar: ColorRect
 var st_bg: Panel
 var pills := {}
 var mini: Control
-var quit: Button
 var prompt: PanelContainer
 var p_txt: Label
 var p_bar: ColorRect
@@ -59,11 +58,6 @@ func _ready() -> void:
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini.draw.connect(_draw_mini)
 	add_child(mini)
-	quit = UI.btn("Aufgeben", _quit)
-	quit.custom_minimum_size = Vector2(0, 32)
-	quit.add_theme_font_size_override("font_size", 13)
-	quit.focus_mode = Control.FOCUS_NONE
-	add_child(quit)
 	prompt = PanelContainer.new()
 	prompt.theme_type_variation = "Pill"
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,19 +105,6 @@ func _bar_fill(bg: Panel, c: Color) -> ColorRect:
 	bg.add_child(r)
 	return r
 
-var _quit_t := 0
-func _quit() -> void:
-	if raid.over:
-		return
-	if Time.get_ticks_msec() - _quit_t < 2500:
-		raid.end(false, "Aufgegeben")
-	else:
-		_quit_t = Time.get_ticks_msec()
-		quit.text = "Sicher? Nochmal tippen"
-		get_tree().create_timer(2.5).timeout.connect(func():
-			if is_instance_valid(quit):
-				quit.text = "Aufgeben")
-
 # ---------- Positionen der Touch-Knöpfe ----------
 func _vs() -> Vector2:
 	return get_viewport().get_visible_rect().size
@@ -149,9 +130,6 @@ func fbp() -> Vector2:
 func show_fire() -> bool:
 	return Data.S.af == false
 
-func quit_rect() -> Rect2:
-	return quit.get_global_rect().grow(6)
-
 # ---------- Infos ----------
 func _process(_dt: float) -> void:
 	if raid == null:
@@ -161,13 +139,8 @@ func _process(_dt: float) -> void:
 	var p = raid.p
 	var w: Dictionary = raid.cur_w()
 	mini.size = Vector2(92, 92) if small else Vector2(124, 124)
-	# Karte unten rechts (am Handy oben rechts, dort liegen unten die Touch-Knöpfe)
-	if small:
-		mini.position = Vector2(vs.x - mini.size.x - 10, 10)
-		quit.position = Vector2(vs.x - quit.size.x - 10, mini.position.y + mini.size.y + 8)
-	else:
-		mini.position = Vector2(vs.x - mini.size.x - 10, vs.y - mini.size.y - 10)
-		quit.position = Vector2(vs.x - quit.size.x - 10, 10)
+	# Karte unten rechts
+	mini.position = Vector2(vs.x - mini.size.x - 10, vs.y - mini.size.y - 10)
 	var hpw := 130.0 if small else 180.0
 	hp_bg.custom_minimum_size.x = hpw
 	hp_bar.size = Vector2(hpw * clampf(p.hp / p.mx, 0, 1), 12)

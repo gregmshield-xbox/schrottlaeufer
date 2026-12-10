@@ -1394,8 +1394,8 @@ func fire_p(w: Dictionary) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if over:
 		return
-	if e is InputEventScreenTouch:
-		_touch(e)
+	# reines PC-Spiel: Touch-Eingaben werden ignoriert
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		return
 	# Test: T stellt den Countdown auf 5 Sekunden (Atombombe ausprobieren)
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T:
@@ -1403,12 +1403,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			t = maxf(t, Data.RAID_T - 5.0)
 			warn_lvl = 3
 			fx(p.x, p.y - 30, "Test: Bombe in 5 Sekunden", "#ff4a3a")
-		return
-	if e is InputEventScreenDrag:
-		for o in [mv, am]:
-			if o and o.id == e.index:
-				o.x = e.position.x
-				o.y = e.position.y
 		return
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or mouse_down:
@@ -1457,8 +1451,6 @@ func _touch(e: InputEventScreenTouch) -> void:
 		if paused:
 			return
 		var o := {"id": e.index, "ox": pos.x, "oy": pos.y, "x": pos.x, "y": pos.y, "lx": pos.x, "ly": pos.y, "t0": now_ms(), "fire": false, "moved": false, "hold": false}
-		if hud.quit_rect().has_point(pos):
-			return
 		if pos.x < vs.x / 2:
 			if mv == null:
 				mv = o

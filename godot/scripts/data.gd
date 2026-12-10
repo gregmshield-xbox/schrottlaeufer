@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90036"
+const VERSION := "0.90037"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -134,10 +134,10 @@ const C_WARN := Color("#f2c94c")
 const C_BAD := Color("#ff5a4d")
 
 var S: Dictionary = {}
-var touch_dev := false
+## Reines PC-Spiel: keine Touch-Bedienung, keine Handy-Einschränkungen
+const touch_dev := false
 
 func _ready() -> void:
-	touch_dev = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	_setup_input()
 	load_state()
 
@@ -184,12 +184,12 @@ const RAID_T := 600.0
 func quality() -> String:
 	if S.get("q", "") != "":
 		return S.q
-	return "mittel" if touch_dev else "hoch"
+	return "hoch"
 
 func aim_assist() -> String:
 	if S.get("aa", "") != "":
 		return S.aa
-	return "stark" if touch_dev else "normal"
+	return "normal"
 
 func can_pay(c) -> bool:
 	if c == null:

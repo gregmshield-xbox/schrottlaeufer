@@ -752,8 +752,6 @@ func _opt_tab() -> void:
 		["musBtn", "Menümusik: " + ("Aus" if S.mus == false else "An"), ""],
 		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An"), "" if Sfx.tts_ok() else "Auf diesem Gerät nicht unterstützt."],
 		["aaBtn", "Zielhilfe: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[Data.aim_assist()], ""],
-		["afBtn", "Auto-Feuer (Touch): " + ("Aus" if S.af == false else "An"), "Schießt am Handy automatisch auf erfasste Ziele."],
-		["tsBtn", "Touch-Tempo: " + {"langsam": "Langsam", "normal": "Normal", "schnell": "Schnell"}[S.get("ts", "normal")], ""],
 		["rbBtn", "Vibration: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[S.get("rb", "normal")], "Schüsse, Treffer, Explosionen, Sprint und Flucht."],
 		["rbTest", "Vibration testen", ""],
 	]
@@ -780,7 +778,6 @@ func _opt_tab() -> void:
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT/RB Feuer · LT+RB Markieren · X Laden · Y Waffe · B Verband · Start Pause · LB/RB Menü"],
-		["Touch", "Links laufen (ganz durchdrücken = Sprint) · rechts ziehen = umsehen · Auto-Feuer auf erfasste Ziele · Rand rechts: ✚ Verband, ⇄ Waffe, ⤓ Ducken, ⤒ Springen"],
 		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause"],
 	]
 	var g := _grid(r, 1)
@@ -819,7 +816,7 @@ func _opt(id: String) -> void:
 			S.rb = {"aus": "normal", "normal": "stark", "stark": "aus"}[S.get("rb", "normal")]
 			Sfx.rumble(0.4, 0.6, 250)
 		"rbTest":
-			if not Sfx.pad_on and not Data.touch_dev:
+			if not Sfx.pad_on:
 				toast_req.emit("Kein Controller erkannt")
 				return
 			Sfx.rumble(0.3, 0.8, 300)

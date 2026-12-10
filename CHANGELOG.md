@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90037
+- Godot-Fassung: reines PC-Spiel – Aufgeben-Knopf im Raid entfernt (Aufgeben weiter im Pausemenü), Touch-Steuerung und Handy-Einstellungen entfernt, Grafik immer „hoch“, Renderer Forward+ statt Mobile, Export-Vorlage Windows statt Android
+
 ## 0.90036
 - Godot-Fassung: Countdown unten in der Mitte, Minikarte unten rechts (am Handy weiter oben rechts), Aufgeben-Knopf oben rechts; Ausgangs-Fortschritt sitzt über dem Countdown
 

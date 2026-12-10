@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90036** · ein Spiel von **Nebelwand**
+Version **0.90037** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -11,27 +11,11 @@ Version **0.90036** · ein Spiel von **Nebelwand**
 
 Beim ersten Öffnen braucht Godot ein paar Sekunden, um Bilder und Töne einzulesen.
 
-## Als Android-App für den Play Store
+## Als Windows-Spiel exportieren
 
-Einmalig einrichten:
-
-1. In Godot: **Editor → Export-Vorlagen verwalten → Herunterladen und installieren**.
-2. **Editor → Editoreinstellungen → Export → Android**:
-   - *Java SDK Path*: `C:\Program Files\Android\Android Studio\jbr`
-   - *Android SDK Path*: `C:\Users\<Dein Name>\AppData\Local\Android\Sdk`
-   (beides ist durch Android Studio schon auf deinem PC)
-3. **Projekt → Android-Build-Vorlage installieren**.
-
-Exportieren:
-
-1. **Projekt → Exportieren → Android**.
-2. Unter *Package → Unique Name* den Paketnamen eintragen, den deine App in der Play Console schon hat
-   (steht in Android Studio in `app/build.gradle` bei `applicationId`). Voreingestellt ist `de.nebelwand.schrottlaeufer`.
-3. Unter *Keystore → Release* deinen Upload-Schlüssel eintragen (denselben wie bei Android Studio).
-4. *Version → Code* muss höher sein als bei der letzten hochgeladenen Version (voreingestellt: 90007).
-5. **Projekt exportieren** → es entsteht `Schrottlaeufer.aab` → in der Play Console hochladen.
-
-Zum Testen auf dem Handy: Handy per USB verbinden (USB-Debugging an), dann oben rechts auf das Android-Symbol klicken.
+1. In Godot: **Editor → Export-Vorlagen verwalten → Herunterladen und installieren** (einmalig).
+2. **Projekt → Exportieren → Windows Desktop → Projekt exportieren**.
+3. Es entsteht `export/Schrottlaeufer.exe` – diese Datei startet das Spiel direkt, ohne Godot.
 
 ## Was drin ist
 
@@ -42,10 +26,10 @@ Alles aus der Web-Fassung 0.90006:
 - Sechs Gebiete mit eigener Tageszeit, Nebel und Himmel
 - Ernter (Drohnen und Wächter) mit Sichtkegel, Schleichen, Büsche, Lärm, Verstärkung
 - Andere Läufer, freundlich oder feindlich, mit Sprachausgabe
-- Vier Waffen, Zielen über die Schulter, Zielhilfe, Auto-Feuer für Touch, Zielfernrohr
+- Vier Waffen, Zielen über die Schulter, Zielhilfe, Zielfernrohr
 - Ausgänge A, B (Zeitsperre), C (Strom vom Generator) und Notluke
 - Treffer-Richtung, Schützen-Markierung, Treffermarker, Minikarte
-- Steuerung mit Controller, Touch und Tastatur/Maus, Vibration
+- Steuerung mit Controller und Tastatur/Maus, Vibration
 - Spielstand wird automatisch gespeichert
 
 Neu in Godot:

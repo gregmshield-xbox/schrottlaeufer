@@ -1,13 +1,13 @@
 # Schrottläufer
 
-Ein 3D-Extraction-Spiel von **Nebelwand** für Browser, Handy und Controller.
-Aktuelle Version: **0.90036**
+Ein 3D-Extraction-Spiel von **Nebelwand** für den PC (Tastatur/Maus und Controller).
+Aktuelle Version: **0.90037**
 
 Vor vierzig Jahren kamen die Ernter, Maschinen, die alles holen, was Strom trägt. Die Menschen leben seitdem in den Tunneln von Tiefstadt. Als Läufer gehst du nach oben, plünderst Material und versuchst, lebend zurückzukommen.
 
 ## Godot-Fassung
 
-Im Ordner [`godot/`](godot/README.md) liegt das Spiel als Projekt für die Godot Engine 4.7, vorbereitet für den Export als Android-App (Play Store). Anleitung dort.
+Im Ordner [`godot/`](godot/README.md) liegt das Spiel als Projekt für die Godot Engine 4.7, als reines PC-Spiel (Windows). Anleitung dort.
 
 ## Starten (Web-Fassung)
 
@@ -26,18 +26,18 @@ Im Ordner [`godot/`](godot/README.md) liegt das Spiel als Projekt für die Godot
 
 ## Steuerung
 
-| | Controller | Touch | PC |
-|---|---|---|---|
-| Laufen | linker Stick | links ziehen | WASD |
-| Umsehen und Zielen | rechter Stick | rechts ziehen | Maus |
-| Schießen | RT | automatisch auf erfasste Ziele, oder tippen bzw. halten | Linksklick |
-| Über die Schulter zielen | LT | – | Rechtsklick |
-| Ziel markieren und beschreiben | LT + RB | – | F / Mausrad-Klick |
-| Sprinten | L3 | Stick ganz durchdrücken | Shift |
-| Ducken | R3 / ↓ | ⤓ | C |
-| Heilen | B | ✚ | H |
-| Nachladen / Waffe wechseln | X / Y | ⇄ | R / 1, 2 |
-| Pause / Menü wechseln | Start / LB, RB | – | P |
+| | Controller | PC |
+|---|---|---|
+| Laufen | linker Stick | WASD |
+| Umsehen und Zielen | rechter Stick | Maus |
+| Schießen | RT | Linksklick |
+| Über die Schulter zielen | LT | Rechtsklick |
+| Ziel markieren und beschreiben | LT + RB | F / Mausrad-Klick |
+| Sprinten | L3 | Shift |
+| Ducken | R3 / ↓ | C |
+| Heilen | B | H |
+| Nachladen / Waffe wechseln | X / Y | R / 1, 2 |
+| Pause / Menü wechseln | Start / LB, RB | P |
 
 ## Dateien
 
