@@ -1852,7 +1852,7 @@ func step(dt: float) -> void:
 				spark(b.x, b.y, 0xffc080, 2, maxf(3, b.h))
 				if imp_t <= 0.0 and hyp(b.x - p.x, b.y - p.y) < 260.0:
 					imp_t = 0.09
-					Sfx.play_at(self, "impact", Vector3(b.x, b.h, b.y), 0.8)
+					Sfx.play_at(self, "bimp_%d" % (3 if randf() < 0.18 else randi_range(0, 2)), Vector3(b.x, b.h, b.y), 0.8)
 			continue
 		if b.team != "a":
 			for e in en:
@@ -1920,7 +1920,7 @@ func step(dt: float) -> void:
 			b.life = 0
 			Sfx.rumble(minf(1, 0.45 + b.dmg * 0.02), minf(1, 0.5 + b.dmg * 0.05), 200)
 			shake = maxf(shake, 3.0 + b.dmg * 0.12)
-			Sfx.play("hurt")
+			Sfx.play("hurt", 1.0, randf_range(0.9, 1.08))
 			spark(p.x, p.y, 0xff4a2a, 5, b.h)
 			if p.hp <= 0:
 				end(false, "Ausgeschaltet")
@@ -1935,7 +1935,7 @@ func step(dt: float) -> void:
 				b.life = 0
 				spark(b.x, b.y, 0xff4a2a, 4, b.h)
 				if b.mine:
-					Sfx.hit()
+					Sfx.hit_body()
 					Sfx.rumble(0.2, 0.05, 45)
 					dmg_num(b.x, b.y, b.h, b.dmg, "#ff5a2a" if h.hp <= 0 else "#ffffff")
 					hm = 0.16
@@ -4005,7 +4005,7 @@ func hurt_p(dmg: float, sx: float, sy: float, src = null, quiet := false) -> voi
 			prun.hit()
 		Sfx.rumble(minf(1, 0.45 + dmg * 0.02), minf(1, 0.5 + dmg * 0.04), 220)
 		shake = maxf(shake, 3.0 + dmg * 0.18)
-		Sfx.play("hurt")
+		Sfx.play("hurt", 1.0, randf_range(0.9, 1.08))
 	if p.hp <= 0:
 		end(false, "Ausgeschaltet")
 

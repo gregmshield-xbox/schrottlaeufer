@@ -3,7 +3,7 @@ extends Node
 
 const NAMES := ["gun_rf", "gun_ar", "gun_smg", "gun_sg", "gun_sn", "mech_pump", "mech_bolt", "reload_a", "reload_b", "swap", "empty",
 	"enemy_w", "enemy_d", "npc_shot", "boom", "alert", "breath", "hurt", "heal", "loot", "beep", "win", "fog", "impact",
-	"hit_0", "hit_1", "hit_2", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "flame", "whiz", "siren", "nuke_fall", "nuke"]
+	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "flame", "whiz", "siren", "nuke_fall", "nuke"]
 
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
@@ -107,7 +107,10 @@ func play_at(parent: Node3D, n: String, pos: Vector3, vol := 1.0) -> void:
 	p.play()
 
 func hit() -> void:
-	play("hit_%d" % randi_range(0, 2))
+	play("hit_%d" % randi_range(0, 2), 1.0, randf_range(0.93, 1.07))
+
+func hit_body() -> void:
+	play("hit_h_%d" % randi_range(0, 2), 1.0, randf_range(0.92, 1.06))
 
 # ---------- Musik ----------
 func music_start() -> void:

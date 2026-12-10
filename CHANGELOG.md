@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90038
+- Godot-Fassung: realistischere Trefferklänge – Geschoss auf Panzerblech (scharfer Knack, helles Blech, Abplatzer), eigener Körpertreffer bei Läufern, dumpfer Körpertreffer wenn es dich erwischt, Einschläge im Boden mit Splittern und rieselndem Kies, ab und zu ein singender Abpraller; leichte Tonhöhen-Streuung, damit kein Treffer gleich klingt (erzeugt mit `tests/render_audio6.py`)
+
 ## 0.90037
 - Godot-Fassung: reines PC-Spiel – Aufgeben-Knopf im Raid entfernt (Aufgeben weiter im Pausemenü), Touch-Steuerung und Handy-Einstellungen entfernt, Grafik immer „hoch“, Renderer Forward+ statt Mobile, Export-Vorlage Windows statt Android
 
