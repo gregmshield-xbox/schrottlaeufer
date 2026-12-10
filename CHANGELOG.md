@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90044
+- Godot-Fassung: Treffer klingen jetzt wie die Vorlagen `tests/impact_vorlage.mp3` und `tests/impact2_vorlage.mp3` (je drei einzelne Einschläge, zufällig gemischt); Sturmgewehr klingt wie `tests/sturmgewehr_vorlage.mp3` – Dauerfeuer als nahtlose Schleife aus der Aufnahme, beim Loslassen der echte Ausklang; Feuertempo wie in der Aufnahme (alle 0,088 s statt 0,11 s), Schaden pro Schuss 7 statt 9, damit die Waffe insgesamt gleich stark bleibt; gleichmäßigerer Feuerrhythmus bei allen Waffen (erzeugt mit `tests/make_impact_ar.py`)
+
 ## 0.90043
 - Godot-Fassung: Ernter-MG klingt jetzt wirklich wie die Aufnahme – Dauerfeuer als nahtlose Schleife direkt aus der Aufnahme (statt einzeln angestoßener Schüsse, die sich überlagerten und bei vielen gleichzeitigen Klängen verschluckt wurden), am Ende des Feuerstoßes der letzte Schuss mit Nachhall; etwas lauter und weiter hörbar; mehr gleichzeitige Raumklänge möglich (48 statt 24)
 

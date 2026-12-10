@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90043"
+const VERSION := "0.90044"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -34,7 +34,7 @@ const LV_ST := 20
 
 const WP := {
 	"rf": {"id": "rf", "n": "Startgewehr „Rost“", "d": "Einzelschuss – jeder Schuss ein Abzug", "rate": 0.3, "dmg": 14, "pel": 1, "spr": 0.012, "mag": 10, "rel": 2.0, "kick": 0.03, "shake": 2.2, "zoom": 0.35, "spd": 1100.0, "range": 1000.0, "mz": 23.0, "cost": null, "mech": "", "mechD": 0.0, "semi": true, "am": "n"},
-	"ar": {"id": "ar", "n": "Sturmgewehr „Ferro“", "d": "Vollautomatisch, vielseitig – ersetzt das Startgewehr", "rate": 0.11, "dmg": 9, "pel": 1, "spr": 0.022, "mag": 30, "rel": 1.8, "kick": 0.012, "shake": 1.4, "zoom": 0.3, "spd": 950.0, "range": 900.0, "mz": 20.5, "cost": {"s": 15, "e": 6, "k": 1}, "mech": "", "mechD": 0.0, "am": "n"},
+	"ar": {"id": "ar", "n": "Sturmgewehr „Ferro“", "d": "Vollautomatisch, vielseitig – ersetzt das Startgewehr", "rate": 0.088, "dmg": 7, "pel": 1, "spr": 0.022, "mag": 30, "rel": 1.8, "kick": 0.012, "shake": 1.4, "zoom": 0.3, "spd": 950.0, "range": 900.0, "mz": 20.5, "cost": {"s": 15, "e": 6, "k": 1}, "mech": "", "mechD": 0.0, "am": "n"},
 	"smg": {"id": "smg", "n": "MP „Hornisse“", "d": "Sehr schnell, kurze Reichweite", "rate": 0.07, "dmg": 6, "pel": 1, "spr": 0.045, "mag": 40, "rel": 1.5, "kick": 0.008, "shake": 0.9, "zoom": 0.22, "spd": 850.0, "range": 600.0, "mz": 12.5, "cost": {"s": 10, "e": 4, "k": 0}, "mech": "", "mechD": 0.0, "am": "s"},
 	"sg": {"id": "sg", "n": "Schrotflinte „Brecher“", "d": "8 Kugeln, stark auf kurze Distanz", "rate": 0.85, "dmg": 8, "pel": 8, "spr": 0.09, "mag": 6, "rel": 2.4, "kick": 0.07, "shake": 5.0, "zoom": 0.18, "spd": 800.0, "range": 380.0, "mz": 23.0, "cost": {"s": 18, "e": 6, "k": 2}, "mech": "pump", "mechD": 0.38, "am": "s"},
 	"sn": {"id": "sn", "n": "Präzisionsgewehr „Falke“", "d": "Hoher Schaden, Zielfernrohr", "rate": 1.2, "dmg": 65, "pel": 1, "spr": 0.003, "mag": 5, "rel": 2.6, "kick": 0.09, "shake": 6.0, "zoom": 0.62, "spd": 1700.0, "range": 1600.0, "mz": 29.0, "cost": {"s": 25, "e": 10, "k": 5}, "mech": "bolt", "mechD": 0.52, "am": "s"},

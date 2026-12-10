@@ -1502,12 +1502,16 @@ func _process(dt: float) -> void:
 	dt = minf(0.07, dt)
 	unpause_t = maxf(0.0, unpause_t - dt)
 	if over:
+		if ar_snd and ar_snd.playing and ar_snd.stream == Sfx.streams.get("ar_loop"):
+			_ar_sound(false)
 		_draw3d(dt)
 		return
 	if not paused:
 		step(dt)
 	else:
 		unpause_t = 0.15
+		if ar_snd and ar_snd.playing and ar_snd.stream == Sfx.streams.get("ar_loop"):
+			ar_snd.stop()
 	if over:
 		return
 	_draw3d(dt)
@@ -1716,6 +1720,10 @@ func step(dt: float) -> void:
 			ammo[W0.id] += take_pool(W0, W0.mag - ammo[W0.id])
 	if not fire or (touch_ui() and cd < -0.12):
 		semi_lock = false
+	if ar_snd and ar_snd.playing and ar_snd.stream == Sfx.streams.get("ar_loop"):
+		ar_idle += dt
+		if W0.id != "ar" or (ar_idle > 0.07 and (not fire or ammo[W0.id] <= 0 or rel_t > 0 or paused or over)):
+			_ar_sound(false)
 	if rel_t > 0:
 		pass
 	elif fire and cd <= 0 and not (W0.get("semi", false) and semi_lock):
@@ -1726,8 +1734,11 @@ func step(dt: float) -> void:
 			flash = 0.06
 			fire_p(W0)
 			noise_at({"sn": 650, "sg": 550, "smg": 380}.get(W0.id, 450))
-			cd = W0.rate
-			Sfx.play("gun_" + W0.id)
+			cd = W0.rate + maxf(cd, -dt)   # Rest mitnehmen: gleichmäßiger Feuerrhythmus
+			if W0.id == "ar" and Sfx.streams.has("ar_loop"):
+				_ar_sound(true)
+			else:
+				Sfx.play("gun_" + W0.id)
 			if W0.mech != "":
 				var mech: String = W0.mech
 				get_tree().create_timer(W0.mechD).timeout.connect(func(): Sfx.play("mech_" + mech))
@@ -3916,6 +3927,24 @@ func _mg_sound(e: Ent, on: bool) -> void:
 	elif e.mg_snd.playing and e.mg_snd.stream == Sfx.streams.get("mg_loop"):
 		e.mg_snd.stream = Sfx.streams.get("mg_tail")
 		e.mg_snd.play()
+
+## Sturmgewehr: Dauerfeuer als nahtlose Schleife aus der Aufnahme, beim Loslassen letzter Schuss mit Nachhall
+var ar_snd: AudioStreamPlayer
+var ar_idle := 0.0
+func _ar_sound(on: bool) -> void:
+	if not Data.S.snd:
+		return
+	if ar_snd == null:
+		ar_snd = AudioStreamPlayer.new()
+		add_child(ar_snd)
+	if on:
+		ar_idle = 0.0
+		if not (ar_snd.playing and ar_snd.stream == Sfx.streams.get("ar_loop")):
+			ar_snd.stream = Sfx.streams.get("ar_loop")
+			ar_snd.play()
+	elif ar_snd.playing and ar_snd.stream == Sfx.streams.get("ar_loop"):
+		ar_snd.stream = Sfx.streams.get("ar_tail")
+		ar_snd.play()
 
 func enemy_die(e: Ent, dir: Vector3) -> void:
 	if e.node == null:

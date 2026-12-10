@@ -3,7 +3,7 @@ extends Node
 
 const NAMES := ["gun_rf", "gun_ar", "gun_smg", "gun_sg", "gun_sn", "mech_pump", "mech_bolt", "reload_a", "reload_b", "reload_rf", "reload_ar", "reload_smg", "reload_sg", "reload_sn", "swap", "empty",
 	"enemy_w", "enemy_d", "npc_shot", "boom", "explo", "alert", "breath", "hurt", "heal", "loot", "beep", "win", "fog", "impact",
-	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "flame", "whiz", "siren", "nuke_fall", "nuke"]
+	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "ar_loop", "ar_tail", "flame", "whiz", "siren", "nuke_fall", "nuke"]
 
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
@@ -20,7 +20,7 @@ func _ready() -> void:
 		var s = load("res://assets/audio/%s.wav" % n)
 		if s:
 			streams[n] = s
-	for ln in ["hum", "flame", "mg_loop"]:
+	for ln in ["hum", "flame", "mg_loop", "ar_loop"]:
 		var h: AudioStreamWAV = streams.get(ln)
 		if h:
 			h.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -107,10 +107,11 @@ func play_at(parent: Node3D, n: String, pos: Vector3, vol := 1.0) -> void:
 	p.play()
 
 func hit() -> void:
-	play("hit_%d" % randi_range(0, 2), 0.8, randf_range(0.93, 1.07))
+	var n := ("hit_%d" if randf() < 0.5 else "hit_h_%d") % randi_range(0, 2)
+	play(n, 0.9, randf_range(0.94, 1.06))
 
 func hit_body() -> void:
-	play("hit_h_%d" % randi_range(0, 2), 0.85, randf_range(0.92, 1.06))
+	hit()
 
 # ---------- Musik ----------
 func music_start() -> void:
