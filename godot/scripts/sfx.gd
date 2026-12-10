@@ -2,7 +2,7 @@ extends Node
 ## Ton, Musik, Sprachausgabe und Vibration (Autoload "Sfx").
 
 const NAMES := ["gun_rf", "gun_ar", "gun_smg", "gun_sg", "gun_sn", "mech_pump", "mech_bolt", "reload_a", "reload_b", "reload_rf", "reload_ar", "reload_smg", "reload_sg", "reload_sn", "swap", "empty",
-	"enemy_w", "enemy_d", "npc_shot", "boom", "explo", "alert", "breath", "hurt", "heal", "loot", "beep", "win", "fog", "impact",
+	"enemy_w", "enemy_d", "npc_shot", "boom", "explo", "alert", "breath", "hurt", "heal", "loot", "pickup", "beep", "win", "fog", "impact",
 	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "ar_loop", "ar_tail", "flame", "whiz", "siren", "nuke_fall", "nuke"]
 
 var streams := {}

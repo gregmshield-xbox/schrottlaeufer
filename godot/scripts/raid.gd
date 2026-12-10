@@ -1213,7 +1213,7 @@ func reveal(h: Ent) -> void:
 		get_tree().create_timer(1.5).timeout.connect(func():
 			if is_instance_valid(self) and not over:
 				fx(h.x, h.y, "+1 Verband" if med else "+3 Schrott +1 Elektronik +15 Patronen", "#3fd0b8" if med else "#efe8da")
-				Sfx.play("loot")
+				Sfx.play("pickup")
 				say(h, "Hier, nimm den Verband!" if med else "Nimm das, ich hab genug Schrott!", true))
 	else:
 		Sfx.play_at(self, "alert", Vector3(h.x, 40, h.y))
@@ -1778,7 +1778,7 @@ func step(dt: float) -> void:
 				c.open = true
 				loot(c)
 				Sfx.rumble(0.2, 0, 60)
-				Sfx.play("loot")
+				Sfx.play("pickup")
 		else:
 			c.prog = maxf(0, c.prog - dt)
 	# Generator

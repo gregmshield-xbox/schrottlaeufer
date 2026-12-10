@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90046
+- Godot-Fassung: neues Geräusch beim Aufheben von Gegenständen im Raid (Kisten, Geschenke von Läufern) nach Vorlage `tests/pickup_vorlage.mp3`; Stille am Anfang entfernt, damit es sofort ertönt (erzeugt mit `tests/make_pickup.py`)
+
 ## 0.90045
 - Godot-Fassung: PC-Grafik (Stufe „Hoch“): Umgebungsverdeckung (SSAO) für Kontaktschatten, indirektes Licht (SSIL), volumetrischer Nebel mit Sonnenstrahlen und sichtbaren Suchscheinwerfer-Kegeln, Suchscheinwerfer werfen Schatten, Sonnenschatten mit 4 Stufen bis 1300 Einheiten Weite und 8192er-Auflösung, weiche Schatten in hoher Qualität, 4x-MSAA plus SMAA-Kantenglättung, 16x anisotrope Filterung, feinere Detailstufen und Gelände, leichte Tiefenunschärfe in der Ferne, abgestuftes Glühen, 60 % mehr Gras und mehr Bäume rund ums Gebiet; Stufe „Mittel“ bleibt für schwächere Geräte
 
