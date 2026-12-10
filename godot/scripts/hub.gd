@@ -23,6 +23,7 @@ var pad_diag: RichTextLabel
 var del_arm := false
 var _diag_t := 0.0
 var _bg_t := 0.0
+var raider_tex: Texture2D = preload("res://assets/ui/raider_outline.png")
 # Tooltip für Controller: erscheint am ausgewählten Knopf
 var tipbox: PanelContainer
 var tiplbl: Label
@@ -47,6 +48,12 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, w, s.y), Color(0.03, 0.025, 0.02, a))
 		draw_rect(Rect2(s.x - w, 0, w, s.y), Color(0.03, 0.025, 0.02, a))
 		draw_rect(Rect2(0, s.y - s.y * 0.25 * (1.0 - k), s.x, s.y * 0.25 * (1.0 - k)), Color(0.03, 0.025, 0.02, a))
+	# Umriss eines Raiders im Hintergrund (rechts, groß, bernsteinfarben)
+	if raider_tex:
+		var h := s.y * 0.98
+		var w := h * raider_tex.get_width() / raider_tex.get_height()
+		var x := s.x * 0.72 - w * 0.5
+		draw_texture_rect(raider_tex, Rect2(x, s.y - h, w, h), false, Color(0.93, 0.64, 0.23, 0.55))
 
 func _build() -> void:
 	var m := MarginContainer.new()
@@ -149,44 +156,75 @@ func _process(dt: float) -> void:
 		_diag_t = 0.2
 		pad_diag.text = _diag_text()
 	pad_l.text = "🎮 LB/RB wechselt den Bereich" if Sfx.pad_on else ""
-	_pad_tip(dt)
+	_tips(dt)
 
-## Mit dem Controller zeigt der ausgewählte Knopf nach kurzer Zeit seinen Tooltip
-func _pad_tip(dt: float) -> void:
-	var fo := get_viewport().gui_get_focus_owner() if is_visible_in_tree() and Sfx.pad_on else null
-	if fo == null or not is_ancestor_of(fo):
+## Hinweise (Tooltips) selbst steuern: Maus = Element unter dem Zeiger, Controller = ausgewählter
+## Knopf. Erscheinen nach kurzer Zeit und verschwinden nach 10 Sekunden.
+const TIP_DELAY := 0.45
+const TIP_SHOW := 10.0
+var _tip_shown := 0.0
+
+func _tips(dt: float) -> void:
+	var src: Control = null
+	if is_visible_in_tree():
+		if Sfx.pad_on:
+			src = get_viewport().gui_get_focus_owner()
+		else:
+			src = get_viewport().gui_get_hovered_control()
+	if src == null or not is_ancestor_of(src):
 		tipbox.visible = false
 		_tip_for = null
 		return
-	if fo != _tip_for:
-		_tip_for = fo
+	if src != _tip_for:
+		_tip_for = src
 		_tip_t = 0.0
+		_tip_shown = 0.0
 		tipbox.visible = false
 	_tip_t += dt
-	if _tip_t < 0.45 or tipbox.visible:
+	if tipbox.visible:
+		_tip_shown += dt
+		if _tip_shown >= TIP_SHOW:
+			tipbox.visible = false
+		return
+	if _tip_t < TIP_DELAY or _tip_shown >= TIP_SHOW:
 		return
 	var tt := ""
-	var n: Node = fo
-	for i in 4:
-		if n is Control and (n as Control).tooltip_text != "":
-			tt = (n as Control).tooltip_text
+	var n: Node = src
+	for i in 5:
+		if n == null or n == self:
+			break
+		if n.has_meta("tip") and str(n.get_meta("tip")) != "":
+			tt = str(n.get_meta("tip"))
 			break
 		n = n.get_parent()
-		if n == null:
-			break
 	if tt == "":
 		return
 	tiplbl.text = tt
 	tipbox.reset_size()
-	var r := fo.get_global_rect()
 	var vs := get_viewport_rect().size
 	var ps := tipbox.get_combined_minimum_size()
-	var pos := Vector2(r.position.x, r.end.y + 6)
-	if pos.y + ps.y > vs.y - 4:
-		pos.y = r.position.y - ps.y - 6
+	var pos: Vector2
+	if Sfx.pad_on:
+		var r := src.get_global_rect()
+		pos = Vector2(r.position.x, r.end.y + 6)
+		if pos.y + ps.y > vs.y - 4:
+			pos.y = r.position.y - ps.y - 6
+	else:
+		pos = get_global_mouse_position() + Vector2(14, 18)
+		if pos.y + ps.y > vs.y - 4:
+			pos.y = get_global_mouse_position().y - ps.y - 8
 	pos.x = clampf(pos.x, 4, vs.x - ps.x - 4)
 	tipbox.position = pos
 	tipbox.visible = true
+	_tip_shown = 0.0
+
+## eingebaute Tooltips abschalten, Text als eigenen Hinweis merken
+func _take_tips(n: Node) -> void:
+	if n is Control and (n as Control).tooltip_text != "":
+		n.set_meta("tip", (n as Control).tooltip_text)
+		(n as Control).tooltip_text = ""
+	for c in n.get_children():
+		_take_tips(c)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -235,6 +273,9 @@ func refresh(keep_focus := true) -> void:
 		"gesch": _story_tab()
 		"log": _log_tab()
 		"opt": _opt_tab()
+	_take_tips(content)
+	_take_tips(lvl_big.get_parent().get_parent())
+	_tip_for = null
 	startbar.visible = cur_tab == "raid"
 	startbar.text = "RAID STARTEN  ·  " + Data.MAPS[S.map].n
 	if fk != "":

@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90033
+- Godot-Fassung: Hinweise im Menü (Maus und Controller) verschwinden nach 10 Sekunden; Menühintergrund zeigt den leuchtenden Umriss eines Raiders (aus dem Spielermodell erzeugt), Karten etwas durchsichtiger
+
 ## 0.90032
 - Godot-Fassung: Listen im Basis-Menü wieder untereinander (Gebiete, Waffen, Kapitel, Log, Händler, Hilfe); Log zeigt die letzten 6 Raids
 

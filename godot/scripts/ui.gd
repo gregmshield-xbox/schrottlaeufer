@@ -131,7 +131,7 @@ static func make_theme() -> Theme:
 	t.set_color("font_color", "TooltipLabel", Data.C_INK)
 	# kompakte Karte fürs Basis-Menü
 	t.set_type_variation("CardS", "PanelContainer")
-	var cs := box(Color("#1a1612e0"), Data.C_LINE, 1, 3, 7)
+	var cs := box(Color("#1a1612b8"), Data.C_LINE, 1, 3, 7)
 	cs.border_width_left = 3
 	cs.shadow_color = Color(0, 0, 0, 0.35)
 	cs.shadow_size = 6
