@@ -161,8 +161,13 @@ func _process(_dt: float) -> void:
 	var p = raid.p
 	var w: Dictionary = raid.cur_w()
 	mini.size = Vector2(92, 92) if small else Vector2(124, 124)
-	mini.position = Vector2(vs.x - mini.size.x - 10, 10)
-	quit.position = Vector2(vs.x - quit.size.x - 10, mini.position.y + mini.size.y + 8)
+	# Karte unten rechts (am Handy oben rechts, dort liegen unten die Touch-Knöpfe)
+	if small:
+		mini.position = Vector2(vs.x - mini.size.x - 10, 10)
+		quit.position = Vector2(vs.x - quit.size.x - 10, mini.position.y + mini.size.y + 8)
+	else:
+		mini.position = Vector2(vs.x - mini.size.x - 10, vs.y - mini.size.y - 10)
+		quit.position = Vector2(vs.x - quit.size.x - 10, 10)
 	var hpw := 130.0 if small else 180.0
 	hp_bg.custom_minimum_size.x = hpw
 	hp_bar.size = Vector2(hpw * clampf(p.hp / p.mx, 0, 1), 12)
@@ -218,7 +223,7 @@ func _process(_dt: float) -> void:
 		prompt.visible = false
 	if prompt.visible:
 		prompt.reset_size()
-		prompt.position = Vector2((vs.x - prompt.size.x) / 2, vs.y - prompt.size.y - 24)
+		prompt.position = Vector2((vs.x - prompt.size.x) / 2, vs.y - prompt.size.y - 74)
 	pad_hud.visible = Sfx.pad_on and not raid.over and not raid.paused and not small
 	pad_hud.reset_size()
 	pad_hud.position = Vector2((vs.x - pad_hud.size.x) / 2, 10)
@@ -269,10 +274,10 @@ func _draw() -> void:
 		var ts := "☢ %d:%02d" % [int(ceil(left)) / 60, int(ceil(left)) % 60]
 		var fs := 26
 		var tw := font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var box := Rect2(vs.x / 2 - tw / 2 - 16, 10, tw + 32, fs + 16)
+		var box := Rect2(vs.x / 2 - tw / 2 - 16, vs.y - fs - 16 - 12, tw + 32, fs + 16)
 		draw_rect(box, Color(0.05, 0.043, 0.035, 0.72))
 		draw_rect(box, Color(tc, 0.85 if blink else 0.45), false, 2.0)
-		_txt(Vector2(vs.x / 2, 10 + (fs + 16) / 2.0 - 2), ts, fs, Color(tc, 1.0 if not blink or left > 60.0 else 0.75))
+		_txt(Vector2(vs.x / 2, box.position.y + (fs + 16) / 2.0 - 2), ts, fs, Color(tc, 1.0 if not blink or left > 60.0 else 0.75))
 	# Infotafel zum markierten Ziel
 	if R.scan_t > 0.0 and not R.scan_info.is_empty():
 		var al := minf(1.0, R.scan_t / 0.4)
@@ -291,7 +296,7 @@ func _draw() -> void:
 	for e in R.en:
 		if e.t == "b" and e.hp > 0 and (e.st == "hunt" or e.hp < e.mx):
 			var bw := minf(_vs().x * 0.42, 520.0)
-			var bp := Vector2(_vs().x / 2 - bw / 2, 66)
+			var bp := Vector2(_vs().x / 2 - bw / 2, 26)
 			draw_rect(Rect2(bp - Vector2(3, 3), Vector2(bw + 6, 17)), Color(0, 0, 0, 0.72))
 			draw_rect(Rect2(bp, Vector2(bw * e.hp / e.mx, 11)), Data.C_BAD)
 			_txt(Vector2(_vs().x / 2, bp.y + 30), "KOLOSS", 17, Color("#f5c51a"))
@@ -422,8 +427,8 @@ func _draw() -> void:
 			var al := minf(1, (6 - R.t) / 1.5)
 			var tip := "Links laufen · rechts ziehen = umsehen · tippen = schießen" if Data.S.af == false else "Links laufen · rechts ziehen = umsehen · Feuer automatisch auf Ziele"
 			var tw := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24
-			draw_rect(Rect2(vs.x / 2 - tw / 2, vs.y - 54, tw, 30), Color(0.05, 0.047, 0.04, 0.8 * al))
-			_txt(Vector2(vs.x / 2, vs.y - 39), tip, 13, Color(1, 1, 1, al), false)
+			draw_rect(Rect2(vs.x / 2 - tw / 2, vs.y - 104, tw, 30), Color(0.05, 0.047, 0.04, 0.8 * al))
+			_txt(Vector2(vs.x / 2, vs.y - 89), tip, 13, Color(1, 1, 1, al), false)
 	for o in [R.mv, R.am]:
 		if o and not o.fire:
 			var oc := Vector2(o.ox, o.oy)

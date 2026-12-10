@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90036
+- Godot-Fassung: Countdown unten in der Mitte, Minikarte unten rechts (am Handy weiter oben rechts), Aufgeben-Knopf oben rechts; Ausgangs-Fortschritt sitzt über dem Countdown
+
 ## 0.90035
 - Godot-Fassung: Countdown ☢ groß oben in der Mitte (Rahmen färbt sich gelb/rot, blinkt in der letzten Minute), Koloss-Balken darunter; Taste T stellt den Countdown zum Testen auf 5 Sekunden
 
