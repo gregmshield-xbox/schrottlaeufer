@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90039
+- Godot-Fassung: Klänge nach Vorbild neu erzeugt – Nachladen wie beim Sturmgewehr (Magazinhalter, Magazin rutscht raus, neues rastet satt ein, Durchladen mit Federrasseln und hartem Vorschnellen, endet passend zum Ende des Nachladens); Ernter-MG im Stil einer AK-47 (harter Knall, Bass-Druck, Echo im Freien); alle Treffer als wuchtiger Körpertreffer (dumpfer Schlag und Klatschen) (erzeugt mit `tests/render_audio7.py`)
+
 ## 0.90038
 - Godot-Fassung: realistischere Trefferklänge – Geschoss auf Panzerblech (scharfer Knack, helles Blech, Abplatzer), eigener Körpertreffer bei Läufern, dumpfer Körpertreffer wenn es dich erwischt, Einschläge im Boden mit Splittern und rieselndem Kies, ab und zu ein singender Abpraller; leichte Tonhöhen-Streuung, damit kein Treffer gleich klingt (erzeugt mit `tests/render_audio6.py`)
 

@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90038"
+const VERSION := "0.90039"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}

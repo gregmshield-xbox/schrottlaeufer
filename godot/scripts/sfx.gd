@@ -107,10 +107,10 @@ func play_at(parent: Node3D, n: String, pos: Vector3, vol := 1.0) -> void:
 	p.play()
 
 func hit() -> void:
-	play("hit_%d" % randi_range(0, 2), 1.0, randf_range(0.93, 1.07))
+	play("hit_%d" % randi_range(0, 2), 0.8, randf_range(0.93, 1.07))
 
 func hit_body() -> void:
-	play("hit_h_%d" % randi_range(0, 2), 1.0, randf_range(0.92, 1.06))
+	play("hit_h_%d" % randi_range(0, 2), 0.85, randf_range(0.92, 1.06))
 
 # ---------- Musik ----------
 func music_start() -> void:

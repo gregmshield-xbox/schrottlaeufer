@@ -1292,7 +1292,7 @@ func reload() -> void:
 	if prun:
 		prun.reload()
 	Sfx.play("reload_a")
-	get_tree().create_timer(w.rel * 0.7).timeout.connect(func():
+	get_tree().create_timer(maxf(0.45, w.rel - 0.75)).timeout.connect(func():
 		if is_instance_valid(self) and not over:
 			Sfx.play("reload_b"))
 
