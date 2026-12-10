@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90040
+- Godot-Fassung: Nachladen klingt jetzt wie die mitgelieferte Vorlage (`tests/reload_vorlage.mp3`); für jede Waffe passend zur Nachladezeit gekürzt (Geräusche unverändert, nur die Pausen kürzer; erzeugt mit `tests/make_reload.py`)
+
 ## 0.90039
 - Godot-Fassung: Klänge nach Vorbild neu erzeugt – Nachladen wie beim Sturmgewehr (Magazinhalter, Magazin rutscht raus, neues rastet satt ein, Durchladen mit Federrasseln und hartem Vorschnellen, endet passend zum Ende des Nachladens); Ernter-MG im Stil einer AK-47 (harter Knall, Bass-Druck, Echo im Freien); alle Treffer als wuchtiger Körpertreffer (dumpfer Schlag und Klatschen) (erzeugt mit `tests/render_audio7.py`)
 

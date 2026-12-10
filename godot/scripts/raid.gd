@@ -1291,10 +1291,7 @@ func reload() -> void:
 	rel_t = w.rel
 	if prun:
 		prun.reload()
-	Sfx.play("reload_a")
-	get_tree().create_timer(maxf(0.45, w.rel - 0.75)).timeout.connect(func():
-		if is_instance_valid(self) and not over:
-			Sfx.play("reload_b"))
+	Sfx.play("reload_" + str(w.id) if Sfx.streams.has("reload_" + str(w.id)) else "reload_a")
 
 func swap_w() -> void:
 	if slots.size() < 2 or over or paused:
