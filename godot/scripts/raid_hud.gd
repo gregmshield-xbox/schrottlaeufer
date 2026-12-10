@@ -184,12 +184,7 @@ func _process(_dt: float) -> void:
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
 	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
-	var left: float = maxf(0.0, Data.RAID_T - raid.t)
-	var tc := "#efe8da" if left > 120.0 else ("#f2c94c" if left > 60.0 else "#ff4a3a")
-	var tm := "[color=%s]☢ %d:%02d[/color]" % [tc, int(ceil(left)) / 60, int(ceil(left)) % 60]
-	if left <= 60.0 and int(raid.t * 2.0) % 2 == 0:
-		tm = "[b]" + tm + "[/b]"
-	_setp("pouch", "[b]Tasche[/b] %d Wert%s · %s" % [raid.value(), " · 🔑" if raid.has_key else "", tm])
+	_setp("pouch", "[b]Tasche[/b] %d Wert%s" % [raid.value(), " · 🔑" if raid.has_key else ""])
 	var S := Data.S
 	var l: int = S.lv[S.ziel]
 	var zp: Control = pills.ziel.get_parent()
@@ -266,6 +261,18 @@ func _draw() -> void:
 		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
 		if s.ok:
 			_ring(s.p, 26, R.gen.prog / 3.0, Data.C_WARN, 5)
+	# Countdown bis zum Bombenabwurf: oben in der Mitte
+	if R.nuke_t <= 0.0 and not R.over:
+		var left: float = maxf(0.0, Data.RAID_T - R.t)
+		var tc := Color("#efe8da") if left > 120.0 else (Color("#f2c94c") if left > 60.0 else Color("#ff4a3a"))
+		var blink := left <= 60.0 and int(R.t * 2.0) % 2 == 0
+		var ts := "☢ %d:%02d" % [int(ceil(left)) / 60, int(ceil(left)) % 60]
+		var fs := 26
+		var tw := font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var box := Rect2(vs.x / 2 - tw / 2 - 16, 10, tw + 32, fs + 16)
+		draw_rect(box, Color(0.05, 0.043, 0.035, 0.72))
+		draw_rect(box, Color(tc, 0.85 if blink else 0.45), false, 2.0)
+		_txt(Vector2(vs.x / 2, 10 + (fs + 16) / 2.0 - 2), ts, fs, Color(tc, 1.0 if not blink or left > 60.0 else 0.75))
 	# Infotafel zum markierten Ziel
 	if R.scan_t > 0.0 and not R.scan_info.is_empty():
 		var al := minf(1.0, R.scan_t / 0.4)
@@ -284,7 +291,7 @@ func _draw() -> void:
 	for e in R.en:
 		if e.t == "b" and e.hp > 0 and (e.st == "hunt" or e.hp < e.mx):
 			var bw := minf(_vs().x * 0.42, 520.0)
-			var bp := Vector2(_vs().x / 2 - bw / 2, 26)
+			var bp := Vector2(_vs().x / 2 - bw / 2, 66)
 			draw_rect(Rect2(bp - Vector2(3, 3), Vector2(bw + 6, 17)), Color(0, 0, 0, 0.72))
 			draw_rect(Rect2(bp, Vector2(bw * e.hp / e.mx, 11)), Data.C_BAD)
 			_txt(Vector2(_vs().x / 2, bp.y + 30), "KOLOSS", 17, Color("#f5c51a"))

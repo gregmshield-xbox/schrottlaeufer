@@ -1397,6 +1397,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		_touch(e)
 		return
+	# Test: T stellt den Countdown auf 5 Sekunden (Atombombe ausprobieren)
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T:
+		if nuke_t <= 0.0 and beam_t <= 0.0:
+			t = maxf(t, Data.RAID_T - 5.0)
+			warn_lvl = 3
+			fx(p.x, p.y - 30, "Test: Bombe in 5 Sekunden", "#ff4a3a")
+		return
 	if e is InputEventScreenDrag:
 		for o in [mv, am]:
 			if o and o.id == e.index:
