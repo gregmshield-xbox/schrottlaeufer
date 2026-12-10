@@ -215,6 +215,10 @@ var parts: Array[Part] = []
 var debs: Array[Deb] = []
 var dnum: Array = []
 var hb_t := 0.0
+var pvx := 0.0
+var pvy := 0.0
+var _ppx := 0.0
+var _ppy := 0.0
 var heal_fx := 0.0
 var beam_t := 0.0
 var beam_n: Node3D
@@ -710,17 +714,17 @@ func mk(q: Vector2, ty: String) -> Ent:
 	e.x = q.x; e.y = q.y; e.lx = q.x; e.ly = q.y; e.tx = q.x; e.ty = q.y
 	e.h = 44.0 if ty == "w" else rnd(dh[0], dh[1])
 	e.th = rnd(dh[0], dh[1])
-	e.hp = 130.0 if ty == "w" else 32.0
+	e.hp = 200.0 if ty == "w" else 55.0
 	e.cd = rnd(0.5, 1.5)
-	e.spd = 60.0 if ty == "w" else 95.0
+	e.spd = 66.0 if ty == "w" else 115.0
 	e.r = 26.0 if ty == "w" else 16.0
 	if ty == "t":
 		# Geschützturm: steht fest, schwenkt und feuert Salven
-		e.h = 34.0; e.hp = 110.0; e.spd = 0.0; e.r = 20.0
+		e.h = 34.0; e.hp = 170.0; e.spd = 0.0; e.r = 20.0
 		e.tx = e.fa
 	elif ty == "b":
 		# Koloss: schwerer sechsbeiniger Läufer
-		e.h = 86.0; e.hp = 700.0; e.spd = 30.0; e.r = 46.0
+		e.h = 86.0; e.hp = 1000.0; e.spd = 34.0; e.r = 46.0
 	e.mx = e.hp
 	return e
 
@@ -940,7 +944,14 @@ func shoot_at(e: Ent, tg, side: float, spd: float, dmg: float) -> void:
 	var d: float = maxf(1.0, hyp(tg.x - e.x, tg.y - e.y))
 	var px: float = -(tg.y - e.y) / d
 	var py: float = (tg.x - e.x) / d
-	shoot3(e.x, e.y, e.h, tg.x + px * side + rnd(-12, 12), tg.y + py * side + rnd(-12, 12), 30 + rnd(-8, 8), spd, dmg, false)
+	var ax: float = tg.x
+	var ay: float = tg.y
+	if tg == p:
+		# Vorhalten: dorthin zielen, wo der Spieler gleich ist (nicht ganz perfekt)
+		var tt := d / spd * 0.75
+		ax += pvx * tt
+		ay += pvy * tt
+	shoot3(e.x, e.y, e.h, ax + px * side + rnd(-9, 9), ay + py * side + rnd(-9, 9), 30 + rnd(-7, 7), spd, dmg, false)
 	src_now = null
 
 func team(h: Ent) -> String:
@@ -1008,9 +1019,9 @@ func say_fx(h: Ent, txt: String) -> void:
 
 ## Markieren: Ziel unter dem Fadenkreuz suchen, hervorheben und beschreiben
 const SCAN_N := {"d": "ERNTER-DROHNE", "w": "ERNTER-LÄUFER", "t": "GESCHÜTZTURM", "b": "KOLOSS"}
-const SCAN_W := {"d": "Energieschuss, Einzelfeuer", "w": "Doppelkanonen, Dreiersalve", "t": "Viererfolge, große Reichweite", "b": "Fünfersalve, Stoßwelle im Nahkampf"}
+const SCAN_W := {"d": "Energieschuss, Doppelschuss, zielt voraus", "w": "Doppelkanonen, Dreiersalve", "t": "Fünferfolge, große Reichweite", "b": "Fünfersalve, Stoßwelle im Nahkampf"}
 const SCAN_L := {"d": "manchmal 1 Glutkern", "w": "2 Glutkern, 3 Elektronik", "t": "1 Glutkern, 2 Elektronik", "b": "6 Glutkern, 8 Elektronik"}
-const SCAN_TIP := {"d": "Wenig Panzerung – ein paar Treffer reichen.", "w": "In Deckung bleiben, zwischen den Salven feuern.", "t": "Bewegt sich nicht – außerhalb des Sichtkegels umgehen.", "b": "Abstand halten, nicht in die Stoßwelle laufen."}
+const SCAN_TIP := {"d": "Wendig und zielt voraus – Haken schlagen, aus Deckung feuern.", "w": "In Deckung bleiben, zwischen den Salven feuern.", "t": "Bewegt sich nicht – außerhalb des Sichtkegels umgehen.", "b": "Abstand halten, nicht in die Stoßwelle laufen."}
 
 func scan() -> void:
 	if over or paused or scan_cd > 0.0:
@@ -1380,6 +1391,13 @@ func _process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	t += dt
+	# Spielertempo merken: Ernter zielen etwas voraus
+	if dt > 0.0:
+		pvx = lerpf(pvx, (p.x - _ppx) / dt, minf(1.0, dt * 6.0))
+		pvy = lerpf(pvy, (p.y - _ppy) / dt, minf(1.0, dt * 6.0))
+		if absf(pvx) > 600.0 or absf(pvy) > 600.0:
+			pvx = 0.0; pvy = 0.0
+	_ppx = p.x; _ppy = p.y
 	if beam_t > 0.0:
 		_beam_step(dt)
 		return
@@ -1949,25 +1967,31 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		if e.cd <= 0 and hyp(d, e.h - 30) < reach:
 			Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.9)
 			if e.t == "t":
-				# Salve aus vier Schüssen, dann Pause
-				shoot_at(e, p, 0, 560, 8)
+				# Salve aus fünf Schüssen, dann Pause
+				shoot_at(e, p, 0, 640, 9)
 				e.burst += 1
-				if e.burst >= 4:
+				if e.burst >= 5:
 					e.burst = 0
-					e.cd = 2.3
+					e.cd = 2.0
 				else:
 					e.cd = 0.16
 			elif e.t == "b":
 				for i in [-2, -1, 0, 1, 2]:
-					shoot_at(e, p, i * 18, 460, 12)
-				e.cd = 2.4
+					shoot_at(e, p, i * 18, 520, 13)
+				e.cd = 2.0
 			elif e.t == "w":
 				for i in [-1, 0, 1]:
-					shoot_at(e, p, i * 16, 430, 11)
-				e.cd = 2
+					shoot_at(e, p, i * 16, 500, 13)
+				e.cd = 1.6
 			else:
-				shoot_at(e, p, 0, 430, 7)
-				e.cd = rnd(1.1, 1.7)
+				# Drohne: Doppelschuss
+				shoot_at(e, p, 0, 520, 8)
+				e.burst += 1
+				if e.burst >= 2:
+					e.burst = 0
+					e.cd = rnd(0.9, 1.4)
+				else:
+					e.cd = 0.18
 	elif not hunt:
 		e.ht -= dt
 		if e.ht <= 0:

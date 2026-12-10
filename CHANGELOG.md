@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90025
+- Godot-Fassung: Ernter schwerer – Drohnen 55 statt 32 Leben, schneller, Doppelschuss; Läufer 200 statt 130 Leben, schnellere und stärkere Salven; Geschütztürme 170 Leben und Fünfersalven; Koloss 1000 Leben; alle Ernter zielen etwas voraus und streuen weniger
+
 ## 0.90024
 - Godot-Fassung: Auswahl im Menü (Controller) deutlich sichtbar mit hellem, pulsierendem Leuchtrahmen; Drohnen steigen über Gebäude und weichen zu hohen Hindernissen aus statt hängen zu bleiben; Heilen grün (grüner Bildrand, grünes Leuchten, aufsteigende Lichtpunkte, +12-Anzeigen, grüner Lebensbalken); natürlichere Suchscheinwerfer (weicher, auslaufender Lichtkegel mit Staub, Lichtfleck am Boden, langsames Schwenken); gefälligere Figuren (Aufhelllicht, Helm mit Krempe, Brille/Lampen, Rucksack mit Taschen und Riemen, Gürtel mit Taschen); Hochbeamen beim Verlassen mit Lichtsäule, Kamerafahrt und Lichtblitz; Ausgänge als Maschinen (Aufzug mit Gittertürmen, Seilrolle, Motorhaus, Warnlampen, Steuerpult; Bunkerluke mit Handrad) passend zum Gebiet
 
