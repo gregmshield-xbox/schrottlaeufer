@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.0000
+- Erste fertige Fassung als Windows-Spiel (`Schrottlaeufer.exe`)
+- Test-Taste T (Countdown auf 5 Sekunden) entfernt
+- Export-Vorlage: Windows, Dateiversion 1.0.0.0
+
 ## 0.90046
 - Godot-Fassung: neues Geräusch beim Aufheben von Gegenständen im Raid (Kisten, Geschenke von Läufern) nach Vorlage `tests/pickup_vorlage.mp3`; Stille am Anfang entfernt, damit es sofort ertönt (erzeugt mit `tests/make_pickup.py`)
 

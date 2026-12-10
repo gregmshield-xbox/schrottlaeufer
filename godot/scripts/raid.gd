@@ -1396,13 +1396,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	# reines PC-Spiel: Touch-Eingaben werden ignoriert
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		return
-	# Test: T stellt den Countdown auf 5 Sekunden (Atombombe ausprobieren)
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T:
-		if nuke_t <= 0.0 and beam_t <= 0.0:
-			t = maxf(t, Data.RAID_T - 5.0)
-			warn_lvl = 3
-			fx(p.x, p.y - 30, "Test: Bombe in 5 Sekunden", "#ff4a3a")
-		return
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or mouse_down:
 			mouse_d += e.relative
