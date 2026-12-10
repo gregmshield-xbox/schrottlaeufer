@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90030
+- Godot-Fassung: Ausrüstung als eigener Reiter; Stufen 0–5 (Start 0: 50 Patronen, 0 Sondermunition, 0 Verbände; bis Stufe 5: 500/250/5); Basis-Menü neu aufgeteilt, damit jeder Reiter bei 1600 × 900 ohne Scrollen auf eine Seite passt (schlanke Kopfzeile, Inhalt in 2–3 Spalten, kompakte Karten); Spielstand erneut einmalig zurückgesetzt
+
 ## 0.90029
 - Godot-Fassung: Start mit einfachem Startgewehr „Rost“ (Einzelschuss, 10 Schuss, 14 Schaden); Sturmgewehr wird gebaut (15 Schrott, 6 Elektronik, 1 Glutkern) und ersetzt das Startgewehr; MP, Schrotflinte und Präzisionsgewehr brauchen Sondermunition (je Ausrüstungsstufe halb so viel wie Patronen: 50/100/150), auch in Kisten zu finden; Spielstand wird einmalig zurückgesetzt (Einstellungen bleiben)
 

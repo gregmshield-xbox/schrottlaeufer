@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90029"
+const VERSION := "0.90030"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -15,17 +15,20 @@ const UPG := [
 const MAX := 5
 ## Ausrüstung: wie viele Patronen und Verbände man in den Raid mitnimmt
 const AUSR := [
-	{"ammo": 100, "sp": 50, "med": 1, "cost": null},
-	{"ammo": 200, "sp": 100, "med": 2, "cost": {"s": 20, "e": 8, "k": 2}},
-	{"ammo": 300, "sp": 150, "med": 3, "cost": {"s": 40, "e": 16, "k": 5}},
+	{"ammo": 50, "sp": 0, "med": 0, "cost": null},
+	{"ammo": 100, "sp": 50, "med": 1, "cost": {"s": 15, "e": 5, "k": 1}},
+	{"ammo": 200, "sp": 100, "med": 2, "cost": {"s": 25, "e": 10, "k": 2}},
+	{"ammo": 300, "sp": 150, "med": 3, "cost": {"s": 40, "e": 16, "k": 4}},
+	{"ammo": 400, "sp": 200, "med": 4, "cost": {"s": 60, "e": 24, "k": 6}},
+	{"ammo": 500, "sp": 250, "med": 5, "cost": {"s": 80, "e": 32, "k": 9}},
 ]
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
-const SAVE_VER := 2
+const SAVE_VER := 3
 const KEEP_ON_RESET := ["snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
 
 func ausr() -> Dictionary:
-	return AUSR[clampi(int(S.get("ausr", 1)), 1, AUSR.size()) - 1]
+	return AUSR[clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)]
 const LV_HP := 15
 const LV_ST := 20
 
@@ -189,7 +192,7 @@ func pay(c: Dictionary) -> void:
 # ---------- Spielstand ----------
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
-		"ziel": "waffe", "ausr": 1, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
+		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
 		"map": 0, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
 
 func load_state() -> void:

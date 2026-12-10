@@ -121,6 +121,13 @@ static func make_theme() -> Theme:
 	card.shadow_color = Color(0, 0, 0, 0.4)
 	card.shadow_size = 10
 	t.set_stylebox("panel", "Card", card)
+	# kompakte Karte fürs Basis-Menü
+	t.set_type_variation("CardS", "PanelContainer")
+	var cs := box(Color("#1a1612e0"), Data.C_LINE, 1, 3, 7)
+	cs.border_width_left = 3
+	cs.shadow_color = Color(0, 0, 0, 0.35)
+	cs.shadow_size = 6
+	t.set_stylebox("panel", "CardS", cs)
 	t.set_type_variation("CardAcc", "PanelContainer")
 	var ca := card.duplicate() as StyleBoxFlat
 	ca.border_color = Data.C_ACC
