@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90042
+- Godot-Fassung: Atombombe klingt jetzt wie die Vorlage `tests/nuke_vorlage.mp3` (mit langem, dunklem Nachhall); Zerstörung von Drohnen und Erntern wie `tests/explosion_vorlage.mp3` (erzeugt mit `tests/make_explosion.py`)
+
 ## 0.90041
 - Godot-Fassung: Ernter-MG klingt jetzt wie die mitgelieferte Vorlage (`tests/mg_vorlage.mp3`): vier Einzelschüsse aus der Aufnahme mit ihrem echten Nachhall, Feuerrhythmus wie in der Aufnahme (alle 0,09 s statt 0,075 s; erzeugt mit `tests/make_mg.py`)
 

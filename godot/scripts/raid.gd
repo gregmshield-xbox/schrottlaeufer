@@ -1871,7 +1871,7 @@ func step(dt: float) -> void:
 					enemy_hit(e, Vector3(b.vx, b.vh, b.vy))
 					if e.hp <= 0:
 						enemy_die(e, Vector3(b.vx, b.vh, b.vy))
-						Sfx.play_at(self, "boom", Vector3(e.x, e.h, e.y), 1.0)
+						Sfx.play_at(self, "explo", Vector3(e.x, e.h, e.y), 1.0)
 						var dd := dist_p(e)
 						if dd < 600 and Sfx.pad_on:
 							Sfx.rumble(0.5 * (1 - dd / 600), 0.9 * (1 - dd / 600), 260)
