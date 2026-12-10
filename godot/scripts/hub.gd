@@ -23,6 +23,11 @@ var pad_diag: RichTextLabel
 var del_arm := false
 var _diag_t := 0.0
 var _bg_t := 0.0
+# Tooltip für Controller: erscheint am ausgewählten Knopf
+var tipbox: PanelContainer
+var tiplbl: Label
+var _tip_for: Control
+var _tip_t := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -120,7 +125,17 @@ func _build() -> void:
 	col.add_child(scroll)
 	content = UI.vbox(8)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	tipbox = PanelContainer.new()
+	tipbox.theme_type_variation = "TooltipPanel"
+	tipbox.top_level = true
+	tipbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tipbox.visible = false
+	tiplbl = Label.new()
+	tiplbl.theme_type_variation = "TooltipLabel"
+	tipbox.add_child(tiplbl)
+	add_child(tipbox)
 	startbar = UI.btn("RAID STARTEN", func(): start_raid.emit(), "Go", "go")
 	startbar.custom_minimum_size.y = 46
 	col.add_child(startbar)
@@ -134,6 +149,44 @@ func _process(dt: float) -> void:
 		_diag_t = 0.2
 		pad_diag.text = _diag_text()
 	pad_l.text = "🎮 LB/RB wechselt den Bereich" if Sfx.pad_on else ""
+	_pad_tip(dt)
+
+## Mit dem Controller zeigt der ausgewählte Knopf nach kurzer Zeit seinen Tooltip
+func _pad_tip(dt: float) -> void:
+	var fo := get_viewport().gui_get_focus_owner() if is_visible_in_tree() and Sfx.pad_on else null
+	if fo == null or not is_ancestor_of(fo):
+		tipbox.visible = false
+		_tip_for = null
+		return
+	if fo != _tip_for:
+		_tip_for = fo
+		_tip_t = 0.0
+		tipbox.visible = false
+	_tip_t += dt
+	if _tip_t < 0.45 or tipbox.visible:
+		return
+	var tt := ""
+	var n: Node = fo
+	for i in 4:
+		if n is Control and (n as Control).tooltip_text != "":
+			tt = (n as Control).tooltip_text
+			break
+		n = n.get_parent()
+		if n == null:
+			break
+	if tt == "":
+		return
+	tiplbl.text = tt
+	tipbox.reset_size()
+	var r := fo.get_global_rect()
+	var vs := get_viewport_rect().size
+	var ps := tipbox.get_combined_minimum_size()
+	var pos := Vector2(r.position.x, r.end.y + 6)
+	if pos.y + ps.y > vs.y - 4:
+		pos.y = r.position.y - ps.y - 6
+	pos.x = clampf(pos.x, 4, vs.x - ps.x - 4)
+	tipbox.position = pos
+	tipbox.visible = true
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -156,7 +209,8 @@ func refresh(keep_focus := true) -> void:
 	for k in Data.MAT:
 		_mini_chip(stash, str(S.mat[k]), Data.MN[k])
 	_mini_chip(stash, str(S.cr), "Credits")
-	meta_l.text = ("%d von %d Raids überlebt" % [S.ok, S.raids]) if S.raids else "Noch kein Raid gelaufen"
+	meta_l.visible = false
+	(lvl_big.get_parent().get_parent() as Control).tooltip_text = "%d Leben · %d Ausdauer\n%s" % [hp, st, ("%d von %d Raids überlebt" % [S.ok, S.raids]) if S.raids else "Noch kein Raid gelaufen"]
 	for c in tabs_box.get_children():
 		c.queue_free()
 	if Sfx.pad_on:
@@ -214,16 +268,83 @@ func _cols(n: int) -> Array:
 		out.append(v)
 	return out
 
-## Karte im kompakten Stil
+## Karte im kompakten Stil; füllt die Spalte, damit alle Karten einer Seite gleich groß sind
 func _card(parent: Control, title: String) -> VBoxContainer:
 	var v := UI.card(parent, title, "CardS")
-	v.add_theme_constant_override("separation", 4)
+	v.add_theme_constant_override("separation", 8)
+	(v.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return v
+
+## Raster für gleich aufgebaute Zeilen
+func _grid(parent: Control, cols: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = cols
+	g.add_theme_constant_override("h_separation", 22)
+	g.add_theme_constant_override("v_separation", 10)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(g)
+	return g
+
+## Tooltip-Text auf Zeilen von etwa 56 Zeichen umbrechen
+func _tip(t: String) -> String:
+	var out := []
+	for para in t.split("\n"):
+		var line := ""
+		for w in para.split(" "):
+			if line.length() + w.length() > 56 and line != "":
+				out.append(line)
+				line = w
+			else:
+				line = (line + " " + w) if line != "" else w
+		out.append(line)
+	return "\n".join(out)
+
+## Einheitliche Zeile: Name (+ Stufenbalken), darunter eine kurze Statuszeile, rechts Knöpfe.
+## Erklärungen stehen nur im Tooltip.
+func _row(parent: Control, title: String, extra: Control, sub: String, btns: Array, tip := "") -> HBoxContainer:
+	var hb := UI.hbox(8)
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.custom_minimum_size.y = 40
+	if parent is GridContainer:
+		# gleich breite Spalten im Raster
+		var gc := parent as GridContainer
+		hb.custom_minimum_size.x = floorf((col.custom_minimum_size.x - 44.0 - 22.0 * (gc.columns - 1)) / gc.columns)
+	hb.mouse_filter = Control.MOUSE_FILTER_PASS
+	if tip != "":
+		hb.tooltip_text = _tip(tip)
+	var tv := UI.vbox(0)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var th := UI.hbox(8)
+	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tl := UI.lbl(title, "H3")
+	tl.add_theme_font_size_override("font_size", 15)
+	th.add_child(tl)
+	if extra:
+		extra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		th.add_child(extra)
+	tv.add_child(th)
+	if sub != "":
+		var r := UI.rich(sub, 11)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tv.add_child(r)
+	hb.add_child(tv)
+	for b in btns:
+		if tip != "" and b.tooltip_text == "":
+			b.tooltip_text = hb.tooltip_text
+		hb.add_child(b)
+	parent.add_child(hb)
+	return hb
+
+func _mute(t: String) -> String:
+	return "[color=#a89f8c]%s[/color]" % t
 
 ## kleiner Knopf für Listenzeilen
 func _sbtn(text: String, cb: Callable, variation := "", key := "") -> Button:
 	var b := UI.btn(text, cb, variation, key)
-	b.custom_minimum_size.y = 30
+	b.custom_minimum_size = Vector2(96, 30)
+	b.add_theme_font_size_override("font_size", 13)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return b
 
@@ -271,36 +392,18 @@ func _act() -> void:
 
 # ---------- Reiter: Raid ----------
 func _raid_tab() -> void:
-	var cs := _cols(2)
+	var v := _card(content, "Gebiet wählen")
+	v.get_parent().tooltip_text = "Neue Gebiete schaltest du mit Story-Kapiteln frei."
+	var g := _grid(v, 2)
 	for i in Data.MAPS.size():
 		var m: Dictionary = Data.MAPS[i]
 		var o := Data.map_open(i)
 		var sel: bool = Data.S.map == i
-		var colv: VBoxContainer = cs[0] if i < (Data.MAPS.size() + 1) / 2 else cs[1]
-		if colv.get_child_count() == 0:
-			var c := _card(colv, "Gebiet wählen" if colv == cs[0] else "Weitere Gebiete")
-			if colv == cs[0]:
-				c.add_child(UI.lbl("Neue Gebiete schaltest du mit Story-Kapiteln frei.", "Note"))
-		var v: VBoxContainer = colv.get_child(0).get_child(0)
-		if v.get_child_count() > 2:
-			v.add_child(UI.sep())
-		var row := UI.hbox(10)
-		var tv := UI.vbox(0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var th := UI.hbox(8)
-		th.add_child(UI.lbl(m.n if o else "Gesperrtes Gebiet", "H3"))
-		th.add_child(UI.pips(5, m.diff, Data.C_ACC, 8, 8))
-		tv.add_child(th)
 		var need: int = Data.STORY[i].need
-		var d: String = (m.d + ((" Beute ×%s" % str(m.loot).replace(".", ",")) if m.loot > 1 else "")) if o else ("🔒 ab %d Raid%s" % [need, "" if need == 1 else "s"])
-		var dl := UI.lbl(d, "Note", true)
-		dl.add_theme_font_size_override("font_size", 11)
-		tv.add_child(dl)
-		row.add_child(tv)
+		var sub: String = _mute(("Beute ×%s" % str(m.loot).replace(".", ",")) if m.loot > 1 else "Beute ×1") if o else _mute("🔒 ab %d Raid%s" % [need, "" if need == 1 else "s"])
 		var b := _sbtn(("Gewählt ✓" if sel else "Wählen") if o else "🔒", _pick_map.bind(i), "Ziel" if sel else "", "map%d" % i)
 		b.disabled = not o
-		row.add_child(b)
-		v.add_child(row)
+		_row(g, m.n if o else "Gesperrtes Gebiet", UI.pips(5, m.diff, Data.C_ACC, 8, 8), sub, [b], (m.d if o else "Wird mit einem Story-Kapitel freigeschaltet."))
 
 func _pick_map(i: int) -> void:
 	if Data.map_open(i):
@@ -320,93 +423,60 @@ func _werk_tab() -> void:
 	var S := Data.S
 	var cs := _cols(2)
 	var v := _card(cs[0], "Werkbank")
-	var first := true
 	for u in Data.UPG:
 		var l: int = S.lv[u.id]
 		var c := Data.cost(l)
 		var mx := l >= Data.MAX
-		if not first:
-			v.add_child(UI.sep())
-		first = false
-		var row := UI.hbox(8)
-		var tv := UI.vbox(0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var th := UI.hbox(8)
-		th.add_child(UI.lbl(u.n, "H3"))
-		th.add_child(UI.pips(Data.MAX, l, Data.C_ACC, 10, 5))
-		tv.add_child(th)
-		tv.add_child(UI.lbl(u.d, "Note"))
-		tv.add_child(UI.rich("[color=#a89f8c]Maximal ausgebaut[/color]" if mx else _cost_txt(c), 12))
-		row.add_child(tv)
+		var btns := []
 		if not mx:
 			var z: bool = S.ziel == u.id
-			row.add_child(_sbtn("Ziel ✓" if z else "Als Ziel", _ziel.bind(u.id), "Ziel" if z else "", "z_" + u.id))
+			var bz := _sbtn("Ziel ✓" if z else "Als Ziel", _ziel.bind(u.id), "Ziel" if z else "", "z_" + u.id)
+			bz.tooltip_text = "Als Ziel markieren: passende Beute wird im Raid mit ★ angezeigt."
+			btns.append(bz)
 			var bb := _sbtn("Bauen", _build_upg.bind(u.id), "Pri", "b_" + u.id)
 			bb.disabled = not Data.can_pay(c)
-			row.add_child(bb)
-		v.add_child(row)
-	# Händler
+			btns.append(bb)
+		_row(v, u.n, UI.pips(Data.MAX, l, Data.C_ACC, 10, 5), _mute("Maximal") if mx else _cost_txt(c), btns, u.d)
 	var h := _card(cs[1], "Händler")
-	h.add_child(UI.lbl("Tausch 3 : 1.", "Note"))
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
+	h.get_parent().tooltip_text = "Tausch 3 : 1"
+	var g := _grid(h, 2)
+	g.add_theme_constant_override("v_separation", 8)
+	g.add_theme_constant_override("h_separation", 8)
 	for pr in [["s", "e"], ["s", "k"], ["e", "s"], ["e", "k"], ["k", "s"], ["k", "e"]]:
 		var b := _sbtn("3 %s → 1 %s" % [Data.MN[pr[0]], Data.MN[pr[1]]], _trade.bind(pr[0], pr[1]), "", "t" + pr[0] + pr[1])
 		b.disabled = S.mat[pr[0]] < 3
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "Tausch 3 : 1"
 		g.add_child(b)
-	h.add_child(g)
-	h.add_child(UI.sep())
-	h.add_child(UI.lbl("Notluken-Schlüssel", "H3"))
-	h.add_child(UI.lbl("Öffnet die Notluke sofort.", "Note"))
-	var kb := _sbtn(("Im Gepäck: %d · weiteren kaufen: 120 Credits" % S.key) if S.key else "Schlüssel kaufen · 120 Credits", _buy_key, "", "keyBtn")
+	var kb := _sbtn("Kaufen · 120 Cr", _buy_key, "", "keyBtn")
 	kb.disabled = S.cr < 120
-	h.add_child(kb)
+	_row(h, "Notluken-Schlüssel", null, _mute("Im Gepäck: %d" % S.key), [kb], "Öffnet die Notluke sofort.")
 
 func _waff_tab() -> void:
 	var S := Data.S
-	var list := []
+	var v := _card(content, "Waffen")
+	v.get_parent().tooltip_text = "Zwei Waffen mitnehmen, im Raid mit Y wechseln."
+	var g := _grid(v, 2)
 	for id in Data.WP_ORDER:
 		# Startgewehr nur, solange man es hat; das Sturmgewehr ersetzt es
 		if id == "rf" and not S.own.has(id):
 			continue
-		list.append(id)
-	var cs := _cols(2)
-	var half := (list.size() + 1) / 2
-	var cards := [_card(cs[0], "Waffen"), _card(cs[1], "Weitere Waffen")]
-	cards[0].add_child(UI.lbl("Zwei Waffen mitnehmen, im Raid mit Y wechseln.", "Note"))
-	for n in list.size():
-		var id: String = list[n]
-		var w: VBoxContainer = cards[0] if n < half else cards[1]
 		var wp: Dictionary = Data.WP[id]
 		var own: bool = S.own.has(id)
-		if w.get_child_count() > (2 if w == cards[0] else 1):
-			w.add_child(UI.sep())
-		var row := UI.hbox(8)
-		var tv := UI.vbox(0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tv.add_child(UI.lbl(wp.n, "H3"))
-		var dl := UI.lbl(wp.d, "Note", true)
-		dl.add_theme_font_size_override("font_size", 11)
-		tv.add_child(dl)
-		if own:
-			var il := UI.lbl("Schaden %d%s · %s · Magazin %d · %s" % [wp.dmg, (" × %d" % wp.pel) if wp.pel > 1 else "", "Einzelschuss" if wp.get("semi", false) else "%d Schuss/min" % round(60.0 / wp.rate), wp.mag, Data.AM_N[wp.get("am", "n")]], "Note", true)
-			il.add_theme_font_size_override("font_size", 11)
-			tv.add_child(il)
-		else:
-			tv.add_child(UI.rich("[color=#a89f8c]Braucht %s ·[/color] %s" % [Data.AM_N[wp.get("am", "n")], _cost_txt(wp.cost)], 12))
-		row.add_child(tv)
+		var am: String = Data.AM_N[wp.get("am", "n")]
+		var stats := "Schaden %d%s · %s · Magazin %d · %s" % [wp.dmg, (" × %d" % wp.pel) if wp.pel > 1 else "", "Einzelschuss" if wp.get("semi", false) else "%d Schuss/min" % round(60.0 / wp.rate), wp.mag, am]
+		var btns := []
 		if own:
 			for i in 2:
 				var on: bool = S.load[i] == id
-				row.add_child(_sbtn("Slot %d%s" % [i + 1, " ✓" if on else ""], _slot.bind(i, id), "Ziel" if on else "", "ws%d%s" % [i, id]))
+				var b := _sbtn("Slot %d%s" % [i + 1, " ✓" if on else ""], _slot.bind(i, id), "Ziel" if on else "", "ws%d%s" % [i, id])
+				b.custom_minimum_size.x = 70
+				btns.append(b)
 		else:
 			var b := _sbtn("Herstellen", _make_wp.bind(id), "Pri", "wm" + id)
 			b.disabled = not Data.can_pay(wp.cost)
-			row.add_child(b)
-		w.add_child(row)
+			btns.append(b)
+		_row(g, wp.n, null, _mute(am) if own else _cost_txt(wp.cost), btns, wp.d + "\n" + stats)
 
 func _ziel(id: String) -> void:
 	Data.S.ziel = id
@@ -468,37 +538,25 @@ func _ausr_tab() -> void:
 	var A: Dictionary = Data.AUSR[lv]
 	var cs := _cols(2)
 	var v := _card(cs[0], "Ausrüstung")
-	var th := UI.hbox(8)
-	th.add_child(UI.lbl("Munitionsgurt & Sanitasche", "H3"))
-	th.add_child(UI.pips(Data.AUSR.size() - 1, lv, Data.C_ACC, 14, 6))
-	v.add_child(th)
-	v.add_child(UI.lbl("Stufe %d von %d · so viel nimmst du in jeden Raid mit:" % [lv, Data.AUSR.size() - 1], "Note"))
+	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze."
+	v.get_parent().tooltip_text = _tip(tip)
 	var big := UI.hbox(6)
 	_mini_chip(big, str(A.ammo), "Patronen")
-	_mini_chip(big, str(A.sp), "Sondermunition")
+	_mini_chip(big, str(A.sp), "Sondermun.")
 	_mini_chip(big, str(A.med), "Verband" if A.med == 1 else "Verbände")
+	_row(v, "Stufe %d" % lv, UI.pips(Data.AUSR.size() - 1, lv, Data.C_ACC, 14, 6), "", [], tip)
 	v.add_child(big)
-	v.add_child(UI.sep())
 	if lv < Data.AUSR.size() - 1:
 		var nx: Dictionary = Data.AUSR[lv + 1]
-		v.add_child(UI.lbl("Nächste Stufe %d: %d Patronen · %d Sondermunition · %d %s" % [lv + 1, nx.ammo, nx.sp, nx.med, "Verband" if nx.med == 1 else "Verbände"], "Note", true))
-		var row := UI.hbox(8)
-		var ct := UI.rich(_cost_txt(nx.cost), 12)
-		row.add_child(ct)
 		var ab := _sbtn("Ausbauen", _build_ausr, "Pri", "b_ausr")
 		ab.disabled = not Data.can_pay(nx.cost)
-		row.add_child(ab)
-		v.add_child(row)
+		_row(v, "Nächste: Stufe %d" % (lv + 1), null, _cost_txt(nx.cost), [ab], "Stufe %d: %d Patronen · %d Sondermunition · %d %s" % [lv + 1, nx.ammo, nx.sp, nx.med, "Verband" if nx.med == 1 else "Verbände"])
 	else:
-		v.add_child(UI.rich("[color=#a89f8c]Maximal ausgebaut[/color]", 12))
-	var nl := UI.lbl("Patronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze.", "Note", true)
-	nl.add_theme_font_size_override("font_size", 11)
-	v.add_child(nl)
-	# Übersicht aller Stufen
+		_row(v, "Maximal ausgebaut", null, "", [], "")
 	var t := _card(cs[1], "Alle Stufen")
 	var g := GridContainer.new()
 	g.columns = 4
-	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("h_separation", 26)
 	g.add_theme_constant_override("v_separation", 3)
 	for hdr in ["Stufe", "Patronen", "Sondermun.", "Verbände"]:
 		var l := UI.lbl(hdr, "H3")
@@ -508,7 +566,8 @@ func _ausr_tab() -> void:
 		var a: Dictionary = Data.AUSR[i]
 		var vals := [str(i), str(a.ammo), str(a.sp), str(a.med)]
 		for k in vals.size():
-			var l := UI.lbl(vals[k] + ("  ◀ jetzt" if i == lv and k == 0 else ""), "Note")
+			var l := UI.lbl(vals[k] + ("  ◀" if i == lv and k == 0 else ""), "Note")
+			l.add_theme_font_size_override("font_size", 12)
 			if i == lv:
 				l.add_theme_color_override("font_color", Data.C_ACC)
 			elif i < lv:
@@ -537,43 +596,27 @@ func _buy_key() -> void:
 # ---------- Reiter: Story ----------
 func _story_tab() -> void:
 	var S := Data.S
-	var cs := _cols(2)
-	var v := _card(cs[0], "Die Geschichte der Läufer")
-	var v2 := _card(cs[1], "Weitere Kapitel")
+	var v := _card(content, "Kapitel")
 	var nx = null
 	for c in Data.STORY:
 		if c.need > S.ok:
 			nx = c
 			break
-	var prog := "Stufe [b][color=#f2c46b]%d[/color][/b]/%d · %d erfolgreiche Raids" % [Data.r_lvl(), Data.max_lvl(), S.ok]
-	prog += (" · nächstes Kapitel noch [b][color=#f2c46b]%d[/color][/b]" % (nx.need - S.ok)) if nx else " · alles frei"
-	prog += "\n[color=#a89f8c]Jedes Kapitel: +%d Leben, +%d Ausdauer[/color]" % [Data.LV_HP, Data.LV_ST]
-	v.add_child(UI.rich(prog, 12))
-	var half := (Data.STORY.size() + 1) / 2
+	var prog := "Stufe %d/%d · %d erfolgreiche Raids" % [Data.r_lvl(), Data.max_lvl(), S.ok]
+	prog += (" · nächstes Kapitel in %d Raids" % (nx.need - S.ok)) if nx else " · alles frei"
+	prog += "\nJedes Kapitel: +%d Leben, +%d Ausdauer" % [Data.LV_HP, Data.LV_ST]
+	v.get_parent().tooltip_text = prog
+	var g := _grid(v, 2)
 	for i in Data.STORY.size():
 		var c: Dictionary = Data.STORY[i]
-		var w: VBoxContainer = v if i < half else v2
 		var open: bool = S.ok >= c.need
 		var nw: bool = open and not S.seen.has(i)
-		if w == v or w.get_child_count() > 1:
-			w.add_child(UI.sep())
-		var row := UI.hbox(8)
-		var tv := UI.vbox(0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tv.add_child(UI.lbl("Kapitel %d · %s%s" % [i + 1, c.t if open else "???", "  · NEU" if nw else ""], "H3"))
-		var st := 1
-		for q in Data.STORY:
-			if q.need > 0 and q.need <= c.need:
-				st += 1
-		var info: String = ("Gebiet: " + Data.MAPS[i].n) if open else ("🔒 ab %d Raid%s" % [c.need, "s" if c.need > 1 else ""])
-		if c.need:
-			info += " · Stufe %d" % st
-		tv.add_child(UI.lbl(info, "Note"))
-		row.add_child(tv)
 		var b := _sbtn("Lesen" if open else "🔒", func(): open_story.emit(i), "Pri" if open else "", "ch%d" % i)
 		b.disabled = not open
-		row.add_child(b)
-		w.add_child(row)
+		var sub: String = _mute(Data.MAPS[i].n) if open else _mute("🔒 ab %d Raid%s" % [c.need, "s" if c.need > 1 else ""])
+		if nw:
+			sub = "[color=#3fd0b8]Neu[/color] · " + sub
+		_row(g, "%d · %s" % [i + 1, c.t if open else "???"], null, sub, [b], prog)
 
 # ---------- Reiter: Log ----------
 func _fmt_t(t: int) -> String:
@@ -583,74 +626,53 @@ func _log_tab() -> void:
 	var S := Data.S
 	var L: Array = S.log
 	var ok := L.filter(func(x): return x.get("ok", false))
-	var sum := UI.hbox(6)
 	var val := 0
 	for x in ok:
 		val += int(x.v)
 	var kills := 0
 	for x in L:
 		kills += int(x.get("kills", 0))
+	var v := _card(content, "Raid-Protokoll")
+	var sum := UI.hbox(6)
 	_mini_chip(sum, str(L.size()), "Raids")
 	_mini_chip(sum, ("%d %%" % round(ok.size() * 100.0 / L.size())) if L.size() else "–", "überlebt")
-	_mini_chip(sum, str(val), "Wert gesichert")
-	_mini_chip(sum, str(kills), "Ernter zerstört")
+	_mini_chip(sum, str(val), "Wert")
+	_mini_chip(sum, str(kills), "Ernter")
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sum.add_child(sp)
-	var db := _sbtn("Wirklich löschen? Nochmal drücken" if del_arm else "Protokoll löschen", _del_log, "", "logDel")
+	var db := _sbtn("Sicher? Nochmal" if del_arm else "Löschen", _del_log, "", "logDel")
 	db.disabled = L.is_empty()
+	db.tooltip_text = "Protokoll löschen"
 	sum.add_child(db)
-	content.add_child(sum)
-	var cs := _cols(2)
+	v.add_child(sum)
 	if L.is_empty():
-		var e := _card(cs[0], "Raid-Protokoll")
-		e.add_child(UI.lbl("Noch keine Raids aufgezeichnet. Ab dem nächsten Raid erscheint hier jeder Lauf.", "Note", true))
 		return
-	# die neuesten sechs Läufe, in zwei Spalten
-	var shown := L.slice(0, mini(6, L.size()))
-	var cards := [_card(cs[0], "Letzte Raids"), _card(cs[1], "Davor" if shown.size() > 3 else "")]
+	var g := _grid(v, 2)
 	var bias: int = Time.get_time_zone_from_system().get("bias", 0) * 60
-	for n in shown.size():
-		var x: Dictionary = shown[n]
-		var v: VBoxContainer = cards[0] if n < 3 else cards[1]
-		if v.get_child_count() > 1:
-			v.add_child(UI.sep())
-		var row := UI.hbox(8)
-		var bar := ColorRect.new()
-		bar.custom_minimum_size = Vector2(6, 34)
+	for x in L.slice(0, mini(8, L.size())):
 		var why: String = str(x.get("why", ""))
-		bar.color = Data.C_S4 if x.get("ok", false) else (Data.C_S3 if why == "Aufgegeben" else Data.C_S1)
-		row.add_child(bar)
-		var tv := UI.vbox(0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var ttl: String = why if why != "" else "Verloren"
-		if x.get("ok", false):
-			ttl = "Entkommen"
-			if x.get("exit"):
-				ttl += " · " + ("Notluke" if x.exit == "Luke" else "Aufzug " + str(x.exit))
-		tv.add_child(UI.lbl(ttl, "H3"))
+		var good: bool = x.get("ok", false)
+		var ttl: String = "Entkommen" if good else (why if why != "" else "Verloren")
 		var d := Time.get_datetime_dict_from_unix_time(int(x.get("at", 0)) + bias)
+		var lo: Dictionary = x.get("loot", {"s": 0, "e": 0, "k": 0})
 		var wn := []
 		for id in x.get("ws", []):
 			wn.append(Data.WP[id].n.split(" ")[0] if Data.WP.has(id) else str(id))
 		var heals: int = int(x.get("heals", 0))
-		var l1 := UI.lbl("%s%02d.%02d. %02d:%02d · %s min · %d Ernter%s · %d Verb%s · %s" % [
+		var tip := "%s%02d.%02d. %02d:%02d · %s min\n%d Ernter%s · %d %s · %s\n%d Schrott · %d Elektronik · %d Kern%s" % [
 			(str(x.map) + " · ") if x.get("map") else "", d.day, d.month, d.hour, d.minute, _fmt_t(int(x.get("t", 0))), int(x.get("kills", 0)),
-			(" · %d Läufer" % x.pk) if x.get("pk") else "", heals, "and" if heals == 1 else "ände", " + ".join(wn)], "Note", true)
-		l1.add_theme_font_size_override("font_size", 11)
-		tv.add_child(l1)
-		var lo: Dictionary = x.get("loot", {"s": 0, "e": 0, "k": 0})
-		var l2 := UI.lbl("%d Schrott · %d Elektronik · %d Kern%s" % [lo.s, lo.e, lo.k, "" if x.get("ok", false) else " (verloren)"], "Note")
-		l2.add_theme_font_size_override("font_size", 11)
-		tv.add_child(l2)
-		row.add_child(tv)
-		var big := UI.lbl(str(x.v) if x.get("ok", false) else "0", "Big")
-		big.add_theme_font_size_override("font_size", 20)
-		big.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if not x.get("ok", false):
-			big.add_theme_color_override("font_color", Data.C_MUTE)
-		row.add_child(big)
-		v.add_child(row)
+			(" · %d Läufer" % x.pk) if x.get("pk") else "", heals, "Verband" if heals == 1 else "Verbände", " + ".join(wn), lo.s, lo.e, lo.k, "" if good else " (verloren)"]
+		var bar := ColorRect.new()
+		bar.custom_minimum_size = Vector2(5, 14)
+		bar.color = Data.C_S4 if good else (Data.C_S3 if why == "Aufgegeben" else Data.C_S1)
+		var vl := UI.lbl(str(x.v) if good else "0", "Big")
+		vl.add_theme_font_size_override("font_size", 18)
+		vl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if not good:
+			vl.add_theme_color_override("font_color", Data.C_MUTE)
+		var r := _row(g, ttl, bar, _mute("%s · %02d.%02d. %02d:%02d" % [str(x.get("map", "")), d.day, d.month, d.hour, d.minute]), [], tip)
+		r.add_child(vl)
 
 func _del_log() -> void:
 	if del_arm:
@@ -669,49 +691,51 @@ func _opt_tab() -> void:
 	var S := Data.S
 	var cs := _cols(3)
 	var v := _card(cs[0], "Einstellungen")
-	v.add_child(UI.lbl("Grafik Hoch = schöner, Mittel = flüssiger.", "Note"))
 	var items := [
-		["qBtn", "Grafik: %s" % ("Hoch" if Data.quality() == "hoch" else "Mittel")],
-		["sndBtn", "Ton: " + ("An" if S.snd else "Aus")],
-		["musBtn", "Menümusik: " + ("Aus" if S.mus == false else "An")],
-		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An") + ("" if Sfx.tts_ok() else " (–)")],
-		["aaBtn", "Zielhilfe: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[Data.aim_assist()]],
-		["afBtn", "Auto-Feuer (Touch): " + ("Aus" if S.af == false else "An")],
-		["tsBtn", "Touch-Tempo: " + {"langsam": "Langsam", "normal": "Normal", "schnell": "Schnell"}[S.get("ts", "normal")]],
-		["rbBtn", "Vibration: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[S.get("rb", "normal")]],
-		["rbTest", "Vibration testen"],
+		["qBtn", "Grafik: %s" % ("Hoch" if Data.quality() == "hoch" else "Mittel"), "Hoch = schöner, Mittel = flüssiger."],
+		["sndBtn", "Ton: " + ("An" if S.snd else "Aus"), ""],
+		["musBtn", "Menümusik: " + ("Aus" if S.mus == false else "An"), ""],
+		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An"), "" if Sfx.tts_ok() else "Auf diesem Gerät nicht unterstützt."],
+		["aaBtn", "Zielhilfe: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[Data.aim_assist()], ""],
+		["afBtn", "Auto-Feuer (Touch): " + ("Aus" if S.af == false else "An"), "Schießt am Handy automatisch auf erfasste Ziele."],
+		["tsBtn", "Touch-Tempo: " + {"langsam": "Langsam", "normal": "Normal", "schnell": "Schnell"}[S.get("ts", "normal")], ""],
+		["rbBtn", "Vibration: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[S.get("rb", "normal")], "Schüsse, Treffer, Explosionen, Sprint und Flucht."],
+		["rbTest", "Vibration testen", ""],
 	]
 	for it in items:
 		var b := _sbtn(it[1], _opt.bind(it[0]), "", it[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = it[2]
 		v.add_child(b)
 	var c := _card(cs[1], "Controller")
-	pad_diag = UI.rich(_diag_text(), 12)
+	c.get_parent().tooltip_text = "Bei mehreren Controllern wird automatisch der genommen, an dem du gerade drückst."
+	pad_diag = UI.rich(_diag_text(), 11)
 	c.add_child(pad_diag)
-	var cl := UI.lbl("Bei mehreren Controllern wird automatisch der genommen, an dem du gerade drückst.", "Note", true)
-	cl.add_theme_font_size_override("font_size", 11)
-	c.add_child(cl)
 	var a := _card(cs[1], "Über das Spiel")
-	a.add_child(UI.lbl("Schrottläufer · ein Spiel von Nebelwand", "Note"))
+	a.add_child(UI.lbl("Schrottläufer · Nebelwand", "Note"))
 	var vl := UI.lbl("Version " + Data.VERSION, "Big")
 	vl.add_theme_color_override("font_color", Data.C_S3)
 	vl.add_theme_font_size_override("font_size", 16)
 	a.add_child(vl)
-	var r := _card(cs[2], "Anleitung")
+	var r := _card(cs[2], "Hilfe")
 	var rules := [
 		["Ziel", "Kisten plündern und über einen Ausgang entkommen."],
-		["Ausgänge", "A offen · B nach 75 s · C braucht Strom · Notluke braucht Schlüssel."],
-		["Verstecken", "Geduckt im Busch fast unsichtbar. Blau ruhig, Gelb misstrauisch, Rot Jagd."],
-		["Treffer", "Roter Bogen zeigt, woher geschossen wird."],
-		["Läufer", "Grün ✓ hilft, Rot ✖ greift an."],
+		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht Schlüssel. Der Ruf lockt Ernter an."],
+		["Verstecken", "Geduckt im Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],
+		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
+		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT/RB Feuer · LT+RB Markieren · X Laden · Y Waffe · B Verband · Start Pause · LB/RB Menü"],
-		["Touch", "Links laufen · rechts umsehen · Auto-Feuer auf erfasste Ziele · Rand rechts: ✚ ⇄ ⤓ ⤒"],
-		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause"],
+		["Touch", "Links laufen (ganz durchdrücken = Sprint) · rechts ziehen = umsehen · Auto-Feuer auf erfasste Ziele · Rand rechts: ✚ Verband, ⇄ Waffe, ⤓ Ducken, ⤒ Springen"],
+		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause"],
 	]
-	var t := ""
+	var g := _grid(r, 2)
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
 	for x in rules:
-		t += "• [b]%s:[/b] [color=#a89f8c]%s[/color]\n" % x
-	r.add_child(UI.rich(t.strip_edges(), 11))
+		var b := _sbtn(x[0], Callable(), "", "help_" + x[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = _tip(x[1])
+		g.add_child(b)
 
 func _opt(id: String) -> void:
 	var S := Data.S

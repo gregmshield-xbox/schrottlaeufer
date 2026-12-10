@@ -121,6 +121,14 @@ static func make_theme() -> Theme:
 	card.shadow_color = Color(0, 0, 0, 0.4)
 	card.shadow_size = 10
 	t.set_stylebox("panel", "Card", card)
+	# Tooltips: dunkle Karte, kleine Schrift
+	var tp := box(Color("#14110ef2"), Data.C_ACC, 1, 3, 6)
+	tp.shadow_color = Color(0, 0, 0, 0.5)
+	tp.shadow_size = 8
+	t.set_stylebox("panel", "TooltipPanel", tp)
+	t.set_font("font", "TooltipLabel", f_inter)
+	t.set_font_size("font_size", "TooltipLabel", 12)
+	t.set_color("font_color", "TooltipLabel", Data.C_INK)
 	# kompakte Karte fürs Basis-Menü
 	t.set_type_variation("CardS", "PanelContainer")
 	var cs := box(Color("#1a1612e0"), Data.C_LINE, 1, 3, 7)

@@ -21,7 +21,12 @@ func _ready() -> void:
 		var sc: ScrollContainer = main.hub.scroll
 		var inner: float = main.hub.content.size.y
 		print("%s: Inhalt %.0f px, sichtbar %.0f px -> %s" % [t, inner, sc.size.y, "PASST" if inner <= sc.size.y + 1 else "SCROLLEN"])
+		if t == "werk":
+			Sfx.pad_on = true
+			main.hub.buttons()[2].grab_focus()
+			await get_tree().create_timer(0.7).timeout
 		if out != "":
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out + "tab_" + t + ".png")
+		Sfx.pad_on = false
 	get_tree().quit()

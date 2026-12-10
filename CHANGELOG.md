@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90031
+- Godot-Fassung: Basis-Menü ruhiger – alle Karten einer Seite gleich groß und bis unten gezogen, einheitliche Zeilen (Name, Stufe/Kosten, Knopf), Listen in gleich breiten Spalten; alle Erklärtexte als Tooltips (Maus) bzw. Hinweisfeld am ausgewählten Knopf (Controller); Anleitung als Hilfe-Knöpfe; kleinere Schrift
+
 ## 0.90030
 - Godot-Fassung: Ausrüstung als eigener Reiter; Stufen 0–5 (Start 0: 50 Patronen, 0 Sondermunition, 0 Verbände; bis Stufe 5: 500/250/5); Basis-Menü neu aufgeteilt, damit jeder Reiter bei 1600 × 900 ohne Scrollen auf eine Seite passt (schlanke Kopfzeile, Inhalt in 2–3 Spalten, kompakte Karten); Spielstand erneut einmalig zurückgesetzt
 
