@@ -2150,7 +2150,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		var reach := 680.0 if e.t == "b" else (560.0 if e.t == "t" else (620.0 if e.t == "w" else 500.0))
 		if e.cd <= 0 and hyp(d, e.h - 30) < reach:
 			if e.wv != "mg":
-				Sfx.play_at(self, "mg" if e.t == "t" else "npc_shot", Vector3(e.x, e.h, e.y), 0.95)
+				Sfx.play_at(self, ("mg_%d" % randi_range(0, 3)) if e.t == "t" else "npc_shot", Vector3(e.x, e.h, e.y), 0.95)
 			if e.t == "t":
 				# Salve aus fünf Schüssen, dann Pause
 				shoot_at(e, p, 0, 640, 9)
@@ -2166,10 +2166,10 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 					e.mg_n = 16 if e.t == "b" else 12
 				var side := 10.0 if e.mg_n % 2 == 0 else -10.0
 				shoot_at(e, p, side + rnd(-16, 16), 780, 5.0 if e.t == "w" else 6.0)
-				Sfx.play_at(self, "mg", Vector3(e.x, e.h, e.y), 0.85)
+				Sfx.play_at(self, "mg_%d" % randi_range(0, 3), Vector3(e.x, e.h, e.y), 0.85)
 				spark(e.x + cos(e.fa) * e.r, e.y + sin(e.fa) * e.r, 0xffc860, 2, e.h)
 				e.mg_n -= 1
-				e.cd = 0.075 if e.mg_n > 0 else rnd(1.0, 1.5)
+				e.cd = 0.09 if e.mg_n > 0 else rnd(1.0, 1.5)
 			else:
 				# Drohne: Doppelschuss
 				shoot_at(e, p, 0, 520, 8)

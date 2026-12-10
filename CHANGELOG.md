@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90041
+- Godot-Fassung: Ernter-MG klingt jetzt wie die mitgelieferte Vorlage (`tests/mg_vorlage.mp3`): vier Einzelschüsse aus der Aufnahme mit ihrem echten Nachhall, Feuerrhythmus wie in der Aufnahme (alle 0,09 s statt 0,075 s; erzeugt mit `tests/make_mg.py`)
+
 ## 0.90040
 - Godot-Fassung: Nachladen klingt jetzt wie die mitgelieferte Vorlage (`tests/reload_vorlage.mp3`); für jede Waffe passend zur Nachladezeit gekürzt (Geräusche unverändert, nur die Pausen kürzer; erzeugt mit `tests/make_reload.py`)
 
