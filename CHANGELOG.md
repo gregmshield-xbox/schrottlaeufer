@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90034
+- Godot-Fassung: Einsatzgebiet hängt von der Läuferstufe ab (keine freie Wahl mehr; nächstes Gebiet nach 1, 2, 4, 6, 9 erfolgreichen Raids); Raid-Zeitlimit 10 Minuten mit Countdown (☢), Sirenen-Warnungen bei 2 min, 1 min, 30 s und Piepen in den letzten 10 s; danach Zwischensequenz: Atombombe fällt, Lichtblitz, Druckwelle, Atompilz – alle sterben, Raid verloren (überspringbar mit A / Leertaste)
+
 ## 0.90033
 - Godot-Fassung: Hinweise im Menü (Maus und Controller) verschwinden nach 10 Sekunden; Menühintergrund zeigt den leuchtenden Umriss eines Raiders (aus dem Spielermodell erzeugt), Karten etwas durchsichtiger
 

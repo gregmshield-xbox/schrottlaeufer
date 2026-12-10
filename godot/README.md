@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **0.90033** · ein Spiel von **Nebelwand**
+Version **0.90034** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
+- Einsatzgebiet nach Läuferstufe (kein Hochleveln im leichtesten Gebiet); Raid-Zeitlimit 10 Minuten, danach Atombomben-Zwischensequenz und Raid verloren
 - Basis-Menü: eigener Reiter „Ausrüstung“ (Stufe 0–5: 50/0/0 bis 500/250/5 Patronen/Sondermunition/Verbände); alle Reiter passen ohne Scrollen auf eine Seite (1600 × 900)
 - Startgewehr „Rost“ zum Start (Einzelschuss: jeder Schuss ein Abzug); das Sturmgewehr wird in der Werkstatt gebaut und ersetzt es; MP, Schrotflinte und Präzisionsgewehr brauchen Sondermunition (50/100/150 je Ausrüstungsstufe)
 - Ausrüstung (Werkstatt): Stufe 1 = 100 Patronen + 1 Verband, Stufe 2 = 200 + 2 (20 Schrott, 8 Elektronik, 2 Glutkerne), Stufe 3 = 300 + 3 (40 Schrott, 16 Elektronik, 5 Glutkerne); Patronen gelten für alle Waffen, Nachschub aus Kisten nur bis zur Grenze

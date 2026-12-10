@@ -263,6 +263,16 @@ var beam_m: Array = []
 var beam_ov: StandardMaterial3D
 var beam_bp := 0.0
 const BEAM_T := 2.0
+# Atombombe nach Ablauf der Raidzeit
+const NUKE_T := 9.0
+var nuke_t := 0.0
+var nuke_n: Node3D
+var nuke_c := Vector3.ZERO
+var nuke_bomb: Node3D
+var nuke_parts := {}
+var nuke_hit := false
+var warn_lvl := 0
+var tick_s := -1
 var heal_tick := 0.0
 var heal_ps: CPUParticles3D
 var hb2 := 0.0
@@ -1506,6 +1516,24 @@ func _process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	t += dt
+	if nuke_t > 0.0:
+		_nuke_step(dt)
+		return
+	# Zeitlimit: Warnungen, dann die Bombe
+	var left := Data.RAID_T - t
+	if left <= 0.0 and beam_t <= 0.0:
+		start_nuke()
+		return
+	for w in [[120.0, 1, "Noch 2 Minuten bis zum Bombenabwurf!"], [60.0, 2, "Noch 1 Minute – sofort zum Ausgang!"], [30.0, 3, "30 Sekunden!"]]:
+		if left <= w[0] and warn_lvl < w[1]:
+			warn_lvl = w[1]
+			fx(p.x, p.y - 30, w[2], "#ff4a3a")
+			Sfx.play("siren")
+			Sfx.rumble(0.3, 0.3, 400)
+	if left <= 10.0 and int(ceil(left)) != tick_s:
+		tick_s = int(ceil(left))
+		Sfx.play("beep")
+		Sfx.rumble(0.0, 0.35, 90)
 	# Spielertempo merken: Ernter zielen etwas voraus
 	if dt > 0.0:
 		pvx = lerpf(pvx, (p.x - _ppx) / dt, minf(1.0, dt * 6.0))
@@ -2332,7 +2360,7 @@ func end(ok: bool, why := "") -> void:
 			S.key = maxi(0, S.key - 1)
 		txt = "+%d Schrott · +%d Elektronik · +%d Kern · +%d Credits" % [P.s, P.e, P.k, v]
 	else:
-		txt = "Tasche verloren. Upgrades bleiben."
+		txt = ("Die Zeit war um – die Bombe hat alles ausgelöscht. " if why == "Atombombe" else "") + "Tasche verloren. Upgrades bleiben."
 	var ws := []
 	for s in slots:
 		ws.append(s)
@@ -2342,8 +2370,11 @@ func end(ok: bool, why := "") -> void:
 	for i in Data.STORY.size():
 		var c: Dictionary = Data.STORY[i]
 		if c.need > ok_before and c.need <= S.ok:
-			txt += "\nNeu: Kapitel „%s“, Gebiet „%s“, Stufe %d!" % [c.t, Data.MAPS[i].n, Data.r_lvl()]
+			txt += "\nNeu: Kapitel „%s“, Stufe %d!" % [c.t, Data.r_lvl()]
 			break
+	for i in Data.MAPS.size():
+		if Data.MAP_NEED[i] > ok_before and Data.MAP_NEED[i] <= S.ok:
+			txt += "\nNächstes Einsatzgebiet: %s" % Data.MAPS[i].n
 	if dl:
 		txt += "\nDrohne: +%d Schrott, +%d Elektronik" % [ds, de]
 	Data.save()
@@ -4291,6 +4322,262 @@ func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null) -
 			hh.hp -= dmg * (1.0 - 0.55 * dh / rad)
 			hh.hit = 0.2
 
+# ---------- Atombombe: Zwischensequenz nach Ablauf der Zeit ----------
+## Bombe fällt auf die Mitte des Gebiets, Lichtblitz, Feuerball, Druckwelle, Atompilz.
+## Alle sterben, der Raid ist verloren.
+func start_nuke() -> void:
+	if nuke_t > 0.0 or over:
+		return
+	nuke_t = NUKE_T
+	nuke_hit = false
+	mv = null
+	am = null
+	mouse_down = false
+	heal_t = 0.0
+	at = null
+	_mats_fx()
+	if hum:
+		hum.stop()
+	Sfx.hush()
+	# Einschlag in der Nähe des Spielers, aber nicht direkt auf ihm (sonst sieht man nichts)
+	var a := randf() * TAU
+	var cx := clampf(p.x + cos(a) * 700.0, 300.0, W - 300.0)
+	var cz := clampf(p.y + sin(a) * 700.0, 300.0, W - 300.0)
+	nuke_c = Vector3(cx, gh(cx, cz), cz)
+	nuke_n = Node3D.new()
+	world.add_child(nuke_n)
+	nuke_n.global_position = nuke_c
+	# Bombe: dunkler Körper, Leitwerk, Rauchspur
+	nuke_bomb = Node3D.new()
+	world.add_child(nuke_bomb)
+	nuke_bomb.global_position = nuke_c + Vector3(-500, 2600, 300)
+	var bm := mat(0x3a3d36, 0.5, 0.4)
+	var bod := addm(cy(9, 9, 46, 12), bm, 0, 0, 0, nuke_bomb)
+	bod.rotation.x = PI / 2
+	var nose := addm(sph(9, 12, 8), bm, 0, 0, -23, nuke_bomb)
+	nose.scale = Vector3(1, 1, 1.5)
+	addm(cy(9.2, 9.2, 3, 12), mat(0xd8b02a, 0.6), 0, 0, -6, nuke_bomb).rotation.x = PI / 2
+	for i in 4:
+		var f := addm(bx(1.2, 22, 14), bm, 0, 0, 24, nuke_bomb)
+		f.rotation.z = i * PI / 2
+	var trail := smoke_fx(nuke_bomb, Vector3(0, 0, 26), 40, 0.1)
+	trail.lifetime = 3.0
+	trail.amount = 120
+	nuke_parts.trail = trail
+	Sfx.play("siren")
+	get_tree().create_timer(0.4).timeout.connect(func():
+		if is_instance_valid(self):
+			Sfx.play("nuke_fall"))
+	# Kino-Look: Spielanzeige weg, schwarze Balken, Titel
+	hud.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 3
+	add_child(cl)
+	var vs := get_viewport().get_visible_rect().size
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.size = Vector2(vs.x, vs.y * 0.11)
+		bar.position = Vector2(0, 0 if top else vs.y * 0.89)
+		cl.add_child(bar)
+	var cap := Label.new()
+	cap.text = "DIE ZEIT IST UM"
+	cap.theme = UI.theme
+	cap.theme_type_variation = "H1"
+	cap.add_theme_font_size_override("font_size", int(vs.y * 0.045))
+	cap.add_theme_color_override("font_color", Color("#ff4a3a"))
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.size = Vector2(vs.x, vs.y * 0.11)
+	cap.position = Vector2(0, vs.y * 0.9)
+	cl.add_child(cap)
+	var skip := Label.new()
+	skip.text = "Überspringen: A / Leertaste"
+	skip.add_theme_font_size_override("font_size", int(vs.y * 0.018))
+	skip.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	skip.position = Vector2(vs.x * 0.02, vs.y * 0.03)
+	cl.add_child(skip)
+	nuke_parts.cl = cl
+
+func _nuke_step(dt: float) -> void:
+	nuke_t -= dt
+	var k := NUKE_T - nuke_t   # Sekunden seit Beginn
+	# Überspringen mit Bestätigen / Abbrechen
+	if k > 1.5 and (Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_cancel")):
+		nuke_t = 0.0
+	var fall := 2.6
+	if k < fall:
+		var q := k / fall
+		nuke_bomb.global_position = nuke_c + Vector3(-500.0 * (1.0 - q), 2600.0 * (1.0 - q * q * 0.2) * (1.0 - q) + 10.0, 300.0 * (1.0 - q))
+		nuke_bomb.look_at(nuke_c, Vector3(0, 0, 1))
+		nuke_bomb.rotate_object_local(Vector3.UP, PI)
+	elif not nuke_hit:
+		nuke_hit = true
+		_nuke_boom()
+	if nuke_hit:
+		var e := k - fall
+		var fb: Node3D = nuke_parts.fb
+		# Feuerball wächst schnell, steigt dann auf und wird zum Pilzhut
+		var r := 60.0 + 260.0 * (1.0 - exp(-e * 2.2))
+		fb.position.y = r * 0.6 + 850.0 * smoothstep(0.3, 5.5, e)
+		var core: CPUParticles3D = nuke_parts.core
+		core.emission_sphere_radius = r * 0.5
+		if e > 2.0:
+			core.emitting = false
+		(nuke_parts.fire as CPUParticles3D).emission_sphere_radius = r * 0.8
+		(nuke_parts.smoke as CPUParticles3D).emission_sphere_radius = r
+		if e > 1.6 and not (nuke_parts.cap as CPUParticles3D).emitting:
+			(nuke_parts.cap as CPUParticles3D).emitting = true
+		(nuke_parts.cap as CPUParticles3D).emission_ring_radius = r * 1.1
+		if e > 3.5:
+			(nuke_parts.fire as CPUParticles3D).emitting = false
+			(nuke_parts.col as CPUParticles3D).initial_velocity_max = 200
+		# Druckwelle über den Boden
+		var ring: MeshInstance3D = nuke_parts.ring
+		var rr := e * 1500.0
+		ring.scale = Vector3(rr, 1.0, rr)
+		(ring.material_override as StandardMaterial3D).albedo_color.a = clampf(0.75 - e * 0.18, 0.0, 1.0)
+		var lt: OmniLight3D = nuke_parts.light
+		lt.light_energy = maxf(1.0, 16.0 - e * 3.0)
+		post.material.set_shader_parameter("flash", clampf(1.0 - e * 0.9, 0.0, 1.0))
+		shake = maxf(shake, maxf(0.0, 22.0 - e * 4.0))
+		# Druckwelle erreicht den Spieler: alles fällt um
+		if rr > hyp(p.x - nuke_c.x, p.y - nuke_c.z) and p.hp > 0:
+			p.hp = 0
+			if prun:
+				prun.die()
+			Sfx.rumble(1.0, 1.0, 900)
+	if nuke_t <= 0.0:
+		post.material.set_shader_parameter("flash", 0.0)
+		end(false, "Atombombe")
+
+func _nuke_boom() -> void:
+	nuke_bomb.queue_free()
+	(nuke_parts.trail as CPUParticles3D).emitting = false
+	Sfx.play("nuke")
+	Sfx.rumble(1.0, 1.0, 1500)
+	# Feuerball: heller Kern und orange Hülle (additiv), dazu Flammen- und Rauchteilchen.
+	# Er steigt auf und zieht dabei die Rauchsäule hinter sich her (Atompilz).
+	var fb := Node3D.new()
+	nuke_n.add_child(fb)
+	nuke_parts.fb = fb
+	# greller Kern in den ersten Sekunden
+	var core := smoke_fx(fb, Vector3.ZERO, 260, 0, true)
+	core.local_coords = true
+	core.amount = 50
+	core.lifetime = 0.5
+	core.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	core.emission_sphere_radius = 40
+	core.initial_velocity_min = 0
+	core.initial_velocity_max = 30
+	core.spread = 180
+	var cg := Gradient.new()
+	cg.set_color(0, Color(1.0, 1.0, 0.9, 1.0))
+	cg.set_color(1, Color(1.0, 0.8, 0.4, 0.0))
+	core.color_ramp = cg
+	nuke_parts.core = core
+	var fire := smoke_fx(fb, Vector3.ZERO, 230, 0, true)
+	fire.local_coords = true
+	fire.amount = 140
+	fire.lifetime = 1.1
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 80
+	fire.initial_velocity_min = 20
+	fire.initial_velocity_max = 90
+	fire.spread = 180
+	nuke_parts.fire = fire
+	# Rauch rund um den Feuerball, bleibt zurück -> Säule
+	var sm := smoke_fx(fb, Vector3.ZERO, 230, 0.4)
+	sm.amount = 110
+	sm.lifetime = 4.5
+	sm.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sm.emission_sphere_radius = 90
+	sm.initial_velocity_min = 5
+	sm.initial_velocity_max = 30
+	sm.spread = 180
+	sm.gravity = Vector3(6, 4, 0)
+	nuke_parts.smoke = sm
+	# Hut: Rauchring, der nach außen quillt (startet später)
+	var cap := smoke_fx(fb, Vector3.ZERO, 300, 0.32)
+	cap.amount = 120
+	cap.lifetime = 4.0
+	cap.emitting = false
+	cap.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	cap.emission_ring_axis = Vector3.UP
+	cap.emission_ring_radius = 200
+	cap.emission_ring_inner_radius = 120
+	cap.emission_ring_height = 60
+	cap.direction = Vector3(1, 0.3, 0)
+	cap.spread = 180
+	cap.initial_velocity_min = 60
+	cap.initial_velocity_max = 160
+	cap.gravity = Vector3(0, -6, 0)
+	nuke_parts.cap = cap
+	# Säule vom Boden aus
+	var col := smoke_fx(nuke_n, Vector3(0, 10, 0), 170, 0.45)
+	col.amount = 90
+	col.lifetime = 4.0
+	col.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	col.emission_sphere_radius = 70
+	col.direction = Vector3.UP
+	col.spread = 8
+	col.initial_velocity_min = 140
+	col.initial_velocity_max = 260
+	col.gravity = Vector3(0, 10, 0)
+	nuke_parts.col = col
+	# Druckwellen-Ring über den Boden
+	var rm := _glow_add(Color(1.0, 0.85, 0.6, 0.7))
+	var ring := addm(tor(1.0, 0.03, 64, 4), rm, 0, 6, 0, nuke_n, false)
+	nuke_parts.ring = ring
+	# Staubwalze am Boden
+	var dust := smoke_fx(nuke_n, Vector3(0, 20, 0), 200, 0.5)
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	dust.emission_ring_axis = Vector3.UP
+	dust.emission_ring_radius = 260
+	dust.emission_ring_inner_radius = 80
+	dust.emission_ring_height = 10
+	dust.direction = Vector3(1, 0.15, 0)
+	dust.spread = 180
+	dust.initial_velocity_min = 380
+	dust.initial_velocity_max = 700
+	dust.lifetime = 4.0
+	dust.amount = 90
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.65, 0.3)
+	lt.omni_range = 7000
+	lt.light_energy = 16
+	fb.add_child(lt)
+	nuke_parts.light = lt
+	# alles Lebendige stirbt
+	for e in en:
+		if e.hp > 0:
+			e.hp = 0
+			enemy_die(e, (Vector3(e.x, 0, e.y) - Vector3(nuke_c.x, 0, nuke_c.z)).normalized())
+	for h in hu:
+		if h.hp > 0:
+			h.hp = 0
+			if h.run:
+				h.run.die()
+
+## Kamera der Zwischensequenz: von weit oben auf den Einschlag, dann zurückweichend
+func _nuke_cam(dt: float) -> void:
+	var k := NUKE_T - nuke_t
+	var dir := Vector3(p.x - nuke_c.x, 0, p.y - nuke_c.z)
+	if dir.length() < 1.0:
+		dir = Vector3(1, 0, 0)
+	dir = dir.normalized()
+	var back := 1700.0 + 600.0 * clampf((k - 2.6) / 6.0, 0.0, 1.0)
+	var pos := nuke_c + dir * back
+	pos.y = maxf(nuke_c.y, gh(pos.x, pos.z)) + 520.0 + k * 30.0
+	cam.position = pos
+	var look := nuke_c + Vector3(0, 300.0, 0)
+	if k < 2.6 and is_instance_valid(nuke_bomb):
+		look = look.lerp(nuke_bomb.global_position, 0.6)
+	elif nuke_parts.has("fb"):
+		look = nuke_c + Vector3(0, 250.0 + (nuke_parts.fb as Node3D).position.y * 0.6, 0)
+	cam.look_at(look, Vector3.UP)
+	cam.fov = 62.0
+	cam.far = maxf(cam.far, 8000.0)
+
 ## Extraktion: Lichtsäule über dem Ausgang, die Figur leuchtet auf, hebt ab und
 ## löst sich in einem Lichtblitz auf; danach der Ergebnisbildschirm.
 func start_beam(L: Lift) -> void:
@@ -4652,7 +4939,9 @@ func _draw3d(dt: float) -> void:
 		cam.look_at(tgt, Vector3.UP)
 	var fv: float = (78.0 if vs.x < vs.y else 62.0) * (1 - cur_w().zoom * ads) * (1 + 0.08 * sp2)
 	cam.fov = fv
-	if beam_t > 0.0 or (over and beam_n != null):
+	if nuke_n != null:
+		_nuke_cam(dt)
+	elif beam_t > 0.0 or (over and beam_n != null):
 		# Hochbeamen: Kamera fährt zurück und kreist langsam um die Lichtsäule
 		var kb := clampf(1.0 - beam_t / BEAM_T, 0.0, 1.0)
 		var bc := beam_n.position

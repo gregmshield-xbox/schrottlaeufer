@@ -184,7 +184,11 @@ func _process(_dt: float) -> void:
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
 	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
-	var tm := "%d:%02d" % [int(raid.t) / 60, int(raid.t) % 60]
+	var left: float = maxf(0.0, Data.RAID_T - raid.t)
+	var tc := "#efe8da" if left > 120.0 else ("#f2c94c" if left > 60.0 else "#ff4a3a")
+	var tm := "[color=%s]☢ %d:%02d[/color]" % [tc, int(ceil(left)) / 60, int(ceil(left)) % 60]
+	if left <= 60.0 and int(raid.t * 2.0) % 2 == 0:
+		tm = "[b]" + tm + "[/b]"
 	_setp("pouch", "[b]Tasche[/b] %d Wert%s · %s" % [raid.value(), " · 🔑" if raid.has_key else "", tm])
 	var S := Data.S
 	var l: int = S.lv[S.ziel]

@@ -277,6 +277,7 @@ func refresh(keep_focus := true) -> void:
 	_take_tips(lvl_big.get_parent().get_parent())
 	_tip_for = null
 	startbar.visible = cur_tab == "raid"
+	S.map = Data.cur_map()
 	startbar.text = "RAID STARTEN  ·  " + Data.MAPS[S.map].n
 	if fk != "":
 		_refocus.call_deferred(fk)
@@ -433,17 +434,30 @@ func _act() -> void:
 
 # ---------- Reiter: Raid ----------
 func _raid_tab() -> void:
-	var v := _card(content, "Gebiet wählen")
-	v.get_parent().tooltip_text = "Neue Gebiete schaltest du mit Story-Kapiteln frei."
+	Data.S.map = Data.cur_map()
+	var v := _card(content, "Einsatzgebiet")
+	v.get_parent().tooltip_text = "Das Gebiet richtet sich nach deiner Läuferstufe. Neue Gebiete schaltest du mit Story-Kapiteln frei.\nJeder Raid dauert höchstens 10 Minuten – danach fällt die Bombe."
 	var g := _grid(v, 1)
+	var cur := Data.cur_map()
 	for i in Data.MAPS.size():
 		var m: Dictionary = Data.MAPS[i]
 		var o := Data.map_open(i)
-		var sel: bool = Data.S.map == i
-		var need: int = Data.STORY[i].need
-		var sub: String = _mute(("Beute ×%s" % str(m.loot).replace(".", ",")) if m.loot > 1 else "Beute ×1") if o else _mute("🔒 ab %d Raid%s" % [need, "" if need == 1 else "s"])
-		var b := _sbtn(("Gewählt ✓" if sel else "Wählen") if o else "🔒", _pick_map.bind(i), "Ziel" if sel else "", "map%d" % i)
-		b.disabled = not o
+		var need: int = Data.MAP_NEED[i]
+		var sub: String
+		var bt: String
+		var var_ := ""
+		if i == cur:
+			sub = "[color=#f2c46b]Dein Gebiet[/color] · " + _mute(("Beute ×%s" % str(m.loot).replace(".", ",")) if m.loot > 1 else "Beute ×1")
+			bt = "Einsatz ✓"
+			var_ = "Ziel"
+		elif o:
+			sub = _mute("Abgeschlossen")
+			bt = "✓"
+		else:
+			sub = _mute("🔒 ab %d Raid%s" % [need, "" if need == 1 else "s"])
+			bt = "🔒"
+		var b := _sbtn(bt, Callable(), var_, "map%d" % i)
+		b.disabled = i != cur
 		_row(g, m.n if o else "Gesperrtes Gebiet", UI.pips(5, m.diff, Data.C_ACC, 8, 8), sub, [b], (m.d if o else "Wird mit einem Story-Kapitel freigeschaltet."))
 
 func _pick_map(i: int) -> void:

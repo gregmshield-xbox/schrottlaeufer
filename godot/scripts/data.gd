@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "0.90033"
+const VERSION := "0.90034"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -164,8 +164,22 @@ func max_lvl() -> int:
 			n += 1
 	return n
 
+## Erfolgreiche Raids, ab denen ein Gebiet zum Einsatzgebiet wird (eines nach dem anderen)
+const MAP_NEED := [0, 1, 2, 4, 6, 9]
+
 func map_open(i: int) -> bool:
-	return S.ok >= STORY[i].need
+	return S.ok >= MAP_NEED[i]
+
+## Das Gebiet richtet sich nach der Läuferstufe: immer das schwerste freigeschaltete
+func cur_map() -> int:
+	var m := 0
+	for i in MAPS.size():
+		if map_open(i):
+			m = i
+	return m
+
+## Zeitlimit eines Raids in Sekunden (danach fällt die Bombe)
+const RAID_T := 600.0
 
 func quality() -> String:
 	if S.get("q", "") != "":
@@ -213,8 +227,7 @@ func load_state() -> void:
 	S = _ints(d)
 	if typeof(S.load) != TYPE_ARRAY or S.load.size() < 2:
 		S.load = ["rf", null]
-	if not map_open(int(S.map)):
-		S.map = 0
+	S.map = cur_map()
 
 ## JSON liefert Zahlen als float, im Spiel sollen es ganze Zahlen sein.
 func _ints(v):
