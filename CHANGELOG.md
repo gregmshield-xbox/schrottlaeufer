@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 0.90032
+- Godot-Fassung: Listen im Basis-Menü wieder untereinander (Gebiete, Waffen, Kapitel, Log, Händler, Hilfe); Log zeigt die letzten 6 Raids
+
 ## 0.90031
 - Godot-Fassung: Basis-Menü ruhiger – alle Karten einer Seite gleich groß und bis unten gezogen, einheitliche Zeilen (Name, Stufe/Kosten, Knopf), Listen in gleich breiten Spalten; alle Erklärtexte als Tooltips (Maus) bzw. Hinweisfeld am ausgewählten Knopf (Controller); Anleitung als Hilfe-Knöpfe; kleinere Schrift
 

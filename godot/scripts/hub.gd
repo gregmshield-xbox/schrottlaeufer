@@ -394,7 +394,7 @@ func _act() -> void:
 func _raid_tab() -> void:
 	var v := _card(content, "Gebiet wählen")
 	v.get_parent().tooltip_text = "Neue Gebiete schaltest du mit Story-Kapiteln frei."
-	var g := _grid(v, 2)
+	var g := _grid(v, 1)
 	for i in Data.MAPS.size():
 		var m: Dictionary = Data.MAPS[i]
 		var o := Data.map_open(i)
@@ -439,7 +439,7 @@ func _werk_tab() -> void:
 		_row(v, u.n, UI.pips(Data.MAX, l, Data.C_ACC, 10, 5), _mute("Maximal") if mx else _cost_txt(c), btns, u.d)
 	var h := _card(cs[1], "Händler")
 	h.get_parent().tooltip_text = "Tausch 3 : 1"
-	var g := _grid(h, 2)
+	var g := _grid(h, 1)
 	g.add_theme_constant_override("v_separation", 8)
 	g.add_theme_constant_override("h_separation", 8)
 	for pr in [["s", "e"], ["s", "k"], ["e", "s"], ["e", "k"], ["k", "s"], ["k", "e"]]:
@@ -456,7 +456,7 @@ func _waff_tab() -> void:
 	var S := Data.S
 	var v := _card(content, "Waffen")
 	v.get_parent().tooltip_text = "Zwei Waffen mitnehmen, im Raid mit Y wechseln."
-	var g := _grid(v, 2)
+	var g := _grid(v, 1)
 	for id in Data.WP_ORDER:
 		# Startgewehr nur, solange man es hat; das Sturmgewehr ersetzt es
 		if id == "rf" and not S.own.has(id):
@@ -606,7 +606,7 @@ func _story_tab() -> void:
 	prog += (" · nächstes Kapitel in %d Raids" % (nx.need - S.ok)) if nx else " · alles frei"
 	prog += "\nJedes Kapitel: +%d Leben, +%d Ausdauer" % [Data.LV_HP, Data.LV_ST]
 	v.get_parent().tooltip_text = prog
-	var g := _grid(v, 2)
+	var g := _grid(v, 1)
 	for i in Data.STORY.size():
 		var c: Dictionary = Data.STORY[i]
 		var open: bool = S.ok >= c.need
@@ -648,9 +648,9 @@ func _log_tab() -> void:
 	v.add_child(sum)
 	if L.is_empty():
 		return
-	var g := _grid(v, 2)
+	var g := _grid(v, 1)
 	var bias: int = Time.get_time_zone_from_system().get("bias", 0) * 60
-	for x in L.slice(0, mini(8, L.size())):
+	for x in L.slice(0, mini(6, L.size())):
 		var why: String = str(x.get("why", ""))
 		var good: bool = x.get("ok", false)
 		var ttl: String = "Entkommen" if good else (why if why != "" else "Verloren")
@@ -728,7 +728,7 @@ func _opt_tab() -> void:
 		["Touch", "Links laufen (ganz durchdrücken = Sprint) · rechts ziehen = umsehen · Auto-Feuer auf erfasste Ziele · Rand rechts: ✚ Verband, ⇄ Waffe, ⤓ Ducken, ⤒ Springen"],
 		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause"],
 	]
-	var g := _grid(r, 2)
+	var g := _grid(r, 1)
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	for x in rules:
