@@ -281,6 +281,13 @@ static func pips(n: int, on: int, col := Data.C_ACC, w := 12, h := 6) -> Control
 		hb.add_child(r)
 	return hb
 
+## Schrift für den Spieltitel: Barlow Condensed (wie die Kartentitel, z. B. „Einsatzgebiet“), leicht gesperrt
+static func title_font(spacing := 2, bold := true) -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = f_bar_x if bold else f_bar_b
+	f.spacing_glyph = spacing
+	return f
+
 static func emblem(size: float) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = load("res://assets/textures/emblem.svg")

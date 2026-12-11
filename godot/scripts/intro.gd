@@ -100,7 +100,8 @@ func _ready() -> void:
 	var lt := UI.vbox(2)
 	lt.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_l = UI.lbl("SCHROTTLÄUFER", "H1")
-	title_l.add_theme_font_size_override("font_size", 92)
+	title_l.add_theme_font_override("font", UI.title_font(5))
+	title_l.add_theme_font_size_override("font_size", 96)
 	title_l.add_theme_color_override("font_shadow_color", Color(0.91, 0.64, 0.23, 0.3))
 	title_l.add_theme_constant_override("shadow_outline_size", 14)
 	title_l.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -113,7 +114,7 @@ func _ready() -> void:
 	tag.add_theme_font_size_override("font_size", 17)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_child(tag)
-	go2 = UI.lbl("D R Ü C K E   A   O D E R   T I P P E   Z U M   S T A R T E N", "H3")
+	go2 = UI.lbl("D R Ü C K E   A   O D E R   L E E R T A S T E   Z U M   S T A R T E N", "H3")
 	go2.add_theme_color_override("font_color", Data.C_ACC)
 	go2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_child(go2)
@@ -123,7 +124,7 @@ func _ready() -> void:
 	gate_em = UI.emblem(120)
 	gate_em.pivot_offset = Vector2(60, 60)
 	gate.add_child(gate_em)
-	gate_l = UI.lbl("DRÜCKE EINE TASTE ODER TIPPE, UM ZU BEGINNEN", "H3")
+	gate_l = UI.lbl("DRÜCKE EINE TASTE, UM ZU BEGINNEN", "H3")
 	gate_l.add_theme_color_override("font_color", Data.C_MUTE)
 	gate_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gate.add_child(gate_l)
@@ -131,7 +132,7 @@ func _ready() -> void:
 	vi = UI.lbl("Version " + Data.VERSION, "Note")
 	vi.add_theme_color_override("font_color", Color("#857b6a"))
 	add_child(vi)
-	skip_l = UI.lbl("Überspringen: A, Leertaste oder Tippen", "Note")
+	skip_l = UI.lbl("Überspringen: A oder Leertaste", "Note")
 	skip_l.add_theme_color_override("font_color", Color("#857b6a"))
 	skip_l.modulate.a = 0
 	add_child(skip_l)

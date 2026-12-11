@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00011
+- Neues Logo: Zahnrad in Bernstein mit dunkler Scheibe, Doppelpfeil nach oben (der Weg aus Tiefstadt an die Oberfläche) und leuchtendem Glutkern; erscheint im Menü (etwas größer) und im Intro
+- Titel „SCHROTTLÄUFER“ in der Schrift der Kartentitel (Barlow Condensed, wie „Einsatzgebiet“) statt der Schablonenschrift; im Menü zweifarbig (SCHROTT hell, LÄUFER bernstein), „TIEFSTADT“ gesperrt darunter; Intro-Titel ebenso
+- Intro-Hinweise ohne „Tippen“ (reines PC-Spiel)
+
 ## 1.00010
 - Raid-Reiter: Sender-Übersicht rechts mit kleinerer Schrift und kompakteren Zeilen; die Rang-Zeile passt jetzt in eine Zeile
 

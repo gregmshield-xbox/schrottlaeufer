@@ -1,6 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256"><defs><radialGradient id="g" cx="100" cy="122" r="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff1cf"/><stop offset=".35" stop-color="#e8a33a"/><stop offset="1" stop-color="#e8a33a" stop-opacity="0"/></radialGradient></defs>
-<polygon points="100,8 180,54 180,146 100,192 20,146 20,54" fill="#172124" stroke="#c9c2b0" stroke-width="7" stroke-linejoin="round"/>
-<polygon points="100,26.4 164,63.2 164,136.8 100,173.6 36,136.8 36,63.2" fill="none" stroke="#33444a" stroke-width="3"/><circle cx="100" cy="26.4" r="4" fill="#8fa1a3"/><circle cx="164" cy="63.2" r="4" fill="#8fa1a3"/><circle cx="164" cy="136.8" r="4" fill="#8fa1a3"/><circle cx="100" cy="173.6" r="4" fill="#8fa1a3"/><circle cx="36" cy="136.8" r="4" fill="#8fa1a3"/><circle cx="36" cy="63.2" r="4" fill="#8fa1a3"/>
-<g stroke="#4f6267" stroke-width="5"><line x1="66" y1="70" x2="66" y2="150"/><line x1="82" y1="70" x2="82" y2="150"/><line x1="118" y1="70" x2="118" y2="150"/><line x1="134" y1="70" x2="134" y2="150"/></g>
-<circle cx="100" cy="122" r="40" fill="url(#g)"/><circle cx="100" cy="122" r="11" fill="#fff1cf"/>
-<path d="M100 40 L130 74 L112 74 L112 94 L88 94 L88 74 L70 74 Z" fill="#e6e1d3" stroke="#172124" stroke-width="4" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256">
+<defs>
+<radialGradient id="g" cx="100" cy="138" r="34" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff1cf"/><stop offset=".4" stop-color="#e8a33a"/><stop offset="1" stop-color="#e8a33a" stop-opacity="0"/></radialGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c46b"/><stop offset="1" stop-color="#b8741f"/></linearGradient>
+</defs>
+<polygon points="89.9,22.7 92.2,8.3 107.8,8.3 110.1,22.7 137.3,31.5 147.6,21.2 160.2,30.4 153.6,43.4 170.4,66.5 184.8,64.2 189.6,79.1 176.7,85.7 176.7,114.3 189.6,120.9 184.8,135.8 170.4,133.5 153.6,156.6 160.2,169.6 147.6,178.8 137.3,168.5 110.1,177.3 107.8,191.7 92.2,191.7 89.9,177.3 62.7,168.5 52.4,178.8 39.8,169.6 46.4,156.6 29.6,133.5 15.2,135.8 10.4,120.9 23.3,114.3 23.3,85.7 10.4,79.1 15.2,64.2 29.6,66.5 46.4,43.4 39.8,30.4 52.4,21.2 62.7,31.5" fill="url(#r)" stroke="#1a1410" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="100" cy="100" r="70" fill="#141c1f" stroke="#1a1410" stroke-width="3"/>
+<circle cx="100" cy="100" r="62" fill="none" stroke="#2e3d42" stroke-width="3" stroke-dasharray="6 7"/>
+<circle cx="100" cy="138" r="30" fill="url(#g)"/>
+<circle cx="100" cy="138" r="8" fill="#fff1cf"/>
+<path d="M100 44 L136 82 L118 82 L100 63 L82 82 L64 82 Z" fill="#efe8da"/>
+<path d="M100 72 L136 110 L118 110 L100 91 L82 110 L64 110 Z" fill="#efe8da" opacity=".55"/>
+</svg>
