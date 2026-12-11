@@ -183,7 +183,7 @@ func _process(dt: float) -> void:
 	vi.position = Vector2(18, s.y - 34)
 	# Logo an die Breite anpassen
 	var lw := minf(s.x * 0.82, 640.0)
-	title_t.custom_minimum_size = Vector2(lw, lw * 380.0 / 1100.0)
+	title_t.custom_minimum_size = Vector2(lw, lw * 339.0 / 1100.0)
 	var tgt := 0.5
 	if playing:
 		tgt = 0.9 if t < 14.2 else 0.45

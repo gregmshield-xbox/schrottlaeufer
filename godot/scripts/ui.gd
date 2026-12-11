@@ -296,13 +296,13 @@ static func emblem(size: float) -> TextureRect:
 	t.custom_minimum_size = Vector2(size, size)
 	return t
 
-## Schriftzug-Logo (Emblem + SCHROTTLÄUFER + TIEFSTADT), Höhe in Pixeln
+## Schriftzug-Logo (Emblem + SCHROTTLÄUFER), Höhe in Pixeln
 static func logo(h: float) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = load("res://assets/textures/logo.png")
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.custom_minimum_size = Vector2(h * 1100.0 / 380.0, h)
+	t.custom_minimum_size = Vector2(h * 1100.0 / 339.0, h)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 

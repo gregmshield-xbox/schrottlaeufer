@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00014
+- Logo ohne die Zeile „TIEFSTADT“ – dadurch im Menükopf größer und besser lesbar
+
 ## 1.00013
 - Neues Logo (Sechseck-Emblem mit Stadtsilhouette, Schriftzug SCHROTTLÄUFER · TIEFSTADT) im Menükopf und im Intro; das Emblem allein auf dem Startschirm
 - Hinweise (Tooltips) erscheinen jetzt in einer festen Hinweisleiste unten im Menü statt neben der Maus – sie verdecken keine Texte mehr
