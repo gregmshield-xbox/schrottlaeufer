@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00008
+- Treppen im Turm und in den mehrstöckigen Häusern neu aufgebaut: Wendetreppe mit zwei Laufspuren nebeneinander, jeder Lauf steigt in Gegenrichtung zum vorigen. Vorher lagen alle Läufe übereinander, man lief in die Unterseite der nächsten Treppe
+- Deckenlöcher nur noch über dem Lauf, der dort ankommt; Geländer am tiefen Ende und zur anderen Spur hin (oben offen zum Weitergehen), damit man nicht versehentlich ins Treppenloch stürzt
+- Test `tests/turm.gd` läuft jeden Lauf einzeln hinauf (Turm: 5 Läufe bis ganz oben, ohne Schaden)
+
 ## 1.00007
 - Hinweise (Tooltips) im Menü verschwinden jetzt zuverlässig nach 10 Sekunden: die Zeit zählt je Hinweistext, auch wenn die Maus zwischen Teilen desselben Elements wandert oder das Menü neu aufgebaut wird; eingebaute Godot-Tooltips werden nie mehr angezeigt
 - Mehrstöckige Häuser ab Frostheim: 2 Stockwerke (ab Grünschlund auch 3) mit Geschossdecken und Treppe an einer Innenwand; oben liegt eine Kiste; aus den Fenstern der oberen Stockwerke kann man springen

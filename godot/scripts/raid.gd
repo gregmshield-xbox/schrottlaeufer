@@ -703,12 +703,15 @@ func _add_building(w: Wall, B: Dictionary) -> void:
 		th = Ruins.TB
 	else:
 		var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
-		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"hollow": true, "doors": doors, "snow": M.get("biome", "") == "snow", "storeys": ns, "stair": stair})
+		var fh := _flights(stair, ns - 1)
+		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"hollow": true, "doors": doors, "snow": M.get("biome", "") == "snow", "storeys": ns, "stair": stair, "flights": fh[0], "holes": fh[1], "rails": fh[2]})
 	_house_walls(w, r.door_spans, th, r.ceil_y)
 	var li := -1
 	if ns > 1:
 		li = lvls.size()
-		lvls.append({"r": Rect2(w.x + th, w.y + th, w.w - 2 * th, w.h - 2 * th), "w": w, "n": ns - 1, "st": stair, "base": 0.0, "tower": false})
+		var fh2 := _flights(stair, ns - 1)
+		lvls.append({"r": Rect2(w.x + th, w.y + th, w.w - 2 * th, w.h - 2 * th), "w": w, "n": ns - 1, "st": stair, "fl": fh2[0], "holes": fh2[1], "rails": fh2[2], "base": 0.0, "tower": false})
+		_rail_walls(fh2[2])
 		# weitere Decken und das Dach für Sicht und Kugeln
 		for k in range(2, ns + 1):
 			var c := Wall.new()
@@ -833,7 +836,7 @@ func _stair_rect(w: Wall, th: float, doors: Array) -> Rect2:
 	var iw := w.w - 2 * th
 	var ih := w.h - 2 * th
 	var L := minf(150.0, maxf(iw, ih) - 70.0)
-	var B := 46.0
+	var B := 84.0
 	var sides_d := []
 	for d in doors:
 		sides_d.append(int(d[0]))
@@ -850,6 +853,59 @@ func _stair_rect(w: Wall, th: float, doors: Array) -> Rect2:
 	var xx := ix0 if left else ix0 + iw - B
 	var zz := iz0 + 18.0 if randf() < 0.5 else iz0 + ih - 18.0 - L
 	return Rect2(xx, zz, B, L)
+
+## Treppenhaus mit Wendetreppe: zwei Laufspuren nebeneinander, jeder Lauf steigt in Gegenrichtung
+## zum vorigen. Lauf k (vom Stockwerk k nach k+1) braucht ein Loch in der Decke k+1.
+func _flights(area: Rect2, n: int) -> Array:
+	var fl := []
+	var holes := {}
+	var ax := area.size.x >= area.size.y
+	for k in n:
+		var lane := k % 2
+		var r: Rect2
+		if ax:
+			var hw := area.size.y / 2.0
+			r = Rect2(area.position.x, area.position.y + lane * hw, area.size.x, hw)
+		else:
+			var hw2 := area.size.x / 2.0
+			r = Rect2(area.position.x + lane * hw2, area.position.y, hw2, area.size.y)
+		fl.append({"r": r, "k": k, "rev": lane == 1})
+		holes[k + 1] = r
+	# Geländer um jedes Deckenloch: am tiefen Ende und zur anderen Laufspur hin,
+	# nur am oberen Ende offen (dort geht es auf den nächsten Lauf bzw. ins Stockwerk)
+	var rails := []
+	for f in fl:
+		var r: Rect2 = f.r
+		var m := int(f.k) + 1
+		var inner_lo := lane_inner(r, area, ax)
+		if ax:
+			var lo_x := r.end.x if f.rev else r.position.x
+			rails.append({"r": Rect2(lo_x - 2, r.position.y, 4, r.size.y), "m": m})
+			var a0 := r.position.x + (45.0 if f.rev else 0.0)
+			var a1 := r.end.x - (0.0 if f.rev else 45.0)
+			rails.append({"r": Rect2(a0, inner_lo - 2, a1 - a0, 4), "m": m})
+		else:
+			var lo_z := r.end.y if f.rev else r.position.y
+			rails.append({"r": Rect2(r.position.x, lo_z - 2, r.size.x, 4), "m": m})
+			var b0 := r.position.y + (45.0 if f.rev else 0.0)
+			var b1 := r.end.y - (0.0 if f.rev else 45.0)
+			rails.append({"r": Rect2(inner_lo - 2, b0, 4, b1 - b0), "m": m})
+	return [fl, holes, rails]
+
+## Kante einer Laufspur zur anderen Spur hin
+static func lane_inner(r: Rect2, area: Rect2, ax: bool) -> float:
+	return area.position.y + area.size.y / 2.0 if ax else area.position.x + area.size.x / 2.0
+
+## Geländer als Kollision (nur auf der Höhe des Stockwerks)
+func _rail_walls(rails: Array) -> void:
+	for rl in rails:
+		var r: Rect2 = rl.r
+		var rw := Wall.new()
+		rw.part = true
+		rw.x = r.position.x; rw.y = r.position.y; rw.w = r.size.x; rw.h = r.size.y
+		rw.y0 = int(rl.m) * Ruins.FH - 2.0
+		rw.hgt = int(rl.m) * Ruins.FH + 30.0
+		walls.append(rw)
 
 ## Hoher begehbarer Turm: Betonrahmen mit fünf Plattformen, Treppen und Brüstungen
 const TOWER_S := 170.0
@@ -877,11 +933,13 @@ func _add_tower(sp: Vector2) -> void:
 	var z0 := c.y - TOWER_S / 2
 	var FH := Ruins.FH
 	houses.append(Rect2(x0, z0, TOWER_S, TOWER_S))
-	var stair := Rect2(x0 + 20, z0 + 16, 130, 46)
+	var stair := Rect2(x0 + 20, z0 + 16, 130, 84)
 	var li := lvls.size()
 	var tw := Wall.new()
 	tw.x = x0; tw.y = z0; tw.w = TOWER_S; tw.h = TOWER_S; tw.hgt = TOWER_N * FH + 30.0
-	lvls.append({"r": Rect2(x0, z0, TOWER_S, TOWER_S), "w": tw, "n": TOWER_N, "st": stair, "base": 0.0, "tower": true})
+	var fh := _flights(stair, TOWER_N)
+	lvls.append({"r": Rect2(x0, z0, TOWER_S, TOWER_S), "w": tw, "n": TOWER_N, "st": stair, "fl": fh[0], "holes": fh[1], "rails": fh[2], "base": 0.0, "tower": true})
+	_rail_walls(fh[2])
 	# Eckpfeiler
 	for q in [[0, 0], [TOWER_S - 16, 0], [0, TOWER_S - 16], [TOWER_S - 16, TOWER_S - 16]]:
 		var pw := Wall.new()
@@ -946,14 +1004,15 @@ func _tower_mesh() -> void:
 		for q in [[x0, z0], [x1 - 16, z0], [x0, z1 - 16], [x1 - 16, z1 - 16]]:
 			r.box(Vector3(q[0], 0, q[1]), Vector3(q[0] + 16, top + 36, q[1] + 16), conc, conc)
 		for k in range(1, TOWER_N + 1):
-			r._slab(x0, z0, x1, z1, k * FH, L.st)
+			r._slab(x0, z0, x1, z1, k * FH, (L.holes as Dictionary).get(k, Rect2()))
 			var y := k * FH
 			r.box(Vector3(x0 + 16, y, z0), Vector3(x1 - 16, y + 30, z0 + 6), conc, conc)
 			r.box(Vector3(x0 + 16, y, z1 - 6), Vector3(x1 - 16, y + 30, z1), conc, conc)
 			r.box(Vector3(x0, y, z0 + 16), Vector3(x0 + 6, y + 30, z1 - 16), conc, conc)
 			r.box(Vector3(x1 - 6, y, z0 + 16), Vector3(x1, y + 30, z1 - 16), conc, conc)
-		for k in TOWER_N:
-			r.stair_flight(L.st, k * FH, FH, dark, r.c_cap)
+		for f in L.fl:
+			r.stair_flight(f.r, int(f.k) * FH, FH, dark, r.c_cap, bool(f.rev))
+		r.rails(L.rails, conc)
 		# Antenne mit Warnlicht oben
 		r.box(Vector3(x1 - 14, top + 36, z1 - 14), Vector3(x1 - 10, top + 140, z1 - 10), dark, dark)
 		var mesh := r.st.commit()
@@ -980,24 +1039,28 @@ func _finish_lvls() -> void:
 func _support(x: float, y: float, cur: float) -> float:
 	var sup := gh(x, y)
 	var FH := Ruins.FH
+	var q := Vector2(x, y)
 	for L in lvls:
 		var r: Rect2 = L.r
-		if not r.has_point(Vector2(x, y)):
+		if not r.has_point(q):
 			continue
 		var base: float = L.base
-		var st: Rect2 = L.st
-		var on_st := st.has_point(Vector2(x, y))
+		var holes: Dictionary = L.holes
 		for k in range(1, int(L.n) + 1):
 			var f := base + k * FH
-			if not on_st and f <= cur + STEP_UP:
+			if f <= cur + STEP_UP and not (holes.get(k, Rect2()) as Rect2).has_point(q):
 				sup = maxf(sup, f)
-		if on_st:
-			var tt := (x - st.position.x) / st.size.x if st.size.x >= st.size.y else (y - st.position.y) / st.size.y
+		for fd in L.fl:
+			var fr: Rect2 = fd.r
+			if not fr.has_point(q):
+				continue
+			var tt := (x - fr.position.x) / fr.size.x if fr.size.x >= fr.size.y else (y - fr.position.y) / fr.size.y
 			tt = clampf(tt, 0.0, 1.0)
-			for k in int(L.n):
-				var hs := base + (k + tt) * FH
-				if hs <= cur + STEP_UP:
-					sup = maxf(sup, hs)
+			if fd.rev:
+				tt = 1.0 - tt
+			var hs := base + (int(fd.k) + tt) * FH
+			if hs <= cur + STEP_UP:
+				sup = maxf(sup, hs)
 	return sup
 
 ## Läufer auf Böden, Treppen und Plattformen halten; Absturz kostet 80 % der Gesundheit

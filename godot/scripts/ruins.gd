@@ -38,7 +38,9 @@ var ceil_y := -1.0       # Höhe der Decke über dem Erdgeschoss (-1 = offen, ke
 var door_spans := []     # je Seite: Liste [s0, s1] der Eingänge
 var win_pts := []        # Fenster begehbarer Stockwerke: [Mitte außen, Normale, Richtung, Stockwerk]
 var storeys := 1         # begehbare Stockwerke (1 = nur Erdgeschoss)
-var stair := Rect2()     # Grundfläche der Treppe (Weltkoordinaten), Treppe steigt entlang der längeren Seite
+var stair := Rect2()     # Grundfläche des Treppenhauses (Weltkoordinaten)
+var flights := []        # Treppenläufe: {r: Rect2, k: Stockwerk unten, rev: Richtung}
+var holes := {}          # Deckenloch je Stockwerk k
 var snow := false
 var c_top := Color(0.6, 0.57, 0.52, 0.0)
 var c_ceil := Color(0.24, 0.22, 0.2, 0.0)
@@ -55,6 +57,9 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	win_pts = []
 	storeys = int(opts.get("storeys", 1))
 	stair = opts.get("stair", Rect2())
+	flights = opts.get("flights", [])
+	holes = opts.get("holes", {})
+	var rl: Array = opts.get("rails", [])
 	for d in opts.get("doors", []):
 		door_spans[d[0]].append([d[1] - DWB / 2, d[1] + DWB / 2])
 	if snow:
@@ -119,8 +124,10 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	if storeys > 1:
 		# Geschossdecken mit Treppenloch, Treppen dazwischen
 		for k in range(1, storeys):
-			_slab(a.x, a.z, b.x, b.z, k * FH, stair)
-			_stairs(k - 1)
+			_slab(a.x, a.z, b.x, b.z, k * FH, holes.get(k, Rect2()))
+		for f in flights:
+			stair_flight(f.r, int(f.k) * FH, FH, c_stone, c_cap, bool(f.rev))
+		rails(rl, c_wood)
 	elif ceil_y > 0.0:
 		# Decke des Erdgeschosses (Unterseite sichtbar von innen), mit Balken
 		_quad(Vector3(a.x, ceil_y, b.z), Vector3(b.x, ceil_y, b.z), Vector3(b.x, ceil_y, a.z), Vector3(a.x, ceil_y, a.z), Vector3.DOWN, c_ceil)
@@ -195,17 +202,31 @@ func box(p0: Vector3, p1: Vector3, col: Color, top: Color) -> void:
 	_quad(Vector3(p0.x, p0.y, p1.z), Vector3(p0.x, p1.y, p1.z), Vector3(p0.x, p1.y, p0.z), Vector3(p0.x, p0.y, p0.z), Vector3(-1, 0, 0), col)
 	_quad(Vector3(p1.x, p0.y, p0.z), Vector3(p1.x, p1.y, p0.z), Vector3(p1.x, p1.y, p1.z), Vector3(p1.x, p0.y, p1.z), Vector3(1, 0, 0), col)
 
-## Treppe von Stockwerk k nach k+1: Stufenblöcke entlang der längeren Seite der Grundfläche
-func _stairs(k: int) -> void:
-	stair_flight(stair, k * FH, FH, c_stone, c_cap)
+## Geländer: Pfosten und Handlauf um die Deckenlöcher
+func rails(rl: Array, col: Color) -> void:
+	for it in rl:
+		var r: Rect2 = it.r
+		var y := int(it.m) * FH
+		box(Vector3(r.position.x, y + 26, r.position.y), Vector3(r.end.x, y + 30, r.end.y), col, col)
+		var along_x := r.size.x >= r.size.y
+		var L := r.size.x if along_x else r.size.y
+		var n := maxi(2, int(L / 24.0) + 1)
+		for i in n:
+			var t := float(i) / (n - 1)
+			var px := r.position.x + (r.size.x * t if along_x else r.size.x / 2.0) - (1.5 if along_x else 0.0)
+			var pz := r.position.y + (r.size.y / 2.0 if along_x else r.size.y * t) - (0.0 if along_x else 1.5)
+			px = clampf(px, r.position.x - 1, r.end.x - 2)
+			pz = clampf(pz, r.position.y - 1, r.end.y - 2)
+			box(Vector3(px, y, pz), Vector3(px + 3, y + 26, pz + 3), col, col)
 
-func stair_flight(r: Rect2, y0: float, rise: float, col: Color, top: Color) -> void:
+## Ein Treppenlauf: Stufenblöcke entlang der längeren Seite, rev = steigt in Gegenrichtung
+func stair_flight(r: Rect2, y0: float, rise: float, col: Color, top: Color, rev := false) -> void:
 	var n := 12
 	var along_x := r.size.x >= r.size.y
 	for i in n:
 		var t0 := float(i) / n
 		var t1 := float(i + 1) / n
-		var hy := y0 + rise * t1
+		var hy := y0 + rise * ((1.0 - t0) if rev else t1)
 		if along_x:
 			box(Vector3(r.position.x + r.size.x * t0, y0, r.position.y), Vector3(r.position.x + r.size.x * t1, hy, r.end.y), col, top)
 		else:

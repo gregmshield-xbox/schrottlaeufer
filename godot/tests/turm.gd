@@ -3,42 +3,41 @@ extends Node
 var r
 
 func _walk(to: Vector2) -> void:
-	for i in 400:
+	for i in 150:
 		var d := to - Vector2(r.p.x, r.p.y)
 		if d.length() < 3.0:
 			break
 		var m := d.normalized() * minf(3.0, d.length())
 		r.p.x += m.x
 		r.p.y += m.y
-		r.p.hp = r.p.mx if r.p.hp > 0 else r.p.hp
 		await get_tree().process_frame
 
+## Treppen hinauf: jeden Lauf vom unteren zum oberen Ende, dann in die andere Spur
 func _climb(L: Dictionary, levels: int) -> void:
-	var st: Rect2 = L.st
-	var ax := st.size.x >= st.size.y
-	# Punkte in Treppenrichtung (a) und quer dazu (b)
-	var P := func(a: float, b: float) -> Vector2:
-		return Vector2(a, b) if ax else Vector2(b, a)
-	var a0 := st.position.x if ax else st.position.y
-	var a1 := st.end.x if ax else st.end.y
-	var bm := (st.position.y + st.size.y / 2) if ax else (st.position.x + st.size.x / 2)
-	var bo := (st.end.y + 24) if ax else (st.end.x + 24)
-	var bo2 := (st.position.y - 24) if ax else (st.position.x - 24)
-	var rr: Rect2 = L.r
-	if not rr.has_point(P.call(a0, bo)):
-		bo = bo2
-	var s0: Vector2 = P.call(a0 - 12, bm)
-	r.p.x = s0.x; r.p.y = s0.y
-	r.pa = -1e9
-	await get_tree().process_frame
-	for k in levels:
-		await _walk(P.call(a0 + 4, bm))
-		await _walk(P.call(a1 - 2, bm))
-		await _walk(P.call(a1 + 14, bm))
-		if k < levels - 1:
-			await _walk(P.call(a1 + 14, bo))
-			await _walk(P.call(a0 - 14, bo))
-			await _walk(P.call(a0 - 14, bm))
+	var first := true
+	var maxh := 0.0
+	for f in L.fl:
+		if int(f.k) >= levels:
+			break
+		var fr: Rect2 = f.r
+		var ax := fr.size.x >= fr.size.y
+		var c := fr.get_center()
+		var lo: float = (fr.end.x - 6 if f.rev else fr.position.x + 6) if ax else (fr.end.y - 6 if f.rev else fr.position.y + 6)
+		var hi2: float = (fr.position.x + 8 if f.rev else fr.end.x - 8) if ax else (fr.position.y + 8 if f.rev else fr.end.y - 8)
+		var plo := Vector2(lo, c.y) if ax else Vector2(c.x, lo)
+		var phi := Vector2(hi2, c.y) if ax else Vector2(c.x, hi2)
+		if first:
+			var out := plo + ((Vector2(-20, 0) if not f.rev else Vector2(20, 0)) if ax else (Vector2(0, -20) if not f.rev else Vector2(0, 20)))
+			r.p.x = out.x; r.p.y = out.y
+			r.pa = -1e9
+			await get_tree().process_frame
+			first = false
+		await _walk(plo)
+		var e1: float = r.el
+		await _walk(phi)
+		maxh = maxf(maxh, r.el)
+		print("  Lauf ", f.k, ": unten ", int(e1), " oben ", int(r.el), " ziel ", phi.round(), " ist ", Vector2(r.p.x, r.p.y).round())
+	print("STEIGEN max Höhe ", int(maxh), " Leben ", int(r.p.hp), "/", int(r.p.mx), " fällt=", r.falling)
 
 func _ready() -> void:
 	Data.S = Data.default_state()
