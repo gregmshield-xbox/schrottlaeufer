@@ -22,18 +22,11 @@ func _ready() -> void:
 	for L in r.lvls:
 		if L.tower: T = L
 	var st: Rect2 = T.st
-	# unten im Turm, Blick auf die Treppe
-	r.p.x = st.get_center().x + 10; r.p.y = st.end.y + 50
+	var tc: Vector2 = r.tower_c
+	r.p.x = tc.x + 330; r.p.y = tc.y + 300
 	r.pa = -1e9
-	r.p.ang = -PI / 2 - 0.5
-	r.p.pitch = 0.35
+	r.p.ang = atan2(tc.y - r.p.y, tc.x - r.p.x)
+	r.p.pitch = 0.32
 	for i in 25: await get_tree().process_frame
-	await _snap("treppe_unten")
-	# auf Plattform 2 neben dem Treppenloch
-	r.p.x = st.end.x + 6; r.p.y = st.end.y + 30
-	r.pa = float(T.base) + 2 * Ruins.FH
-	r.p.ang = -PI + 0.6
-	r.p.pitch = -0.35
-	for i in 25: await get_tree().process_frame
-	await _snap("treppe_oben")
+	await _snap("turm_neu")
 	get_tree().quit()

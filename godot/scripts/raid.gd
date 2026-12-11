@@ -501,7 +501,7 @@ func _setup() -> void:
 			slots.append(s)
 	if slots.is_empty():
 		slots = ["rf"]
-	has_key = S.key > 0
+	has_key = int(Data.ausr().get("key", 0)) > 0   # Lukenschlüssel kommt mit der Ausrüstung (ab Stufe 1)
 	rein = M.rein
 	p.x = sp.x
 	p.y = sp.y
@@ -908,7 +908,7 @@ func _rail_walls(rails: Array) -> void:
 		walls.append(rw)
 
 ## Hoher begehbarer Turm: Betonrahmen mit fünf Plattformen, Treppen und Brüstungen
-const TOWER_S := 170.0
+const TOWER_S := 230.0
 const TOWER_N := 5
 func _add_tower(sp: Vector2) -> void:
 	var c := Vector2.ZERO
@@ -933,7 +933,7 @@ func _add_tower(sp: Vector2) -> void:
 	var z0 := c.y - TOWER_S / 2
 	var FH := Ruins.FH
 	houses.append(Rect2(x0, z0, TOWER_S, TOWER_S))
-	var stair := Rect2(x0 + 20, z0 + 16, 130, 84)
+	var stair := Rect2(x0 + 24, z0 + 18, 170, 96)
 	var li := lvls.size()
 	var tw := Wall.new()
 	tw.x = x0; tw.y = z0; tw.w = TOWER_S; tw.h = TOWER_S; tw.hgt = TOWER_N * FH + 30.0
@@ -947,7 +947,38 @@ func _add_tower(sp: Vector2) -> void:
 		pw.x = x0 + q[0]; pw.y = z0 + q[1]; pw.w = 16; pw.h = 16
 		pw.hgt = TOWER_N * FH + 36.0
 		walls.append(pw)
-	# Plattformen (Sicht/Kugeln) und Brüstungen je Stockwerk; über die Brüstung kann man springen
+	# Erdgeschoss: Betonwände mit zwei Türen (Süden und Osten)
+	var gw := []
+	var dw := 80.0
+	var S2 := TOWER_S
+	var mid := S2 / 2.0
+	gw.append(Rect2(x0 + 16, z0, S2 - 32, 8))                                   # Norden
+	gw.append(Rect2(x0, z0 + 16, 8, S2 - 32))                                   # Westen
+	gw.append(Rect2(x0 + 16, z0 + S2 - 8, mid - dw / 2 - 16, 8))                # Süden links
+	gw.append(Rect2(x0 + mid + dw / 2, z0 + S2 - 8, mid - dw / 2 - 16, 8))      # Süden rechts
+	gw.append(Rect2(x0 + S2 - 8, z0 + 16, 8, mid - dw / 2 - 16))                # Osten oben
+	gw.append(Rect2(x0 + S2 - 8, z0 + mid + dw / 2, 8, mid - dw / 2 - 16))      # Osten unten
+	for g in gw:
+		var w0 := Wall.new()
+		w0.part = true
+		w0.x = g.position.x; w0.y = g.position.y; w0.w = g.size.x; w0.h = g.size.y
+		w0.hgt = FH - 8.0
+		walls.append(w0)
+	lvls[li]["gw"] = gw
+	# oben: Außenkante durchgehend fest (man kann nicht von der Treppe ins Freie rutschen),
+	# nur bewusst über die Brüstung springen
+	for sd in 4:
+		var ew := Wall.new()
+		ew.part = true
+		ew.y0 = FH - 8.0
+		ew.hgt = TOWER_N * FH + 36.0
+		match sd:
+			0: ew.x = x0; ew.y = z0; ew.w = TOWER_S; ew.h = 8
+			1: ew.x = x0 + TOWER_S - 8; ew.y = z0; ew.w = 8; ew.h = TOWER_S
+			2: ew.x = x0; ew.y = z0 + TOWER_S - 8; ew.w = TOWER_S; ew.h = 8
+			3: ew.x = x0; ew.y = z0; ew.w = 8; ew.h = TOWER_S
+		walls.append(ew)
+	# Plattformen (Sicht/Kugeln); über die Brüstung kann man springen
 	for k in range(1, TOWER_N + 1):
 		var sl := Wall.new()
 		sl.part = true
@@ -957,22 +988,12 @@ func _add_tower(sp: Vector2) -> void:
 		sl.hgt = k * FH
 		walls.append(sl)
 		for sd in 4:
-			var bw := Wall.new()
-			bw.part = true
-			bw.y0 = k * FH - 8.0
-			bw.hgt = k * FH + 30.0
-			match sd:
-				0: bw.x = x0; bw.y = z0; bw.w = TOWER_S; bw.h = 6
-				1: bw.x = x0 + TOWER_S - 6; bw.y = z0; bw.w = 6; bw.h = TOWER_S
-				2: bw.x = x0; bw.y = z0 + TOWER_S - 6; bw.w = TOWER_S; bw.h = 6
-				3: bw.x = x0; bw.y = z0; bw.w = 6; bw.h = TOWER_S
-			walls.append(bw)
 			var nn: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][sd]
 			var uu := Vector2(-nn.y, nn.x)
 			wins.append({"c": c + nn * (TOWER_S / 2 - 3), "n": nn, "u": uu, "k": k, "lvl": li, "hw": TOWER_S / 2 - 26.0, "br": true})
 	# seltene Kiste ganz oben
 	var cr := Crate.new()
-	cr.x = c.x + 30; cr.y = c.y + 40
+	cr.x = c.x + 40; cr.y = c.y + 60
 	cr.rare = true
 	cr.lvl = li
 	cr.lk = TOWER_N
@@ -1003,6 +1024,9 @@ func _tower_mesh() -> void:
 		r.box(Vector3(x0 - 8, -30, z0 - 8), Vector3(x1 + 8, 3, z1 + 8), dark, r.c_cap)
 		for q in [[x0, z0], [x1 - 16, z0], [x0, z1 - 16], [x1 - 16, z1 - 16]]:
 			r.box(Vector3(q[0], 0, q[1]), Vector3(q[0] + 16, top + 36, q[1] + 16), conc, conc)
+		for g in L.gw:
+			var gr: Rect2 = g
+			r.box(Vector3(gr.position.x, 0, gr.position.y), Vector3(gr.end.x, FH - 8, gr.end.y), conc, conc)
 		for k in range(1, TOWER_N + 1):
 			r._slab(x0, z0, x1, z1, k * FH, (L.holes as Dictionary).get(k, Rect2()))
 			var y := k * FH
@@ -1381,7 +1405,7 @@ func lock_txt(L: Lift) -> String:
 	match L.t:
 		"zeit": return "Öffnet in %d s" % ceili(L.at - t)
 		"strom": return "Kein Strom · Generator in der Mitte"
-		"luke": return "Schlüssel nötig"
+		"luke": return "Schlüssel nötig (ab Ausrüstung Stufe 1)"
 	return ""
 
 func strom() -> Lift:
@@ -2864,8 +2888,6 @@ func end(ok: bool, why := "") -> void:
 			S.mat[k] += P[k]
 		var v := value()
 		S.cr += v
-		if used_key:
-			S.key = maxi(0, S.key - 1)
 		txt = "+%d Schrott · +%d Elektronik · +%d Kern · +%d Credits" % [P.s, P.e, P.k, v]
 		if carry:
 			var pa: Array = S.get("parts", [0, 0, 0, 0, 0, 0])

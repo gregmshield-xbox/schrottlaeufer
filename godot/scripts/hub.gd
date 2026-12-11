@@ -549,9 +549,6 @@ func _werk_tab() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = "Tausch 3 : 1"
 		g.add_child(b)
-	var kb := _sbtn("Kaufen · 120 Cr", _buy_key, "", "keyBtn")
-	kb.disabled = S.cr < 120
-	_row(h, "Notluken-Schlüssel", null, _mute("Im Gepäck: %d" % S.key), [kb], "Öffnet die Notluke sofort.")
 
 func _waff_tab() -> void:
 	var S := Data.S
@@ -639,33 +636,34 @@ func _ausr_tab() -> void:
 	var A: Dictionary = Data.AUSR[lv]
 	var cs := _cols(2)
 	var v := _card(cs[0], "Ausrüstung")
-	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze."
+	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze.\nAb Stufe 1 hast du in jedem Raid einen Notluken-Schlüssel dabei: Er öffnet die Notluke sofort."
 	v.get_parent().tooltip_text = _tip(tip)
 	var big := UI.hbox(6)
 	_mini_chip(big, str(A.ammo), "Patronen")
 	_mini_chip(big, str(A.sp), "Sondermun.")
 	_mini_chip(big, str(A.med), "Verband" if A.med == 1 else "Verbände")
+	_mini_chip(big, "✓" if int(A.get("key", 0)) > 0 else "–", "Lukenschlüssel")
 	_row(v, "Stufe %d" % lv, UI.pips(Data.AUSR.size() - 1, lv, Data.C_ACC, 14, 6), "", [], tip)
 	v.add_child(big)
 	if lv < Data.AUSR.size() - 1:
 		var nx: Dictionary = Data.AUSR[lv + 1]
 		var ab := _sbtn("Ausbauen", _build_ausr, "Pri", "b_ausr")
 		ab.disabled = not Data.can_pay(nx.cost)
-		_row(v, "Nächste: Stufe %d" % (lv + 1), null, _cost_txt(nx.cost), [ab], "Stufe %d: %d Patronen · %d Sondermunition · %d %s" % [lv + 1, nx.ammo, nx.sp, nx.med, "Verband" if nx.med == 1 else "Verbände"])
+		_row(v, "Nächste: Stufe %d" % (lv + 1), null, _cost_txt(nx.cost), [ab], "Stufe %d: %d Patronen · %d Sondermunition · %d %s%s" % [lv + 1, nx.ammo, nx.sp, nx.med, "Verband" if nx.med == 1 else "Verbände", " · Notluken-Schlüssel" if int(nx.get("key", 0)) > 0 else ""])
 	else:
 		_row(v, "Maximal ausgebaut", null, "", [], "")
 	var t := _card(cs[1], "Alle Stufen")
 	var g := GridContainer.new()
-	g.columns = 4
-	g.add_theme_constant_override("h_separation", 26)
+	g.columns = 5
+	g.add_theme_constant_override("h_separation", 22)
 	g.add_theme_constant_override("v_separation", 3)
-	for hdr in ["Stufe", "Patronen", "Sondermun.", "Verbände"]:
+	for hdr in ["Stufe", "Patronen", "Sondermun.", "Verbände", "Schlüssel"]:
 		var l := UI.lbl(hdr, "H3")
 		l.add_theme_font_size_override("font_size", 13)
 		g.add_child(l)
 	for i in Data.AUSR.size():
 		var a: Dictionary = Data.AUSR[i]
-		var vals := [str(i), str(a.ammo), str(a.sp), str(a.med)]
+		var vals := [str(i), str(a.ammo), str(a.sp), str(a.med), "✓" if int(a.get("key", 0)) > 0 else "–"]
 		for k in vals.size():
 			var l := UI.lbl(vals[k] + ("  ◀" if i == lv and k == 0 else ""), "Note")
 			l.add_theme_font_size_override("font_size", 12)
@@ -686,12 +684,6 @@ func _build_ausr() -> void:
 		Data.pay(c)
 		S.ausr = lv + 1
 		Sfx.play("loot")
-	_act()
-
-func _buy_key() -> void:
-	if Data.S.cr >= 120:
-		Data.S.cr -= 120
-		Data.S.key += 1
 	_act()
 
 # ---------- Reiter: Story ----------
@@ -864,7 +856,7 @@ func _opt_tab() -> void:
 	var rules := [
 		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
 		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
-		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht Schlüssel. Der Ruf lockt Ernter an."],
+		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht einen Schlüssel (gibt es ab Ausrüstung Stufe 1). Der Ruf lockt Ernter an."],
 		["Verstecken", "Geduckt im Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],

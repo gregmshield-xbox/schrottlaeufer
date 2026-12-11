@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00008"
+const VERSION := "1.00009"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -15,12 +15,12 @@ const UPG := [
 const MAX := 5
 ## Ausrüstung: wie viele Patronen und Verbände man in den Raid mitnimmt
 const AUSR := [
-	{"ammo": 50, "sp": 0, "med": 0, "cost": null},
-	{"ammo": 100, "sp": 50, "med": 1, "cost": {"s": 15, "e": 5, "k": 1}},
-	{"ammo": 200, "sp": 100, "med": 2, "cost": {"s": 25, "e": 10, "k": 2}},
-	{"ammo": 300, "sp": 150, "med": 3, "cost": {"s": 40, "e": 16, "k": 4}},
-	{"ammo": 400, "sp": 200, "med": 4, "cost": {"s": 60, "e": 24, "k": 6}},
-	{"ammo": 500, "sp": 250, "med": 5, "cost": {"s": 80, "e": 32, "k": 9}},
+	{"ammo": 50, "sp": 0, "med": 0, "key": 0, "cost": null},
+	{"ammo": 100, "sp": 50, "med": 1, "key": 1, "cost": {"s": 15, "e": 5, "k": 1}},
+	{"ammo": 200, "sp": 100, "med": 2, "key": 1, "cost": {"s": 25, "e": 10, "k": 2}},
+	{"ammo": 300, "sp": 150, "med": 3, "key": 1, "cost": {"s": 40, "e": 16, "k": 4}},
+	{"ammo": 400, "sp": 200, "med": 4, "key": 1, "cost": {"s": 60, "e": 24, "k": 6}},
+	{"ammo": 500, "sp": 250, "med": 5, "key": 1, "cost": {"s": 80, "e": 32, "k": 9}},
 ]
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll

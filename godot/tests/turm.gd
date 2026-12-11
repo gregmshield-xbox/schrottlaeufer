@@ -68,6 +68,19 @@ func _ready() -> void:
 			await _climb(T, r.TOWER_N)
 			var top: float = float(T.base) + r.TOWER_N * Ruins.FH
 			print("TURM oben: Höhe über Gelände=", int(r.el), " (Ziel ", int(top - r.gh(r.p.x, r.p.y)), ") fällt=", r.falling)
+			# versuchen, oben einfach hinauszulaufen (muss die Kante aufhalten)
+			var tcc: Vector2 = r.tower_c
+			await _walk(Vector2(tcc.x + 400, r.p.y))
+			print("WAND oben: nach Osten gelaufen, x-Abstand zur Mitte=", int(r.p.x - tcc.x), " (Kante bei ", int(r.TOWER_S / 2), ") Höhe=", int(r.el))
+			# auf halber Treppe seitlich hinaus (Norden)
+			var f0: Dictionary = T.fl[2]
+			var fr0: Rect2 = f0.r
+			r.p.x = fr0.get_center().x; r.p.y = fr0.get_center().y
+			r.pa = float(T.base) + 2.5 * Ruins.FH
+			for i in 5: await get_tree().process_frame
+			await _walk(Vector2(r.p.x, r.p.y - 400))
+			print("WAND Treppe: nach Norden gelaufen, z-Abstand zur Mitte=", int(r.p.y - tcc.y), " (Kante bei ", -int(r.TOWER_S / 2), ") Höhe=", int(r.el), " fällt=", r.falling)
+			await _climb(T, r.TOWER_N)
 			var tc = null
 			for c in r.crates:
 				if c.lvl >= 0 and r.lvls[c.lvl].tower: tc = c

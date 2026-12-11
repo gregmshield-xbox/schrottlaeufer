@@ -34,7 +34,7 @@ func run() -> void:
 		hub._make_wp(w)
 	hub._slot(1, "sn")
 	hub._trade("s", "k")
-	hub._buy_key()
+	hub._build_ausr()
 	for o in ["qBtn", "aaBtn", "afBtn", "tsBtn", "rbBtn", "voxBtn", "musBtn"]:
 		hub._opt(o)
 	main.open_story(3)

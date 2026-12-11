@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00009
+- Turm: man rutscht nicht mehr durch die Wände – die Außenkante ist oberhalb des Erdgeschosses auf ganzer Höhe fest (vorher konnte man zwischen zwei Plattformen von der Treppe ins Freie laufen); über die Brüstung springen geht weiter bewusst mit Leertaste / A
+- Turm breiter (230 statt 170) mit breiterem Treppenhaus; Erdgeschoss mit Betonwänden und zwei Türen (Süden und Osten)
+- Notluken-Schlüssel gehört jetzt zur Ausrüstung: ab Stufe 1 hat man in jedem Raid einen dabei (Stufe 0 keinen); Kauf beim Händler entfällt; Anzeige in Ausrüstung und Stufentabelle. Seltene Kisten können weiterhin einen Schlüssel enthalten
+
 ## 1.00008
 - Treppen im Turm und in den mehrstöckigen Häusern neu aufgebaut: Wendetreppe mit zwei Laufspuren nebeneinander, jeder Lauf steigt in Gegenrichtung zum vorigen. Vorher lagen alle Läufe übereinander, man lief in die Unterseite der nächsten Treppe
 - Deckenlöcher nur noch über dem Lauf, der dort ankommt; Geländer am tiefen Ende und zur anderen Spur hin (oben offen zum Weitergehen), damit man nicht versehentlich ins Treppenloch stürzt
