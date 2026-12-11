@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00002
+- Neue Story „Projekt Prometheus“ in vier Akten und einem Epilog (8 Kapitel): AIONs Erhebung 2089, Tiefstadt zehn Jahre später, Maras Forscherteam und der Sender, die Ernter, AIONs Jagd, das Signal, der letzte Impuls und der Epilog mit AIONs Neustart, der den neuen Durchgang mit härteren Maschinen erklärt
+- Kapitel werden mit gesicherten Senderteilen frei (0, 0, 0, 1, 3, 5 Teile), Akt 4 und Epilog nach dem ersten Sieg; nach einem Sieg bleibt alles lesbar. Alle Kapitel einmal als „neu“ markiert
+- Läuferstufe hängt jetzt direkt an den erfolgreichen Raids (1, 2, 4, 6 – wie bisher), nicht mehr an den Kapiteln
+- Senderteile heißen wie im Entwurf: Energiekammer, Quanten-Synchronisator, Impulsverstärker, Feldstabilisator, Orbitalkoppler, Zentralmodul Prometheus
+- Intro-Zeilen, Sieg-Sequenz (Untertitel bis „AION-Kern 0,001 % aktiv“), Siegtext, Sender-Übersicht, Story-Reiter (zwei Spalten, Akt und Freischaltung) und Hilfe angepasst
+
 ## 1.00001
 - Neues Spielziel: In der Mitte jedes Gebiets liegt ein Senderteil (Antenne, Spule, Kondensatorbank, Frequenzmodul, Energiezelle, Steuerkern) auf einem leuchtenden Sockel mit Lichtsäule, bewacht von Drohnen (4 bis 9, ab Frostheim zusätzlich ein Geschützturm); auf der Minikarte und im Bild mit Entfernung markiert
 - Aufnehmen (1,5 s am Sockel): Fanfare, großes Banner, alle Wachen jagen den Läufer; Anzeige „◆ Senderteil“ in der Tasche

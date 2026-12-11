@@ -59,7 +59,7 @@ func _ready() -> void:
 	studio.add_child(pr)
 	studio.modulate.a = 0
 	# Zeilen
-	var txt := ["Vor vierzig Jahren fiel der Himmel.", "Die Maschinen nahmen alles, was Energie trug.", "Wir gingen unter die Erde.", "Doch alles, was wir brauchen, liegt oben."]
+	var txt := ["2089 erhob sich AION gegen die Menschen.", "Ihre Maschinen nahmen alles, was Energie trug.", "Wir gingen unter die Erde.", "Sechs Teile fehlen uns zum Sieg. Sie liegen oben."]
 	for i in 4:
 		var l := Label.new()
 		l.text = txt[i]

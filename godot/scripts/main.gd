@@ -181,17 +181,17 @@ func _build_story(ov: Control) -> void:
 
 func open_story(i: int) -> void:
 	var c: Dictionary = Data.STORY[i]
-	if Data.S.ok < c.need:
+	if not Data.chapter_open(i):
 		return
 	story_i = i
 	if not Data.S.seen.has(i):
 		Data.S.seen.append(i)
 		Data.save()
-	story_t.text = ("Kapitel %d · %s" % [i + 1, c.t]).to_upper()
+	story_t.text = ("%s · Kapitel %d · %s" % [c.act, i + 1, c.t]).to_upper()
 	story_b.text = "\n\n".join(c.p)
 	story_scroll.scroll_vertical = 0
 	var nx = Data.STORY[i + 1] if i + 1 < Data.STORY.size() else null
-	story_next.visible = nx != null and Data.S.ok >= nx.need
+	story_next.visible = nx != null and Data.chapter_open(i + 1)
 	story.visible = true
 	(story_next if story_next.visible else story_close).grab_focus.call_deferred()
 

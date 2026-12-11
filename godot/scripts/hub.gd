@@ -461,9 +461,9 @@ func _raid_tab() -> void:
 		_row(g, m.n if o else "Gesperrtes Gebiet", UI.pips(5, m.diff, Data.C_ACC, 8, 8), sub, [b], (m.d if o else "Wird frei, sobald das Senderteil im Gebiet davor gesichert ist."))
 	# Sender: Übersicht über gefundene und offene Teile
 	var n := Data.parts_found()
-	var sv := _card(cs[1], "Sender · %d von %d Teilen" % [n, Data.PARTS.size()])
+	var sv := _card(cs[1], "Sender Prometheus · %d von %d Teilen" % [n, Data.PARTS.size()])
 	var rk := Data.rank()
-	sv.get_parent().tooltip_text = "Mara baut in Tiefstadt einen Sender, der mit einem elektromagnetischen Impuls alle Maschinen abschaltet. In der Mitte jedes Gebiets liegt ein Teil, bewacht von Drohnen. Wer mit dem Teil fällt, verliert es wieder.\nSind alle Teile da, ist das Spiel gewonnen – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."
+	sv.get_parent().tooltip_text = "Projekt Prometheus: Mara und ihr Team bauen in Tiefstadt einen Sender, dessen elektromagnetischer Impuls AION und alle ihre Maschinen abschaltet. In der Mitte jedes Gebiets liegt ein Teil, bewacht von Drohnen. Wer mit dem Teil fällt, verliert es wieder.\nSind alle Teile da, ist das Spiel gewonnen – doch AION startet neu: Dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."
 	var ph := UI.hbox(12)
 	var sp := UI.pips(Data.PARTS.size(), n, Data.C_OK, 22, 8)
 	sp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -678,24 +678,17 @@ func _buy_key() -> void:
 # ---------- Reiter: Story ----------
 func _story_tab() -> void:
 	var S := Data.S
-	var v := _card(content, "Kapitel")
-	var nx = null
-	for c in Data.STORY:
-		if c.need > S.ok:
-			nx = c
-			break
-	var prog := "Stufe %d/%d · %d erfolgreiche Raids" % [Data.r_lvl(), Data.max_lvl(), S.ok]
-	prog += (" · nächstes Kapitel in %d Raids" % (nx.need - S.ok)) if nx else " · alles frei"
-	prog += "\nJedes Kapitel: +%d Leben, +%d Ausdauer" % [Data.LV_HP, Data.LV_ST]
+	var v := _card(content, "Projekt Prometheus · Kapitel")
+	var prog := "Die Kapitel folgen dem Sender: Mit jedem gesicherten Senderteil geht die Geschichte weiter.\nLäuferstufe %d/%d · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
 	v.get_parent().tooltip_text = prog
-	var g := _grid(v, 1)
+	var g := _grid(v, 2)
 	for i in Data.STORY.size():
 		var c: Dictionary = Data.STORY[i]
-		var open: bool = S.ok >= c.need
+		var open: bool = Data.chapter_open(i)
 		var nw: bool = open and not S.seen.has(i)
 		var b := _sbtn("Lesen" if open else "🔒", func(): open_story.emit(i), "Pri" if open else "", "ch%d" % i)
 		b.disabled = not open
-		var sub: String = _mute(Data.MAPS[mini(i, Data.MAPS.size() - 1)].n) if open else _mute("🔒 ab %d Raid%s" % [c.need, "s" if c.need > 1 else ""])
+		var sub: String = _mute(c.act) if open else _mute("%s · 🔒 %s" % [c.act, Data.chapter_lock(i)])
 		if nw:
 			sub = "[color=#3fd0b8]Neu[/color] · " + sub
 		_row(g, "%d · %s" % [i + 1, c.t if open else "???"], null, sub, [b], prog)
@@ -799,7 +792,7 @@ func _opt_tab() -> void:
 	a.add_child(vl)
 	var r := _card(cs[2], "Hilfe")
 	var rules := [
-		["Ziel", "In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen baut Mara den Sender: Sieg, dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
+		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
 		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
 		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht Schlüssel. Der Ruf lockt Ernter an."],
 		["Verstecken", "Geduckt im Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],

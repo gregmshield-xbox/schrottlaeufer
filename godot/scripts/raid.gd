@@ -2435,7 +2435,7 @@ func end(ok: bool, why := "") -> void:
 		S.log = S.log.slice(0, 40)
 		Data.new_round()
 		var rk := Data.rank()
-		txt = "Der Sender hat alle Maschinen abgeschaltet.\nDein Läufer erreicht Rang %d!\n\nEin neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die Maschinen sind jetzt angriffslustiger und richten %d %% mehr Schaden an." % [rk, rk * 10]
+		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDein Läufer erreicht Rang %d!\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Akt 4 und Epilog sind jetzt frei." % [rk, rk * 10]
 		mv = null
 		am = null
 		mouse_down = false
@@ -2471,11 +2471,14 @@ func end(ok: bool, why := "") -> void:
 	S.log.push_front({"at": int(Time.get_unix_time_from_system()), "map": M.n, "ok": ok, "why": "Entkommen" if ok else why, "exit": exit_l if exit_l != "" else null,
 		"t": roundi(t), "loot": {"s": P.s, "e": P.e, "k": P.k}, "v": value(), "kills": kills, "pk": pk, "heals": heals_used, "ws": ws})
 	S.log = S.log.slice(0, 40)
-	for i in Data.STORY.size():
-		var c: Dictionary = Data.STORY[i]
-		if c.need > ok_before and c.need <= S.ok:
-			txt += "\nNeu: Kapitel „%s“, Stufe %d!" % [c.t, Data.r_lvl()]
-			break
+	for k in Data.LVL_NEED:
+		if k > ok_before and k <= S.ok:
+			txt += "\nLäuferstufe %d erreicht: mehr Leben und Ausdauer!" % Data.r_lvl()
+	if ok and carry:
+		for i in Data.STORY.size():
+			var c: Dictionary = Data.STORY[i]
+			if not c.get("win", false) and int(c.get("parts", 0)) == Data.parts_found():
+				txt += "\nNeu in der Story: %s – „%s“" % [c.act, c.t]
 	if dl:
 		txt += "\nDrohne: +%d Schrott, +%d Elektronik" % [ds, de]
 	Data.save()
@@ -4956,7 +4959,7 @@ func start_emp() -> void:
 	skip.position = Vector2(vs.x * 0.02, vs.y * 0.03)
 	cl.add_child(skip)
 	emp_fx = {"cl": cl, "cap": cap, "big": big, "sub": sub, "c": c, "boom": false, "calm": false, "sun0": sun.light_color, "sune0": sun.light_energy}
-	cap.text = "TIEFSTADT · MARA SETZT DAS LETZTE TEIL EIN"
+	cap.text = "TIEFSTADT · PROJEKT PROMETHEUS IST KOMPLETT"
 	get_tree().create_timer(0.6).timeout.connect(func():
 		if is_instance_valid(self):
 			Sfx.play("emp_charge"))
@@ -5012,14 +5015,14 @@ func _emp_step(dt: float) -> void:
 	# Aufladen: Scheinwerfer der Maschinen flackern
 	if k < 4.2:
 		if k > 2.0:
-			cap.text = "DER SENDER LÄDT …"
+			cap.text = "AION HAT DEN ORT GEFUNDEN · MARA LEGT DEN HEBEL UM"
 			for e in en:
 				if e.hp > 0 and e.cone:
 					e.cone.visible = randf() < 0.6
 		shake = maxf(shake, k * 0.8)
 	elif not emp_fx.boom:
 		emp_fx.boom = true
-		cap.text = "DER IMPULS GEHT RAUS"
+		cap.text = "DER IMPULS LÄUFT UM DIE WELT"
 		_emp_boom()
 	if emp_fx.boom:
 		var e2 := k - 4.2
@@ -5056,7 +5059,7 @@ func _emp_step(dt: float) -> void:
 			var q := smoothstep(4.0, 8.0, e2)
 			sun.light_color = (emp_fx.sun0 as Color).lerp(Color("#ffd9a0"), q)
 			sun.light_energy = lerpf(emp_fx.sune0, maxf(emp_fx.sune0, 2.4), q)
-			cap.text = "STILLE"
+			cap.text = "ZUM ERSTEN MAL SEIT ZEHN JAHREN IST ES STILL"
 		if e2 > 5.0 and not emp_fx.calm:
 			emp_fx.calm = true
 			Sfx.play("fanfare")
@@ -5065,7 +5068,7 @@ func _emp_step(dt: float) -> void:
 		big.modulate.a = smoothstep(5.0, 6.2, e2)
 		sub.modulate.a = smoothstep(6.0, 7.2, e2)
 		if e2 > 6.5:
-			cap.text = "EIN NEUER DURCHGANG BEGINNT · DIE ERNTER WERDEN HÄRTER"
+			cap.text = "„AION-KERN 0,001 % AKTIV · NEUSTARTSEQUENZ VORBEREITET“"
 	if emp_t <= 0.0:
 		post.material.set_shader_parameter("flash", 0.0)
 		for e in en:

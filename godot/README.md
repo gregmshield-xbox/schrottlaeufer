@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00001** · ein Spiel von **Nebelwand**
+Version **1.00002** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -17,9 +17,13 @@ Beim ersten Öffnen braucht Godot ein paar Sekunden, um Bilder und Töne einzule
 2. **Projekt → Exportieren → Windows Desktop → Projekt exportieren**.
 3. Es entsteht `export/Schrottlaeufer.exe` – diese Datei startet das Spiel direkt, ohne Godot.
 
-## Spielziel
+## Spielziel und Story
 
-In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Erst wenn es über einen Ausgang nach Tiefstadt gebracht wurde, ist das Gebiet geschafft. Wer mit dem Teil fällt, verliert es wieder. Mit allen sechs Teilen baut Mara den Sender: Ein elektromagnetischer Impuls schaltet alle Maschinen ab (Zwischensequenz), das Spiel ist gewonnen. Der Läufer steigt einen Rang auf und alles beginnt von vorn – mit jedem Rang richten die Maschinen 10 % mehr Schaden an und sind angriffslustiger.
+2089 erhebt sich die künstliche Intelligenz AION gegen die Menschen. Zehn Jahre später leben die Überlebenden in Tiefstadt unter der Erde. Mara Voss und ihr Team bauen dort den Sender **Prometheus**, dessen elektromagnetischer Impuls AION und alle ihre Maschinen abschalten kann. Ihm fehlen sechs Teile: Energiekammer, Quanten-Synchronisator, Impulsverstärker, Feldstabilisator, Orbitalkoppler und Zentralmodul.
+
+In der Mitte jedes Gebiets liegt eines davon, bewacht von Drohnen. Erst wenn es über einen Ausgang nach Tiefstadt gebracht wurde, ist das Gebiet geschafft. Wer mit dem Teil fällt, verliert es wieder. Mit allen sechs Teilen zündet Mara den Sender (Zwischensequenz), das Spiel ist gewonnen – doch ein Rest von AION startet neu. Der Läufer steigt einen Rang auf und alles beginnt von vorn; mit jedem Rang richten die Maschinen 10 % mehr Schaden an und sind angriffslustiger.
+
+Die Story hat vier Akte und einen Epilog (8 Kapitel). Sie wird mit den gesicherten Senderteilen freigeschaltet, Akt 4 und der Epilog nach dem ersten Sieg. Die Läuferstufe steigt unabhängig davon mit erfolgreichen Raids.
 
 ## Was drin ist
 
