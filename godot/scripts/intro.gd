@@ -19,8 +19,7 @@ var vi: Label
 var shaft: TextureRect
 var drones: Array = []
 var _impact_done := false
-var title_l: Label
-var emb: Control
+var title_t: TextureRect
 var bg_a := 0.55
 
 const LINE_T := [[3.9, 2.8], [6.8, 2.8], [9.7, 2.6], [12.3, 2.4]]
@@ -93,22 +92,8 @@ func _ready() -> void:
 		drones.append(c)
 	# Titel
 	logo = _center_box(18)
-	var lb := UI.hbox(22)
-	lb.alignment = BoxContainer.ALIGNMENT_CENTER
-	emb = UI.emblem(130)
-	lb.add_child(emb)
-	var lt := UI.vbox(2)
-	lt.alignment = BoxContainer.ALIGNMENT_CENTER
-	title_l = UI.lbl("SCHROTTLÄUFER", "H1")
-	title_l.add_theme_font_override("font", UI.title_font(5))
-	title_l.add_theme_font_size_override("font_size", 96)
-	title_l.add_theme_color_override("font_shadow_color", Color(0.91, 0.64, 0.23, 0.3))
-	title_l.add_theme_constant_override("shadow_outline_size", 14)
-	title_l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	lt.add_child(title_l)
-	lt.add_child(UI.lbl("TIEFSTADT · OBERFLÄCHE · RÜCKKEHR", "Sub"))
-	lb.add_child(lt)
-	logo.add_child(lb)
+	title_t = UI.logo(200)
+	logo.add_child(title_t)
 	var tag := UI.lbl("„Was du oben findest, gehört dir erst, wenn du unten bist.“", "")
 	tag.add_theme_color_override("font_color", Data.C_MUTE)
 	tag.add_theme_font_size_override("font_size", 17)
@@ -196,10 +181,9 @@ func _process(dt: float) -> void:
 	var s := size
 	queue_redraw()
 	vi.position = Vector2(18, s.y - 34)
-	# Titel immer einzeilig: Schriftgröße an die Breite anpassen
-	var fs := clampf((s.x * 0.86 - 170.0) / 7.2, 40.0, 92.0)
-	title_l.add_theme_font_size_override("font_size", int(fs))
-	emb.custom_minimum_size = Vector2.ONE * clampf(fs * 1.4, 64.0, 130.0)
+	# Logo an die Breite anpassen
+	var lw := minf(s.x * 0.82, 640.0)
+	title_t.custom_minimum_size = Vector2(lw, lw * 380.0 / 1100.0)
 	var tgt := 0.5
 	if playing:
 		tgt = 0.9 if t < 14.2 else 0.45

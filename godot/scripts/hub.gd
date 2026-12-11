@@ -71,31 +71,10 @@ func _build() -> void:
 	# Kopf: eine schlanke Zeile (Emblem, Titel, Lager, Läuferstufe)
 	var hd := UI.hbox(10)
 	col.add_child(hd)
-	hd.add_child(UI.emblem(44))
-	var tv := UI.vbox(-2)
-	# Titel zweifarbig: SCHROTT hell, LÄUFER bernstein
-	var th := UI.hbox(0)
-	for part in [["SCHROTT", Data.C_INK], ["LÄUFER", Data.C_ACC]]:
-		var tl := UI.lbl(part[0], "H2")
-		tl.add_theme_font_override("font", UI.title_font(2))
-		tl.add_theme_font_size_override("font_size", 30)
-		tl.add_theme_color_override("font_color", part[1])
-		tl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-		tl.add_theme_constant_override("shadow_offset_y", 2)
-		th.add_child(tl)
-		if head_title == null:
-			head_title = tl
-	tv.add_child(th)
-	var sh := UI.hbox(8)
-	var tsub := UI.lbl("TIEFSTADT", "Sub")
-	tsub.add_theme_font_override("font", UI.title_font(6, false))
-	tsub.add_theme_font_size_override("font_size", 12)
-	sh.add_child(tsub)
+	hd.add_child(UI.logo(52))
 	meta_l = UI.lbl("", "Note")
-	meta_l.add_theme_font_size_override("font_size", 10)
-	sh.add_child(meta_l)
-	tv.add_child(sh)
-	hd.add_child(tv)
+	meta_l.visible = false
+	hd.add_child(meta_l)
 	var spc := Control.new()
 	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hd.add_child(spc)
@@ -145,15 +124,22 @@ func _build() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	# Hinweisleiste unten: feste Stelle, verdeckt nie einen Text
 	tipbox = PanelContainer.new()
 	tipbox.theme_type_variation = "TooltipPanel"
-	tipbox.top_level = true
 	tipbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tipbox.visible = false
+	tipbox.custom_minimum_size.y = 24
+	tipbox.add_theme_stylebox_override("panel", UI.box(Color("#14110ee0"), Data.C_LINE, 1, 3, 5))
 	tiplbl = Label.new()
 	tiplbl.theme_type_variation = "TooltipLabel"
+	tiplbl.add_theme_font_size_override("font_size", 11)
+	tiplbl.max_lines_visible = 1
+	tiplbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tiplbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tiplbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tipbox.add_child(tiplbl)
-	add_child(tipbox)
+	col.add_child(tipbox)
+	_tip_set("")
 	startbar = UI.btn("RAID STARTEN", func(): start_raid.emit(), "Go", "go")
 	startbar.custom_minimum_size.y = 46
 	col.add_child(startbar)
@@ -209,44 +195,36 @@ func _tips(dt: float) -> void:
 				break
 			n = n.get_parent()
 	# gleicher Hinweis wie eben (auch wenn das Menü neu aufgebaut wurde): Zeit läuft weiter
-	var key := tt
 	if owner_n == null:
-		tipbox.visible = false
 		_tip_for = null
 		_tip_key = ""
+		_tip_set("")
 		return
-	if key != _tip_key:
-		_tip_key = key
+	if tt != _tip_key:
+		_tip_key = tt
 		_tip_t = 0.0
 		_tip_shown = 0.0
-		tipbox.visible = false
+		_tip_set("")
 	_tip_for = src
 	_tip_t += dt
-	if tipbox.visible:
-		_tip_shown += dt
-		if _tip_shown >= TIP_SHOW:
-			tipbox.visible = false
+	if _tip_t < TIP_DELAY:
 		return
-	if _tip_t < TIP_DELAY or _tip_shown >= TIP_SHOW:
+	_tip_shown += dt
+	_tip_set(tt if _tip_shown < TIP_SHOW else "")
+
+const TIP_IDLE := "Zeige mit der Maus auf einen Eintrag, dann erscheint hier ein Hinweis."
+var _tip_now := "-"
+
+func _tip_set(t: String) -> void:
+	if t == _tip_now:
 		return
-	tiplbl.text = tt
-	tipbox.reset_size()
-	var vs := get_viewport_rect().size
-	var ps := tipbox.get_combined_minimum_size()
-	var pos: Vector2
-	if Sfx.pad_on:
-		var r := src.get_global_rect()
-		pos = Vector2(r.position.x, r.end.y + 6)
-		if pos.y + ps.y > vs.y - 4:
-			pos.y = r.position.y - ps.y - 6
+	_tip_now = t
+	if t == "":
+		tiplbl.text = TIP_IDLE if not Sfx.pad_on else "Wähle einen Eintrag aus, dann erscheint hier ein Hinweis."
+		tiplbl.add_theme_color_override("font_color", Color(Data.C_MUTE, 0.7))
 	else:
-		pos = get_global_mouse_position() + Vector2(14, 18)
-		if pos.y + ps.y > vs.y - 4:
-			pos.y = get_global_mouse_position().y - ps.y - 8
-	pos.x = clampf(pos.x, 4, vs.x - ps.x - 4)
-	tipbox.position = pos
-	tipbox.visible = true
-	_tip_shown = 0.0
+		tiplbl.text = t.replace("\n\n", "\n").replace("\n", "  ·  ")
+		tiplbl.add_theme_color_override("font_color", Data.C_INK)
 
 ## eingebaute Tooltips abschalten, Text als eigenen Hinweis merken
 func _take_tips(n: Node) -> void:

@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 1.00013
+- Neues Logo (Sechseck-Emblem mit Stadtsilhouette, Schriftzug SCHROTTLÄUFER · TIEFSTADT) im Menükopf und im Intro; das Emblem allein auf dem Startschirm
+- Hinweise (Tooltips) erscheinen jetzt in einer festen Hinweisleiste unten im Menü statt neben der Maus – sie verdecken keine Texte mehr
+
 ## 1.00012
 - Credits haben jetzt einen Zweck: Beim Händler in der Werkstatt kauft man damit Material (5 Schrott für 15, 2 Elektronik für 16, 1 Glutkern für 20 Credits)
 - Händler übersichtlicher: oben „Tauschen 3 : 1“ in zwei Spalten, darunter „Kaufen“ mit dem aktuellen Credit-Stand

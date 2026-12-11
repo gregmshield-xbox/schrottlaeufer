@@ -290,10 +290,20 @@ static func title_font(spacing := 2, bold := true) -> FontVariation:
 
 static func emblem(size: float) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://assets/textures/emblem.svg")
+	t.texture = load("res://assets/textures/emblem.png")
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(size, size)
+	return t
+
+## Schriftzug-Logo (Emblem + SCHROTTLÄUFER + TIEFSTADT), Höhe in Pixeln
+static func logo(h: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/textures/logo.png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(h * 1100.0 / 380.0, h)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 
 ## Farbiger Text mit BBCode
