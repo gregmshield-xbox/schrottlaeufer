@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00005
+- Zwischensequenzen (Sieg und Atombombe): Schrift wie „TIEFSTADT“ im Menü (Barlow Condensed, gesperrt) statt der Schablonenschrift; Untertitel in Bernstein und etwas größer, besser lesbar
+
 ## 1.00004
 - Story-Text etwas kleiner und mit Abstand zum rechten Rand (nichts wird mehr abgeschnitten)
 - Testpaket: liegt `testpaket.json` im Projektordner oder neben der exe, bekommt der Läufer einmalig alle Ausbaustufen (Werkstatt 5, Ausrüstung 5, alle Waffen, Material, Läuferstufe 5) und 5 Senderteile; die Datei wird danach gelöscht

@@ -4579,7 +4579,7 @@ func start_nuke() -> void:
 	var cap := Label.new()
 	cap.text = "DIE ZEIT IST UM"
 	cap.theme = UI.theme
-	cap.theme_type_variation = "H1"
+	cap.add_theme_font_override("font", _cine_font(3))
 	cap.add_theme_font_size_override("font_size", int(vs.y * 0.045))
 	cap.add_theme_color_override("font_color", Color("#ff4a3a"))
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4889,6 +4889,13 @@ func take_part() -> void:
 ## ---------- Sieg: der Sender schickt den Impuls ----------
 ## Mara zündet in Tiefstadt den Sender. Eine blaue Welle läuft aus der Kartenmitte über das Gebiet,
 ## jede Maschine, die sie erreicht, fällt aus. Danach wird es hell und still.
+## Schrift der Zwischensequenzen: dieselbe wie „TIEFSTADT“ im Menü (Barlow Condensed), gesperrt
+func _cine_font(spacing: int, bold := false) -> Font:
+	var f := FontVariation.new()
+	f.base_font = UI.f_bar_x if bold else UI.f_bar_b
+	f.spacing_glyph = spacing
+	return f
+
 func start_emp() -> void:
 	emp_t = EMP_T
 	mv = null
@@ -4917,9 +4924,9 @@ func start_emp() -> void:
 		cl.add_child(bar)
 	var cap := Label.new()
 	cap.theme = UI.theme
-	cap.theme_type_variation = "H1"
-	cap.add_theme_font_size_override("font_size", int(vs.y * 0.036))
-	cap.add_theme_color_override("font_color", Color("#bdf1ff"))
+	cap.add_theme_font_override("font", _cine_font(3))
+	cap.add_theme_font_size_override("font_size", int(vs.y * 0.04))
+	cap.add_theme_color_override("font_color", Color("#e8a33a"))
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cap.size = Vector2(vs.x, vs.y * 0.11)
@@ -4927,7 +4934,7 @@ func start_emp() -> void:
 	cl.add_child(cap)
 	var big := Label.new()
 	big.theme = UI.theme
-	big.theme_type_variation = "H1"
+	big.add_theme_font_override("font", _cine_font(6, true))
 	big.add_theme_font_size_override("font_size", int(vs.y * 0.075))
 	big.add_theme_color_override("font_color", Color("#f2c46b"))
 	big.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -4940,7 +4947,8 @@ func start_emp() -> void:
 	cl.add_child(big)
 	var sub := Label.new()
 	sub.theme = UI.theme
-	sub.add_theme_font_size_override("font_size", int(vs.y * 0.03))
+	sub.add_theme_font_override("font", _cine_font(2))
+	sub.add_theme_font_size_override("font_size", int(vs.y * 0.034))
 	sub.add_theme_color_override("font_color", Color("#efe8da"))
 	sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	sub.add_theme_constant_override("shadow_outline_size", 8)

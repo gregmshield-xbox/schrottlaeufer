@@ -22,7 +22,7 @@ func _ready() -> void:
 	r.carry = true
 	r.pm.visible = false
 	r.start_emp()
-	var marks := {3.0: "emp0", 5.2: "emp1", 6.6: "emp2", 11.5: "emp3"}
+	var marks := {3.0: "emp0", 11.5: "emp3"}
 	var k := 0.0
 	while k < 12.0:
 		await get_tree().process_frame
