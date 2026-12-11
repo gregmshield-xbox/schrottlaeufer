@@ -192,6 +192,10 @@ func _process(_dt: float) -> void:
 		prompt.visible = true
 		p_txt.text = "Senderteil aufnehmen …"
 		p_bar.size.x = 340 * minf(1.0, raid.part_prog / 1.5)
+	elif raid.win_near >= 0 and raid.vault_t <= 0.0:
+		prompt.visible = true
+		p_txt.text = "Durchs Fenster springen: %s" % ("A" if Sfx.pad_on else "Leertaste")
+		p_bar.size.x = 0
 	elif raid.hyp(raid.gen.x - p.x, raid.gen.y - p.y) < 60 and not raid.strom().on:
 		prompt.visible = true
 		p_txt.text = "Generator startet …"

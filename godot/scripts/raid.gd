@@ -623,6 +623,13 @@ func _hits_house(x: float, y: float, w: float, h: float, gap: float) -> bool:
 var hbld: Array = []
 ## Bahnhofshalle {x, z, len, wid, mesh}
 var station := {}
+## Fenster zum Durchspringen: Mitte in der Wand, Normale (nach außen), Richtung entlang der Wand
+var wins := []
+var win_near := -1
+var vault_t := 0.0
+var vault_a := Vector2.ZERO
+var vault_b := Vector2.ZERO
+const VAULT_T := 0.5
 
 ## Gebäude anlegen: massiv (alte Art), begehbares Haus oder Bunker.
 func _add_building(w: Wall, B: Dictionary) -> void:
@@ -636,18 +643,30 @@ func _add_building(w: Wall, B: Dictionary) -> void:
 	if kind == "solid":
 		walls.append(w)
 		return
-	# Eingänge: 1-2 Seiten, mittig in der Wand
+	# Eingänge: immer zwei, möglichst an zwei verschiedenen Seiten
 	var doors := []
 	var sides := [0, 1, 2, 3]
 	sides.shuffle()
-	for k in (2 if randf() < 0.55 else 1):
-		var sd: int = sides[k]
+	for sd in sides:
+		if doors.size() >= 2:
+			break
 		var L: float = w.w if sd % 2 == 0 else w.h
 		if L < Ruins.DWB + 90.0:
 			continue
 		doors.append([sd, rnd(Ruins.DWB / 2 + 40.0, L - Ruins.DWB / 2 - 40.0)])
 	if doors.is_empty():
 		doors.append([0, w.w / 2])
+	if doors.size() < 2:
+		# nur eine Seite lang genug: zweite Tür auf derselben Seite oder mittig gegenüber
+		var sd0: int = doors[0][0]
+		var L0: float = w.w if sd0 % 2 == 0 else w.h
+		if L0 >= 2.0 * Ruins.DWB + 120.0:
+			doors[0][1] = rnd(Ruins.DWB / 2 + 30.0, L0 / 2 - Ruins.DWB / 2 - 20.0)
+			doors.append([sd0, rnd(L0 / 2 + Ruins.DWB / 2 + 20.0, L0 - Ruins.DWB / 2 - 30.0)])
+		else:
+			var so := (sd0 + 2) % 4
+			var Lo: float = w.w if so % 2 == 0 else w.h
+			doors.append([so, Lo / 2])
 	var r := Ruins.new()
 	var mesh: ArrayMesh
 	var th := Ruins.TH
@@ -659,6 +678,12 @@ func _add_building(w: Wall, B: Dictionary) -> void:
 		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"hollow": true, "doors": doors, "snow": M.get("biome", "") == "snow"})
 	_house_walls(w, r.door_spans, th, r.ceil_y)
 	hbld.append([w, r, mesh, kind, th])
+	# Fenster im Erdgeschoss: man kann hindurchspringen
+	for wp in r.win_pts:
+		var c3: Vector3 = wp[0]
+		var n3: Vector3 = wp[1]
+		var u3: Vector3 = wp[2]
+		wins.append({"c": Vector2(c3.x, c3.z) - Vector2(n3.x, n3.z) * th * 0.5, "n": Vector2(n3.x, n3.z), "u": Vector2(u3.x, u3.z)})
 
 ## Kollision eines begehbaren Hauses: vier Wände mit Eingängen, Sturz über
 ## den Eingängen, Decke über dem Erdgeschoss.
@@ -742,6 +767,23 @@ func _furnish(hb: Array) -> void:
 			fw.part = true
 			fw.x = q.x - 14; fw.y = q.y - 14; fw.w = 28; fw.h = 28; fw.hgt = 24
 			walls.append(fw)
+
+## Nächstes Fenster, durch das der Läufer springen kann (direkt davor oder dahinter)
+func _find_window() -> int:
+	var best := -1
+	var bd := 1e9
+	var q := Vector2(p.x, p.y)
+	for i in wins.size():
+		var wn: Dictionary = wins[i]
+		var d: Vector2 = q - wn.c
+		if absf(d.x) > 60.0 or absf(d.y) > 60.0:
+			continue
+		var along := absf(d.dot(wn.u))
+		var across := absf(d.dot(wn.n))
+		if along < Ruins.WW / 2 + 6.0 and across < 34.0 and across < bd:
+			bd = across
+			best = i
+	return best
 
 func _near_door(hb: Array, q: Vector2, d: float) -> bool:
 	var w: Wall = hb[0]
@@ -1361,7 +1403,7 @@ func rig_c() -> Dictionary:
 	var d := 14.0
 	while d <= mb:
 		if blocked(pv.x - dir.x * d, pv.z - dir.z * d, pv.y - dir.y * d, 8):
-			bd = maxf(30.0, d - 10)
+			bd = maxf(14.0, d - 10)
 			break
 		d += 7
 	return {"dir": dir, "pv": pv, "cam": Vector3(pv.x - dir.x * bd, maxf(8.0, pv.y - dir.y * bd), pv.z - dir.z * bd)}
@@ -1721,13 +1763,42 @@ func step(dt: float) -> void:
 	scan_cd = maxf(0.0, scan_cd - dt)
 	var want_jump := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pad_jump") or t_jump
 	t_jump = false
-	if want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6:
+	# Fenster in der Nähe? Dann springt man hindurch statt hoch
+	var vaulting := vault_t > 0.0
+	win_near = -1 if vaulting else _find_window()
+	if vaulting:
+		vault_t -= dt
+		var k := clampf(1.0 - vault_t / VAULT_T, 0.0, 1.0)
+		var e := k * k * (3.0 - 2.0 * k)
+		p.x = lerpf(vault_a.x, vault_b.x, e)
+		p.y = lerpf(vault_a.y, vault_b.y, e)
+		jz = sin(k * PI) * 46.0
+		jv = 0.0
+		if vault_t <= 0.0:
+			jz = 0.0
+			jump_cd = 0.2
+			Sfx.play("swap")
+			Sfx.rumble(0.3, 0.15, 90)
+			noise_at(120.0)
+	elif want_jump and win_near >= 0 and jz <= 0.0 and heal_t <= 0 and sta >= 8:
+		var wn: Dictionary = wins[win_near]
+		var side := signf((Vector2(p.x, p.y) - wn.c).dot(wn.n))
+		var off := clampf((Vector2(p.x, p.y) - wn.c).dot(wn.u), -6.0, 6.0)
+		vault_a = Vector2(p.x, p.y)
+		vault_b = wn.c + wn.u * off - wn.n * side * 48.0
+		vault_t = VAULT_T
+		p.crouch = false
+		sta -= 8
+		sta_d = 0.6
+		Sfx.play("mech_bolt", 0.6, 0.8)
+		vaulting = true
+	elif want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6:
 		jv = JUMP_V
 		p.crouch = false
 		sta -= 6
 		sta_d = 0.6
 		Sfx.play("swap")
-	if jz > 0.0 or jv > 0.0:
+	if not vaulting and (jz > 0.0 or jv > 0.0):
 		jv -= GRAV * dt
 		jz += jv * dt
 		if jz <= 0.0:
@@ -1743,9 +1814,10 @@ func step(dt: float) -> void:
 			step_t = 0.3
 			Sfx.rumble(0.08, 0.12, 40)
 	var spd := p.spd * (1 - 0.45 * ads) * (0.6 if heal_t > 0 else 1.0) * (0.55 if p.crouch else 1.0) * (1.6 if sprint else 1.0)
-	p.x += (-ca * iy - sa * ix) * spd * dt
-	p.y += (-sa * iy + ca * ix) * spd * dt
-	push_o(p, 15)
+	if not vaulting:
+		p.x += (-ca * iy - sa * ix) * spd * dt
+		p.y += (-sa * iy + ca * ix) * spd * dt
+		push_o(p, 15)
 	if heal_t > 0:
 		heal_t -= dt
 		p.hp = minf(p.mx, p.hp + 40 * dt)

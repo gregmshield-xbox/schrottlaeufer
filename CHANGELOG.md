@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00006
+- Begehbare Häuser und Bunker haben immer zwei Eingänge (möglichst an zwei Seiten, sonst zwei an einer langen Seite oder gegenüber)
+- Durch die Fenster im Erdgeschoss kann man springen: davor stehen und Leertaste / A drücken (Hinweis erscheint), der Läufer setzt in einer halben Sekunde über die Brüstung (kostet etwas Ausdauer, Landung ist hörbar); diese Fenster sind dafür frei von Brettern und Fensterkreuzen
+- Kamera rückt an Wänden näher heran (mindestens 14 statt 30), damit sie in engen Räumen nicht hinter der Mauer landet
+
 ## 1.00005
 - Zwischensequenzen (Sieg und Atombombe): Schrift wie „TIEFSTADT“ im Menü (Barlow Condensed, gesperrt) statt der Schablonenschrift; Untertitel in Bernstein und etwas größer, besser lesbar
 

@@ -36,6 +36,7 @@ var extra_rubble := []   # Schutthaufen (lokale Positionen)
 var hollow := false      # begehbares Erdgeschoss
 var ceil_y := -1.0       # Höhe der Decke über dem Erdgeschoss (-1 = offen, kein Dach)
 var door_spans := []     # je Seite: Liste [s0, s1] der Eingänge
+var win_pts := []        # Fenster im Erdgeschoss begehbarer Häuser: [Mitte außen, Normale, Richtung]
 var snow := false
 var c_top := Color(0.6, 0.57, 0.52, 0.0)
 var c_ceil := Color(0.24, 0.22, 0.2, 0.0)
@@ -49,6 +50,7 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	hollow = opts.get("hollow", false)
 	snow = opts.get("snow", false)
 	door_spans = [[], [], [], []]
+	win_pts = []
 	for d in opts.get("doors", []):
 		door_spans[d[0]].append([d[1] - DWB / 2, d[1] + DWB / 2])
 	if snow:
@@ -214,6 +216,8 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 			continue
 		var notch: bool = op[3] > mt - 0.3 * M
 		kept.append([op[0], op[1], op[2], op[3], op[4], notch])
+		if hollow and op[4] == 0 and op[2] < FH and not notch:
+			win_pts.append([o + u * ((op[0] + op[1]) / 2.0), n, u])
 	# Bruchstellen entlang der Fassade
 	var cuts := [0.0, L]
 	for seg in pr:
@@ -324,6 +328,8 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 			if op[4] == 0:
 				_ledge(o, u, n, s0 - 3, s1 + 3, y0 - 0.08 * M, 0.08 * M, 0.12 * M)
 			var r := randf()
+			if hollow and op[4] == 0 and y0 < FH:
+				r = 1.0   # Erdgeschossfenster begehbarer Häuser bleiben frei: man springt hindurch
 			if op[4] == 0 and y0 < FH and r < 0.25:
 				# vernagelte Bretter im Erdgeschoss
 				var yy := y0 + 5

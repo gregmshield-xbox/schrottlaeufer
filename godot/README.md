@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00005** · ein Spiel von **Nebelwand**
+Version **1.00006** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
