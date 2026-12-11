@@ -277,6 +277,7 @@ func refresh(keep_focus := true) -> void:
 	for k in Data.MAT:
 		_mini_chip(stash, str(S.mat[k]), Data.MN[k])
 	_mini_chip(stash, str(S.cr), "Credits")
+	stash.get_child(stash.get_child_count() - 1).tooltip_text = "Credits bekommst du für die Beute, die du aus einem Raid rausbringst.\nAusgeben kannst du sie beim Händler in der Werkstatt."
 	meta_l.visible = false
 	(lvl_big.get_parent().get_parent() as Control).tooltip_text = "%d Leben · %d Ausdauer\n%s" % [hp, st, ("%d von %d Raids überlebt" % [S.ok, S.raids]) if S.raids else "Noch kein Raid gelaufen"]
 	for c in tabs_box.get_children():
@@ -560,9 +561,10 @@ func _werk_tab() -> void:
 			btns.append(bb)
 		_row(v, u.n, UI.pips(Data.MAX, l, Data.C_ACC, 10, 5), _mute("Maximal") if mx else _cost_txt(c), btns, u.d)
 	var h := _card(cs[1], "Händler")
-	h.get_parent().tooltip_text = "Tausch 3 : 1"
-	var g := _grid(h, 1)
-	g.add_theme_constant_override("v_separation", 8)
+	h.get_parent().tooltip_text = "Tauschen 3 : 1 oder Material mit Credits kaufen.\nCredits bekommst du für die Beute, die du aus einem Raid rausbringst."
+	h.add_child(_sub("Tauschen · 3 : 1"))
+	var g := _grid(h, 2)
+	g.add_theme_constant_override("v_separation", 6)
 	g.add_theme_constant_override("h_separation", 8)
 	for pr in [["s", "e"], ["s", "k"], ["e", "s"], ["e", "k"], ["k", "s"], ["k", "e"]]:
 		var b := _sbtn("3 %s → 1 %s" % [Data.MN[pr[0]], Data.MN[pr[1]]], _trade.bind(pr[0], pr[1]), "", "t" + pr[0] + pr[1])
@@ -570,6 +572,30 @@ func _werk_tab() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = "Tausch 3 : 1"
 		g.add_child(b)
+	h.add_child(_sub("Kaufen · du hast %d Credits" % S.cr))
+	var g2 := _grid(h, 1)
+	g2.add_theme_constant_override("v_separation", 6)
+	for k in Data.MAT:
+		var o: Dictionary = Data.BUY[k]
+		var b := _sbtn("%d %s kaufen · %d Credits" % [o.n, Data.MN[k], o.cr], _buy.bind(k), "", "buy" + k)
+		b.disabled = S.cr < o.cr
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "Credits bekommst du für die Beute, die du aus einem Raid rausbringst."
+		g2.add_child(b)
+
+func _sub(t: String) -> Label:
+	var l := UI.lbl(t, "H3")
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", Data.C_MUTE)
+	return l
+
+func _buy(k: String) -> void:
+	var o: Dictionary = Data.BUY[k]
+	if Data.S.cr >= o.cr:
+		Data.S.cr -= o.cr
+		Data.S.mat[k] += o.n
+		Sfx.play("loot")
+	_act()
 
 func _waff_tab() -> void:
 	var S := Data.S

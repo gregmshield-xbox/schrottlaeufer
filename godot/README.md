@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00011** · ein Spiel von **Nebelwand**
+Version **1.00012** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -34,7 +34,7 @@ Ab Frostheim gibt es mehrstöckige Häuser mit Treppen, und in jedem Gebiet steh
 Alles aus der Web-Fassung 0.90006:
 
 - Intro mit Nebelwand-Logo, Erzählzeilen, Drohnen, Lichtschacht und Titel
-- Basis mit Raid-Auswahl, Werkstatt (Werkbank, Waffen, Händler, Notluken-Schlüssel), Story, Raid-Protokoll und Einstellungen
+- Basis mit Raid-Auswahl, Werkstatt (Werkbank, Waffen, Händler mit Tausch und Kauf gegen Credits, Notluken-Schlüssel), Story, Raid-Protokoll und Einstellungen
 - Sechs Gebiete mit eigener Tageszeit, Nebel und Himmel
 - Ernter (Drohnen und Wächter) mit Sichtkegel, Schleichen, Büsche, Lärm, Verstärkung
 - Andere Läufer, freundlich oder feindlich, mit Sprachausgabe

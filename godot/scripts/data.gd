@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00011"
+const VERSION := "1.00012"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -168,6 +168,9 @@ func _ready() -> void:
 
 static func hexcol(h: int) -> Color:
 	return Color.hex((h << 8) | 0xff)
+
+## Händler: Material gegen Credits
+const BUY := {"s": {"n": 5, "cr": 15}, "e": {"n": 2, "cr": 16}, "k": {"n": 1, "cr": 20}}
 
 func cost(l: int) -> Dictionary:
 	return {"s": 12 + l * 10, "e": 3 + l * 5, "k": l * 3}

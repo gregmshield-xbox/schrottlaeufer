@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00012
+- Credits haben jetzt einen Zweck: Beim Händler in der Werkstatt kauft man damit Material (5 Schrott für 15, 2 Elektronik für 16, 1 Glutkern für 20 Credits)
+- Händler übersichtlicher: oben „Tauschen 3 : 1“ in zwei Spalten, darunter „Kaufen“ mit dem aktuellen Credit-Stand
+- Hinweis an der Credit-Anzeige: woher Credits kommen und wo man sie ausgibt
+
 ## 1.00011
 - Neues Logo: Zahnrad in Bernstein mit dunkler Scheibe, Doppelpfeil nach oben (der Weg aus Tiefstadt an die Oberfläche) und leuchtendem Glutkern; erscheint im Menü (etwas größer) und im Intro
 - Titel „SCHROTTLÄUFER“ in der Schrift der Kartentitel (Barlow Condensed, wie „Einsatzgebiet“) statt der Schablonenschrift; im Menü zweifarbig (SCHROTT hell, LÄUFER bernstein), „TIEFSTADT“ gesperrt darunter; Intro-Titel ebenso
