@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00010
+- Raid-Reiter: Sender-Übersicht rechts mit kleinerer Schrift und kompakteren Zeilen; die Rang-Zeile passt jetzt in eine Zeile
+
 ## 1.00009
 - Turm: man rutscht nicht mehr durch die Wände – die Außenkante ist oberhalb des Erdgeschosses auf ganzer Höhe fest (vorher konnte man zwischen zwei Plattformen von der Treppe ins Freie laufen); über die Brüstung springen geht weiter bewusst mit Leertaste / A
 - Turm breiter (230 statt 170) mit breiterem Treppenhaus; Erdgeschoss mit Betonwänden und zwei Türen (Süden und Osten)

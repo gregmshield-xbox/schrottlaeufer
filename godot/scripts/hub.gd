@@ -398,6 +398,16 @@ func _row(parent: Control, title: String, extra: Control, sub: String, btns: Arr
 	parent.add_child(hb)
 	return hb
 
+## kompaktere Zeile (kleinere Schrift), z. B. für die Sender-Übersicht
+func _small_row(hb: HBoxContainer) -> void:
+	hb.custom_minimum_size.y = 32
+	for l in hb.find_children("*", "Label", true, false):
+		if (l as Label).text.length() > 1:
+			l.add_theme_font_size_override("font_size", 13)
+	for r in hb.find_children("*", "RichTextLabel", true, false):
+		r.add_theme_font_size_override("normal_font_size", 10)
+		r.add_theme_font_size_override("bold_font_size", 10)
+
 func _mute(t: String) -> String:
 	return "[color=#a89f8c]%s[/color]" % t
 
@@ -499,10 +509,10 @@ func _raid_tab() -> void:
 		else:
 			st = _mute("noch offen")
 		var ic := UI.lbl("◆" if Data.part_done(i) else "◇", "Big")
-		ic.add_theme_font_size_override("font_size", 18)
+		ic.add_theme_font_size_override("font_size", 14)
 		ic.add_theme_color_override("font_color", Data.C_OK if Data.part_done(i) else (Data.C_S3 if i == cur else Data.C_MUTE))
-		_row(sg, pt.n, ic, st, [], pt.d)
-	var rl := UI.rich("[color=#a89f8c]Rang [/color][b][color=#e8a33a]%d[/color][/b]%s" % [rk, ("[color=#a89f8c] · Maschinen +%d %% Schaden, angriffslustiger[/color]" % (rk * 10)) if rk > 0 else "[color=#a89f8c] · gewinne, um aufzusteigen[/color]"], 13)
+		_small_row(_row(sg, pt.n, ic, st, [], pt.d))
+	var rl := UI.rich("[color=#a89f8c]Rang [/color][b][color=#e8a33a]%d[/color][/b]%s" % [rk, ("[color=#a89f8c] · Maschinen +%d %% Schaden, angriffslustiger[/color]" % (rk * 10)) if rk > 0 else "[color=#a89f8c] · gewinne, um aufzusteigen[/color]"], 11)
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ph.add_child(rl)
 
