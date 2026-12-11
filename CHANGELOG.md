@@ -1,5 +1,15 @@
 # Versionsverlauf
 
+## 1.00001
+- Neues Spielziel: In der Mitte jedes Gebiets liegt ein Senderteil (Antenne, Spule, Kondensatorbank, Frequenzmodul, Energiezelle, Steuerkern) auf einem leuchtenden Sockel mit Lichtsäule, bewacht von Drohnen (4 bis 9, ab Frostheim zusätzlich ein Geschützturm); auf der Minikarte und im Bild mit Entfernung markiert
+- Aufnehmen (1,5 s am Sockel): Fanfare, großes Banner, alle Wachen jagen den Läufer; Anzeige „◆ Senderteil“ in der Tasche
+- Ein Gebiet ist erst geschafft, wenn sein Teil über einen Ausgang gesichert wurde; wer mit dem Teil fällt, verliert es (es liegt beim nächsten Raid wieder in der Mitte). Die Gebiete richten sich jetzt nach den gesicherten Teilen statt nach der Zahl der Raids
+- Sieg mit allen sechs Teilen: Zwischensequenz – Mara zündet den Sender, eine blaue Impulswelle läuft über das Gebiet und schaltet jede Maschine ab, danach „Die Maschinen schweigen“
+- Danach neuer Durchgang: Fortschritt, Material, Ausrüstung und Teile von vorn (Einstellungen und Protokoll bleiben), der Läufer steigt einen Rang auf; je Rang +10 % Schaden der Maschinen und mehr Angriffslust (schneller misstrauisch, länger auf der Jagd, schnelleres Feuer)
+- Hauptmenü: Übersicht „Sender“ mit gefundenen und offenen Teilen, Rang im Kopf und in der Übersicht
+- Story-Texte (Tiefstadt, Das Signal) und Hilfe an das neue Ziel angepasst
+- Neue Klänge: Fanfare, EMP-Aufladen, EMP-Impuls (`tests/render_audio8.py`); Tests `tests/sender.gd`, Bilder `tests/sender_shot.gd`, `tests/emp_shot.gd`
+
 ## 1.0000
 - Erste fertige Fassung als Windows-Spiel (`Schrottlaeufer.exe`)
 - Test-Taste T (Countdown auf 5 Sekunden) entfernt

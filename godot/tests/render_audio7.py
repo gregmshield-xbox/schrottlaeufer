@@ -5,7 +5,7 @@ hit_0..2, hit_h_0..2, hurt: wuchtiger Körpertreffer (dumpfer Schlag + Klatschen
 Aufruf: python3 render_audio7.py <ausgabeordner>"""
 import sys, os
 src = open(os.path.join(os.path.dirname(__file__), 'render_audio2.py')).read()
-exec(src[:src.index("def enemy_w")])
+exec(src[:src.index("\ngun('gun_ar'")])   # nur die Bausteine, keine Klänge überschreiben
 IRS = make_ir(SR, length=0.7, pre=0.004, dark=6000)
 
 def modes(n, fr, dec, gains):

@@ -119,6 +119,8 @@ class Ent:
 	var rk_t := 0.0
 	var rk_n := 0
 	var mg_n := 0
+	var gx := -1.0   # Wachposten (Senderteil): >= 0 = Drohne bleibt in der Nähe
+	var gy := 0.0
 	var mg_snd: AudioStreamPlayer3D
 	var mg_idle := 0.0
 	var mz: Node3D
@@ -273,6 +275,21 @@ var nuke_c := Vector3.ZERO
 var nuke_bomb: Node3D
 var nuke_parts := {}
 var nuke_hit := false
+## Senderteil: liegt in der Kartenmitte, bewacht von Drohnen; carry = trägt der Läufer
+var part_p := Vector2.ZERO
+var part_n: Node3D
+var part_core: Node3D
+var part_pillar: MeshInstance3D
+var part_light: OmniLight3D
+var part_prog := 0.0
+var carry := false
+var part_banner := 0.0
+## Sieg: EMP-Sequenz
+const EMP_T := 17.0
+var emp_t := 0.0
+var emp_n: Node3D
+var emp_fx := {}
+var won := false
 var warn_lvl := 0
 var tick_s := -1
 var heal_tick := 0.0
@@ -415,6 +432,7 @@ func _ready() -> void:
 	hi = Data.quality() == "hoch"
 	_setup()
 	_build3d()
+	_build_part()
 	hud = preload("res://scripts/raid_hud.gd").new()
 	hud.raid = self
 	var cl := CanvasLayer.new()
@@ -463,7 +481,9 @@ func _setup() -> void:
 		l.y = d[2].y
 		l.at = 75.0
 		lifts.append(l)
-	var keep := [sp, Vector2(gen.x, gen.y)]
+	var pa := rnd(0, TAU)
+	part_p = Vector2(W / 2 + cos(pa) * 170.0, W / 2 + sin(pa) * 170.0)
+	var keep := [sp, Vector2(gen.x, gen.y), part_p]
 	for l in lifts:
 		keep.append(Vector2(l.x, l.y))
 	sta_max = 100.0 + (L - 1) * Data.LV_ST
@@ -568,6 +588,28 @@ func _setup() -> void:
 				q = cand
 				break
 		en.append(mk(q, "b"))
+	# Senderteil: freien Platz nahe der Mitte suchen, dann von Drohnen bewachen lassen
+	for tr in 40:
+		if not in_wall(part_p.x, part_p.y, 45) and part_p.distance_to(Vector2(gen.x, gen.y)) > 110:
+			break
+		var a2 := rnd(0, TAU)
+		var r2 := rnd(150, 320)
+		part_p = Vector2(W / 2 + cos(a2) * r2, W / 2 + sin(a2) * r2)
+	var mi := int(Data.S.map)
+	for i in 4 + mi:
+		var a3 := TAU * i / float(4 + mi) + rnd(-0.3, 0.3)
+		var g := mk(Vector2(part_p.x + cos(a3) * rnd(110, 230), part_p.y + sin(a3) * rnd(110, 230)), "d")
+		g.gx = part_p.x
+		g.gy = part_p.y
+		g.th = rnd(60, 110)
+		en.append(g)
+	if mi >= 2:
+		var tq := Vector2(part_p.x + rnd(-70, 70), part_p.y + rnd(-70, 70))
+		if not in_wall(tq.x, tq.y, 40):
+			var tu2 := mk(tq, "t")
+			tu2.fa = rnd(0, TAU)
+			tu2.tx = tu2.fa
+			en.append(tu2)
 	_spawn_humans(sp)
 
 ## Überschneidet das Rechteck ein Gebäude (mit Abstand)?
@@ -1028,6 +1070,7 @@ func shoot3(x: float, z: float, h: float, tx: float, tz: float, th: float, spd: 
 
 func shoot_at(e: Ent, tg, side: float, spd: float, dmg: float) -> void:
 	src_now = e
+	dmg *= Data.dmg_mul()
 	var d: float = maxf(1.0, hyp(tg.x - e.x, tg.y - e.y))
 	var px: float = -(tg.y - e.y) / d
 	var py: float = (tg.x - e.x) / d
@@ -1510,7 +1553,15 @@ func _process(dt: float) -> void:
 	_draw3d(dt)
 
 func step(dt: float) -> void:
+	if emp_t > 0.0:
+		_emp_step(dt)
+		return
 	t += dt
+	if part_n:
+		part_core.rotation.y += dt * 1.2
+		part_core.position.y = 34.0 + sin(t * 2.0) * 4.0
+		if part_light:
+			part_light.light_energy = 3.0 + sin(t * 3.0) * 0.8
 	if nuke_t > 0.0:
 		_nuke_step(dt)
 		return
@@ -1774,6 +1825,15 @@ func step(dt: float) -> void:
 				Sfx.play("pickup")
 		else:
 			c.prog = maxf(0, c.prog - dt)
+	# Senderteil aufnehmen
+	if not carry and part_n != null and hyp(part_p.x - p.x, part_p.y - p.y) < 55:
+		part_prog += dt
+		if part_prog >= 1.5:
+			take_part()
+	else:
+		part_prog = maxf(0.0, part_prog - dt * 2.0)
+	if part_banner > 0.0:
+		part_banner -= dt
 	# Generator
 	var L3 := strom()
 	if not L3.on and hyp(gen.x - p.x, gen.y - p.y) < 60:
@@ -1979,7 +2039,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		e.see_t = 0.12
 		e.vis = see_p(e, d, PH, moving, bush)
 	if e.vis > 0:
-		e.aw = minf(1.25, e.aw + dt * (0.45 + 2.3 * e.vis)); e.lx = p.x; e.ly = p.y; e.lost = 0
+		e.aw = minf(1.25, e.aw + dt * (0.45 + 2.3 * e.vis) * Data.aggr()); e.lx = p.x; e.ly = p.y; e.lost = 0
 	else:
 		e.lost += dt
 		if not p.crouch and moving and d < (170.0 if spr else 90.0):
@@ -1993,7 +2053,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		for o in en:
 			if o != e and hyp(o.x - e.x, o.y - e.y) < (420.0 if e.t == "w" else 260.0) and o.st != "hunt":
 				o.aw = maxf(o.aw, 0.8); o.lx = e.lx; o.ly = e.ly; o.st = "search"; o.s_t = 8; o.ot = 0
-	if e.st == "hunt" and e.lost > (7.0 if e.t == "w" or e.t == "b" else 3.5):
+	if e.st == "hunt" and e.lost > (7.0 if e.t == "w" or e.t == "b" else 3.5) * Data.aggr():
 		e.st = "search"; e.s_t = 7; e.aw = 0.6; e.ot = 0
 	if e.st == "search":
 		e.s_t -= dt
@@ -2034,8 +2094,14 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			var bb := rnd(0, 6.28)
 			e.tx = e.lx + cos(bb) * 90; e.ty = e.ly + sin(bb) * 90; e.th = rnd(70, 115)
 		elif e.st == "patrol" and near:
-			var q := spot(0)
-			e.tx = e.x + clampf(q.x - e.x, -350, 350); e.ty = e.y + clampf(q.y - e.y, -350, 350); e.th = rnd(70, 160)
+			if e.gx >= 0.0 and not carry:
+				# Wache: kreist um das Senderteil
+				var ga := rnd(0, TAU)
+				var gr := rnd(60, 240)
+				e.tx = e.gx + cos(ga) * gr; e.ty = e.gy + sin(ga) * gr; e.th = rnd(55, 115)
+			else:
+				var q := spot(0)
+				e.tx = e.x + clampf(q.x - e.x, -350, 350); e.ty = e.y + clampf(q.y - e.y, -350, 350); e.th = rnd(70, 160)
 		var dx := e.tx - e.x
 		var dy := e.ty - e.y
 		var l := maxf(0.001, hyp(dx, dy))
@@ -2125,7 +2191,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			e.ot -= dt
 			if hunt and d < 125 and e.ot <= 0:
 				e.ot = 3.5
-				p.hp -= 22
+				p.hp -= 22.0 * Data.dmg_mul()
 				p.hit = 0.25
 				shake = maxf(shake, 9.0)
 				if prun:
@@ -2149,7 +2215,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			e.mg_n = 0
 			_mg_sound(e, false)
 	if (e.wv == "rakete" or e.wv == "mg") and hunt:
-		e.rk_t -= dt
+		e.rk_t -= dt * Data.aggr()
 		if e.rk_n > 0 and e.rk_t <= 0:
 			fire_rocket(e)
 			e.rk_n -= 1
@@ -2157,7 +2223,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		elif e.vis > 0 and e.rk_t <= 0 and d < 820.0:
 			e.rk_n = {"d": 2, "w": 2, "b": 4}.get(e.t, 2)
 	if hunt and e.vis > 0 and e.wv != "laser" and e.wv != "flamme" and e.wv != "rakete":
-		e.cd -= dt
+		e.cd -= dt * Data.aggr()
 		var reach := 680.0 if e.t == "b" else (560.0 if e.t == "t" else (620.0 if e.t == "w" else 500.0))
 		if e.cd <= 0 and hyp(d, e.h - 30) < reach:
 			if e.wv != "mg":
@@ -2360,6 +2426,22 @@ func end(ok: bool, why := "") -> void:
 	S.mat.e += de
 	var txt := ""
 	var ok_before: int = S.ok
+	var mi := int(S.map)
+	if won:
+		# Sieg: neuer Durchgang mit höherem Rang
+		var log_e := {"at": int(Time.get_unix_time_from_system()), "map": M.n, "ok": true, "why": "Sieg – Sender gezündet", "exit": exit_l if exit_l != "" else null,
+			"t": roundi(t), "loot": {"s": 0, "e": 0, "k": 0}, "v": 0, "kills": kills, "pk": pk, "heals": heals_used, "ws": slots.duplicate()}
+		S.log.push_front(log_e)
+		S.log = S.log.slice(0, 40)
+		Data.new_round()
+		var rk := Data.rank()
+		txt = "Der Sender hat alle Maschinen abgeschaltet.\nDein Läufer erreicht Rang %d!\n\nEin neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die Maschinen sind jetzt angriffslustiger und richten %d %% mehr Schaden an." % [rk, rk * 10]
+		mv = null
+		am = null
+		mouse_down = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		ended.emit(true, "Sieg · Rang %d" % rk, txt)
+		return
 	if ok:
 		S.ok += 1
 		for k in Data.MAT:
@@ -2369,8 +2451,20 @@ func end(ok: bool, why := "") -> void:
 		if used_key:
 			S.key = maxi(0, S.key - 1)
 		txt = "+%d Schrott · +%d Elektronik · +%d Kern · +%d Credits" % [P.s, P.e, P.k, v]
+		if carry:
+			var pa: Array = S.get("parts", [0, 0, 0, 0, 0, 0])
+			while pa.size() < Data.MAPS.size():
+				pa.append(0)
+			pa[mi] = 1
+			S.parts = pa
+			var left := Data.PARTS.size() - Data.parts_found()
+			txt = "◆ Senderteil „%s“ gesichert! %s ist geschafft.\n" % [Data.PARTS[mi].n, M.n] + txt
+			if left > 0:
+				txt += "\nNächstes Einsatzgebiet: %s · noch %d Teil%s" % [Data.MAPS[Data.cur_map()].n, left, "" if left == 1 else "e"]
 	else:
 		txt = ("Die Zeit war um – die Bombe hat alles ausgelöscht. " if why == "Atombombe" else "") + "Tasche verloren. Upgrades bleiben."
+		if carry:
+			txt += "\nDas Senderteil ist verloren – die Maschinen haben es wieder in der Mitte des Gebiets versteckt."
 	var ws := []
 	for s in slots:
 		ws.append(s)
@@ -2382,9 +2476,6 @@ func end(ok: bool, why := "") -> void:
 		if c.need > ok_before and c.need <= S.ok:
 			txt += "\nNeu: Kapitel „%s“, Stufe %d!" % [c.t, Data.r_lvl()]
 			break
-	for i in Data.MAPS.size():
-		if Data.MAP_NEED[i] > ok_before and Data.MAP_NEED[i] <= S.ok:
-			txt += "\nNächstes Einsatzgebiet: %s" % Data.MAPS[i].n
 	if dl:
 		txt += "\nDrohne: +%d Schrott, +%d Elektronik" % [ds, de]
 	Data.save()
@@ -4095,8 +4186,10 @@ func _muzzle(e: Ent) -> Vector3:
 
 ## Schaden am Spieler aus Laser, Flamme oder Explosion (ohne Kugel)
 func hurt_p(dmg: float, sx: float, sy: float, src = null, quiet := false) -> void:
-	if over or beam_t > 0.0 or dmg <= 0.0:
+	if over or beam_t > 0.0 or emp_t > 0.0 or dmg <= 0.0:
 		return
+	if src is Ent and src.t != "h" and not hu.has(src):
+		dmg *= Data.dmg_mul()
 	p.hp -= dmg
 	p.hit = 0.15
 	dmg_f = maxf(dmg_f, minf(0.5, 0.15 + dmg * 0.012))
@@ -4680,6 +4773,320 @@ func _nuke_cam(dt: float) -> void:
 	cam.fov = 62.0
 	cam.far = maxf(cam.far, 8000.0)
 
+## ---------- Senderteil ----------
+## Sockel mit Leuchtring, darüber schwebt das Bauteil; eine Lichtsäule zeigt es schon von weitem.
+func _build_part() -> void:
+	var gy := gh(part_p.x, part_p.y)
+	part_n = Node3D.new()
+	world.add_child(part_n)
+	part_n.position = Vector3(part_p.x, gy, part_p.y)
+	var col := Color("#5ad8ff")
+	var dark := mat(0x2a2d30, 0.6, 0.5)
+	var metal := mat(0x6a6e72, 0.45, 0.7)
+	var em := StandardMaterial3D.new()
+	em.albedo_color = col
+	em.emission_enabled = true
+	em.emission = col
+	em.emission_energy_multiplier = 3.5
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color("#e8a33a")
+	gold.metallic = 0.8
+	gold.roughness = 0.3
+	gold.emission_enabled = true
+	gold.emission = Color("#e8a33a")
+	gold.emission_energy_multiplier = 0.6
+	# Sockel: sechseckige Plattform mit Leuchtring und vier Haltestreben
+	addm(cy(40, 46, 8, 6), dark, 0, 4, 0, part_n)
+	addm(cy(34, 38, 6, 6), metal, 0, 11, 0, part_n)
+	addm(tor(36, 1.4, 6, 4), em, 0, 14.5, 0, part_n, false)
+	for i in 4:
+		var a := i * PI / 2 + PI / 4
+		var st := addm(bx(4, 26, 4), dark, cos(a) * 30, 24, sin(a) * 30, part_n)
+		st.rotation.z = 0.25 * cos(a)
+		st.rotation.x = -0.25 * sin(a)
+		addm(sph(2.2, 8, 6), em, cos(a) * 27, 37, sin(a) * 27, part_n, false)
+	# Bauteil (je Gebiet eine eigene Form)
+	part_core = Node3D.new()
+	part_n.add_child(part_core)
+	part_core.position.y = 34.0
+	match int(Data.S.map):
+		0:
+			addm(cy(1.2, 1.6, 34, 8), metal, 0, 6, 0, part_core)
+			var dish := addm(sph(11, 16, 8, true), gold, 0, 20, 0, part_core)
+			dish.rotation.x = PI * 0.75
+			addm(sph(2.4, 8, 6), em, 0, 24, 0, part_core, false)
+			addm(bx(12, 6, 12), dark, 0, -9, 0, part_core)
+		1:
+			for i in 4:
+				addm(tor(8.5 - i * 0.4, 2.0, 18, 8), gold, 0, -8 + i * 5, 0, part_core)
+			addm(cy(4, 4, 26, 10), em, 0, 0, 0, part_core, false)
+		2:
+			for i in 3:
+				var a := i * TAU / 3
+				addm(cy(4, 4, 22, 12), metal, cos(a) * 6.5, 0, sin(a) * 6.5, part_core)
+				addm(cy(4.2, 4.2, 2, 12), gold, cos(a) * 6.5, 11, sin(a) * 6.5, part_core)
+			addm(sph(3.5, 10, 8), em, 0, 3, 0, part_core, false)
+		3:
+			addm(bx(18, 12, 12), dark, 0, 0, 0, part_core)
+			for i in 5:
+				addm(bx(1.2, 14, 13), metal, -8 + i * 4, 0, 0, part_core)
+			addm(bx(14, 2, 13), em, 0, 7, 0, part_core, false)
+		4:
+			addm(cy(6, 6, 22, 16), em, 0, 0, 0, part_core, false)
+			addm(sph(6, 16, 8, true), metal, 0, 11, 0, part_core)
+			var bot := addm(sph(6, 16, 8, true), metal, 0, -11, 0, part_core)
+			bot.rotation.x = PI
+			for i in 3:
+				addm(tor(6.4, 0.8, 18, 6), gold, 0, -6 + i * 6, 0, part_core)
+		_:
+			addm(sph(7, 16, 12), em, 0, 0, 0, part_core, false)
+			var r1 := addm(tor(11, 1.0, 24, 6), gold, 0, 0, 0, part_core)
+			r1.rotation.x = PI / 2
+			var r2 := addm(tor(13, 1.0, 24, 6), metal, 0, 0, 0, part_core)
+			r2.rotation.z = PI / 2
+	# Lichtsäule (von weitem sichtbar) und Licht am Boden
+	var pm1 := _glow_add(Color(col, 0.16))
+	part_pillar = addm(cy(7, 9, 1800, 12, false), pm1, 0, 900, 0, part_n, false)
+	var pm2 := _glow_add(Color(col, 0.05))
+	addm(cy(20, 26, 1800, 12, false), pm2, 0, 900, 0, part_pillar, false).position = Vector3.ZERO
+	part_light = OmniLight3D.new()
+	part_light.light_color = col
+	part_light.omni_range = 240.0
+	part_light.light_energy = 3.0
+	part_light.position.y = 40.0
+	part_light.shadow_enabled = false
+	part_n.add_child(part_light)
+
+func take_part() -> void:
+	carry = true
+	part_prog = 0.0
+	part_banner = 5.0
+	# Bauteil verschwindet vom Sockel, Säule erlischt, Sockel leuchtet rot
+	part_core.visible = false
+	part_pillar.visible = false
+	part_light.light_color = Color("#ff4a3a")
+	part_light.light_energy = 1.5
+	Sfx.play("fanfare")
+	Sfx.rumble(0.6, 0.6, 500)
+	shake = maxf(shake, 4.0)
+	fx(part_p.x, part_p.y - 30, "Senderteil „%s“!" % Data.PARTS[int(Data.S.map)].n, "#5ad8ff")
+	if prun:
+		prun.hit()
+	# Alarm: die Wachen und alles in der Nähe jagen jetzt den Läufer
+	for e in en:
+		if e.hp <= 0:
+			continue
+		var d := hyp(e.x - p.x, e.y - p.y)
+		if e.gx >= 0.0 or d < 700.0:
+			e.aw = 1.25
+			e.lx = p.x; e.ly = p.y
+			e.st = "hunt"
+			e.lost = 0.0
+			e.ot = 0.0
+	Sfx.play("alert")
+
+## ---------- Sieg: der Sender schickt den Impuls ----------
+## Mara zündet in Tiefstadt den Sender. Eine blaue Welle läuft aus der Kartenmitte über das Gebiet,
+## jede Maschine, die sie erreicht, fällt aus. Danach wird es hell und still.
+func start_emp() -> void:
+	emp_t = EMP_T
+	mv = null
+	am = null
+	mouse_down = false
+	heal_t = 0.0
+	at = null
+	_mats_fx()
+	if hum:
+		hum.stop()
+	Sfx.hush()
+	var c := Vector3(W / 2, gh(W / 2, W / 2), W / 2)
+	emp_n = Node3D.new()
+	world.add_child(emp_n)
+	emp_n.global_position = c
+	hud.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 3
+	add_child(cl)
+	var vs := get_viewport().get_visible_rect().size
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.size = Vector2(vs.x, vs.y * 0.11)
+		bar.position = Vector2(0, 0 if top else vs.y * 0.89)
+		cl.add_child(bar)
+	var cap := Label.new()
+	cap.theme = UI.theme
+	cap.theme_type_variation = "H1"
+	cap.add_theme_font_size_override("font_size", int(vs.y * 0.036))
+	cap.add_theme_color_override("font_color", Color("#bdf1ff"))
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cap.size = Vector2(vs.x, vs.y * 0.11)
+	cap.position = Vector2(0, vs.y * 0.89)
+	cl.add_child(cap)
+	var big := Label.new()
+	big.theme = UI.theme
+	big.theme_type_variation = "H1"
+	big.add_theme_font_size_override("font_size", int(vs.y * 0.075))
+	big.add_theme_color_override("font_color", Color("#f2c46b"))
+	big.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	big.add_theme_constant_override("shadow_outline_size", 12)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.size = Vector2(vs.x, vs.y * 0.12)
+	big.position = Vector2(0, vs.y * 0.36)
+	big.text = "DIE MASCHINEN SCHWEIGEN"
+	big.modulate.a = 0.0
+	cl.add_child(big)
+	var sub := Label.new()
+	sub.theme = UI.theme
+	sub.add_theme_font_size_override("font_size", int(vs.y * 0.03))
+	sub.add_theme_color_override("font_color", Color("#efe8da"))
+	sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	sub.add_theme_constant_override("shadow_outline_size", 8)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.size = Vector2(vs.x, vs.y * 0.06)
+	sub.position = Vector2(0, vs.y * 0.49)
+	sub.text = "Dein Läufer erreicht Rang %d" % (Data.rank() + 1)
+	sub.modulate.a = 0.0
+	cl.add_child(sub)
+	var skip := Label.new()
+	skip.text = "Überspringen: A / Leertaste"
+	skip.add_theme_font_size_override("font_size", int(vs.y * 0.018))
+	skip.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	skip.position = Vector2(vs.x * 0.02, vs.y * 0.03)
+	cl.add_child(skip)
+	emp_fx = {"cl": cl, "cap": cap, "big": big, "sub": sub, "c": c, "boom": false, "calm": false, "sun0": sun.light_color, "sune0": sun.light_energy}
+	cap.text = "TIEFSTADT · MARA SETZT DAS LETZTE TEIL EIN"
+	get_tree().create_timer(0.6).timeout.connect(func():
+		if is_instance_valid(self):
+			Sfx.play("emp_charge"))
+
+func _emp_boom() -> void:
+	var c: Vector3 = emp_fx.c
+	Sfx.play("emp_blast")
+	Sfx.rumble(1.0, 1.0, 1400)
+	var col := Color("#5ad8ff")
+	# Lichtsäule aus dem Boden (der Impuls kommt von unten, aus Tiefstadt)
+	var pil := addm(cy(30, 60, 3000, 16, false), _glow_add(Color(0.75, 0.95, 1.0, 0.6)), 0, 1500, 0, emp_n, false)
+	emp_fx.pil = pil
+	# Welle: leuchtender Ring am Boden und eine durchscheinende Kuppel
+	var ring := addm(tor(1.0, 0.025, 96, 4), _glow_add(Color(col, 0.9)), 0, 12, 0, emp_n, false)
+	emp_fx.ring = ring
+	var dm := _glow_add(Color(0.45, 0.8, 1.0, 0.16))
+	var dome := addm(sph(1.0, 48, 16, true), dm, 0, 0, 0, emp_n, false)
+	emp_fx.dome = dome
+	# Funken am Boden entlang der Welle
+	var spk := smoke_fx(emp_n, Vector3(0, 20, 0), 90, 0, true)
+	spk.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	spk.emission_ring_axis = Vector3.UP
+	spk.emission_ring_radius = 10
+	spk.emission_ring_inner_radius = 0
+	spk.emission_ring_height = 10
+	spk.amount = 160
+	spk.lifetime = 0.7
+	spk.direction = Vector3.UP
+	spk.spread = 40
+	spk.initial_velocity_min = 80
+	spk.initial_velocity_max = 260
+	spk.gravity = Vector3(0, -300, 0)
+	var sg := Gradient.new()
+	sg.set_color(0, Color(0.85, 0.97, 1.0, 1.0))
+	sg.set_color(1, Color(0.3, 0.6, 1.0, 0.0))
+	spk.color_ramp = sg
+	emp_fx.spk = spk
+	var lt := OmniLight3D.new()
+	lt.light_color = col
+	lt.omni_range = 6000
+	lt.light_energy = 12
+	lt.position.y = 300
+	emp_n.add_child(lt)
+	emp_fx.light = lt
+
+func _emp_step(dt: float) -> void:
+	emp_t -= dt
+	var k := EMP_T - emp_t
+	if k > 1.5 and (Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_cancel")):
+		emp_t = 0.0
+	var cap: Label = emp_fx.cap
+	var c: Vector3 = emp_fx.c
+	# Aufladen: Scheinwerfer der Maschinen flackern
+	if k < 4.2:
+		if k > 2.0:
+			cap.text = "DER SENDER LÄDT …"
+			for e in en:
+				if e.hp > 0 and e.cone:
+					e.cone.visible = randf() < 0.6
+		shake = maxf(shake, k * 0.8)
+	elif not emp_fx.boom:
+		emp_fx.boom = true
+		cap.text = "DER IMPULS GEHT RAUS"
+		_emp_boom()
+	if emp_fx.boom:
+		var e2 := k - 4.2
+		var rr := e2 * 700.0
+		var ring: MeshInstance3D = emp_fx.ring
+		ring.scale = Vector3(rr, 1.0, rr)
+		(ring.material_override as StandardMaterial3D).albedo_color.a = clampf(1.3 - e2 * 0.22, 0.0, 1.0)
+		var dome: MeshInstance3D = emp_fx.dome
+		dome.scale = Vector3(rr, rr * 0.35, rr)
+		(dome.material_override as StandardMaterial3D).albedo_color.a = 0.16 * (1.0 - smoothstep(3.0, 5.0, e2))
+		var spk: CPUParticles3D = emp_fx.spk
+		spk.emission_ring_radius = maxf(10.0, rr)
+		spk.emission_ring_inner_radius = maxf(0.0, rr - 40.0)
+		spk.amount = 160
+		if e2 > 4.5:
+			spk.emitting = false
+		var pil: MeshInstance3D = emp_fx.pil
+		(pil.material_override as StandardMaterial3D).albedo_color.a = clampf(0.6 - e2 * 0.25, 0.0, 1.0)
+		var lt: OmniLight3D = emp_fx.light
+		lt.light_energy = maxf(0.0, 12.0 - e2 * 4.0)
+		post.material.set_shader_parameter("flash", clampf(0.9 - e2 * 1.2, 0.0, 1.0))
+		shake = maxf(shake, maxf(0.0, 10.0 - e2 * 3.0))
+		# Jede Maschine, die die Welle erreicht, fällt aus
+		for e in en:
+			if e.hp > 0 and hyp(e.x - c.x, e.y - c.z) < rr:
+				e.hp = 0
+				var dir := (Vector3(e.x, 0, e.y) - Vector3(c.x, 0, c.z)).normalized()
+				enemy_die(e, dir if dir.length() > 0.1 else Vector3.RIGHT)
+				if e.cone:
+					e.cone.visible = false
+		_spots()
+		# Stille, dann wird es hell und warm
+		if e2 > 4.0:
+			var q := smoothstep(4.0, 8.0, e2)
+			sun.light_color = (emp_fx.sun0 as Color).lerp(Color("#ffd9a0"), q)
+			sun.light_energy = lerpf(emp_fx.sune0, maxf(emp_fx.sune0, 2.4), q)
+			cap.text = "STILLE"
+		if e2 > 5.0 and not emp_fx.calm:
+			emp_fx.calm = true
+			Sfx.play("fanfare")
+		var big: Label = emp_fx.big
+		var sub: Label = emp_fx.sub
+		big.modulate.a = smoothstep(5.0, 6.2, e2)
+		sub.modulate.a = smoothstep(6.0, 7.2, e2)
+		if e2 > 6.5:
+			cap.text = "EIN NEUER DURCHGANG BEGINNT · DIE ERNTER WERDEN HÄRTER"
+	if emp_t <= 0.0:
+		post.material.set_shader_parameter("flash", 0.0)
+		for e in en:
+			if e.hp > 0:
+				e.hp = 0
+		won = true
+		end(true, "Sieg")
+
+## Kamera: hoch über dem Gebiet, langsam kreisend, zur Welle hin absenkend
+func _emp_cam(dt: float) -> void:
+	var k := EMP_T - emp_t
+	var c: Vector3 = emp_fx.c
+	var a := 0.6 + k * 0.05
+	var dist := 2300.0 + 500.0 * smoothstep(4.0, 9.0, k) - 900.0 * smoothstep(10.0, 16.0, k)
+	var pos := c + Vector3(cos(a) * dist, 0, sin(a) * dist)
+	pos.y = maxf(c.y, gh(pos.x, pos.z)) + 950.0 - 450.0 * smoothstep(9.0, 16.0, k)
+	cam.position = pos
+	cam.look_at(c + Vector3(0, 120.0, 0), Vector3.UP)
+	cam.fov = 62.0
+	cam.far = maxf(cam.far, 8000.0)
+
 ## Extraktion: Lichtsäule über dem Ausgang, die Figur leuchtet auf, hebt ab und
 ## löst sich in einem Lichtblitz auf; danach der Ergebnisbildschirm.
 func start_beam(L: Lift) -> void:
@@ -4779,7 +5186,10 @@ func _beam_step(dt: float) -> void:
 		Sfx.rumble(0.15 + 0.5 * k, 0.1 + 0.6 * k, 70)
 	if beam_t <= 0.0:
 		pm.visible = false
-		end(true)
+		if carry and Data.parts_found() >= Data.PARTS.size() - 1:
+			start_emp()
+		else:
+			end(true)
 
 ## Ausgang als Maschine: Aufzug mit Gittertürmen, Seilrolle, Motorhaus, Warnlampen und
 ## Steuerpult; Notluke als Bunkerluke mit Handrad. Farben und Bewuchs passend zum Gebiet.
@@ -5043,7 +5453,9 @@ func _draw3d(dt: float) -> void:
 		cam.look_at(tgt, Vector3.UP)
 	var fv: float = (78.0 if vs.x < vs.y else 62.0) * (1 - cur_w().zoom * ads) * (1 + 0.08 * sp2)
 	cam.fov = fv
-	if nuke_n != null:
+	if emp_n != null:
+		_emp_cam(dt)
+	elif nuke_n != null:
 		_nuke_cam(dt)
 	elif beam_t > 0.0 or (over and beam_n != null):
 		# Hochbeamen: Kamera fährt zurück und kreist langsam um die Lichtsäule

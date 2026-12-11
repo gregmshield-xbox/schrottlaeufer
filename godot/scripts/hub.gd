@@ -241,7 +241,7 @@ func refresh(keep_focus := true) -> void:
 	var hp: int = 100 + S.lv.panzer * 25 + (L - 1) * Data.LV_HP
 	var st: int = 100 + (L - 1) * Data.LV_ST
 	lvl_big.text = str(L)
-	lvl_small.text = "%d Leben · %d Ausdauer" % [hp, st]
+	lvl_small.text = "%d Leben · %d Ausdauer%s" % [hp, st, (" · Rang %d" % Data.rank()) if Data.rank() > 0 else ""]
 	for c in stash.get_children():
 		c.queue_free()
 	for k in Data.MAT:
@@ -435,30 +435,57 @@ func _act() -> void:
 # ---------- Reiter: Raid ----------
 func _raid_tab() -> void:
 	Data.S.map = Data.cur_map()
-	var v := _card(content, "Einsatzgebiet")
-	v.get_parent().tooltip_text = "Das Gebiet richtet sich nach deiner Läuferstufe. Neue Gebiete schaltest du mit Story-Kapiteln frei.\nJeder Raid dauert höchstens 10 Minuten – danach fällt die Bombe."
-	var g := _grid(v, 1)
+	var cs := _cols(2)
+	var v := _card(cs[0], "Einsatzgebiet")
+	v.get_parent().tooltip_text = "Du bleibst im selben Gebiet, bis du sein Senderteil nach Tiefstadt gebracht hast. Dann ist das Gebiet geschafft und das nächste beginnt.\nJeder Raid dauert höchstens 10 Minuten – danach fällt die Bombe."
+	var g := v
 	var cur := Data.cur_map()
 	for i in Data.MAPS.size():
 		var m: Dictionary = Data.MAPS[i]
 		var o := Data.map_open(i)
-		var need: int = Data.MAP_NEED[i]
 		var sub: String
 		var bt: String
 		var var_ := ""
 		if i == cur:
-			sub = "[color=#f2c46b]Dein Gebiet[/color] · " + _mute(("Beute ×%s" % str(m.loot).replace(".", ",")) if m.loot > 1 else "Beute ×1")
+			sub = "[color=#f2c46b]Dein Gebiet[/color] · " + _mute("Senderteil fehlt")
 			bt = "Einsatz ✓"
 			var_ = "Ziel"
-		elif o:
-			sub = _mute("Abgeschlossen")
+		elif Data.part_done(i):
+			sub = "[color=#3fd0b8]Geschafft[/color] · " + _mute("Senderteil gesichert")
 			bt = "✓"
 		else:
-			sub = _mute("🔒 ab %d Raid%s" % [need, "" if need == 1 else "s"])
+			sub = _mute("🔒 nach %s" % Data.MAPS[i - 1].n)
 			bt = "🔒"
 		var b := _sbtn(bt, Callable(), var_, "map%d" % i)
 		b.disabled = i != cur
-		_row(g, m.n if o else "Gesperrtes Gebiet", UI.pips(5, m.diff, Data.C_ACC, 8, 8), sub, [b], (m.d if o else "Wird mit einem Story-Kapitel freigeschaltet."))
+		_row(g, m.n if o else "Gesperrtes Gebiet", UI.pips(5, m.diff, Data.C_ACC, 8, 8), sub, [b], (m.d if o else "Wird frei, sobald das Senderteil im Gebiet davor gesichert ist."))
+	# Sender: Übersicht über gefundene und offene Teile
+	var n := Data.parts_found()
+	var sv := _card(cs[1], "Sender · %d von %d Teilen" % [n, Data.PARTS.size()])
+	var rk := Data.rank()
+	sv.get_parent().tooltip_text = "Mara baut in Tiefstadt einen Sender, der mit einem elektromagnetischen Impuls alle Maschinen abschaltet. In der Mitte jedes Gebiets liegt ein Teil, bewacht von Drohnen. Wer mit dem Teil fällt, verliert es wieder.\nSind alle Teile da, ist das Spiel gewonnen – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."
+	var ph := UI.hbox(12)
+	var sp := UI.pips(Data.PARTS.size(), n, Data.C_OK, 22, 8)
+	sp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ph.add_child(sp)
+	sv.add_child(ph)
+	var sg := sv
+	for i in Data.PARTS.size():
+		var pt: Dictionary = Data.PARTS[i]
+		var st: String
+		if Data.part_done(i):
+			st = "[color=#3fd0b8]✓ gefunden[/color] · " + _mute(Data.MAPS[i].n)
+		elif i == cur:
+			st = "[color=#f2c46b]◆ liegt in der Mitte von %s[/color]" % Data.MAPS[i].n
+		else:
+			st = _mute("noch offen")
+		var ic := UI.lbl("◆" if Data.part_done(i) else "◇", "Big")
+		ic.add_theme_font_size_override("font_size", 18)
+		ic.add_theme_color_override("font_color", Data.C_OK if Data.part_done(i) else (Data.C_S3 if i == cur else Data.C_MUTE))
+		_row(sg, pt.n, ic, st, [], pt.d)
+	var rl := UI.rich("[color=#a89f8c]Rang [/color][b][color=#e8a33a]%d[/color][/b]%s" % [rk, ("[color=#a89f8c] · Maschinen +%d %% Schaden, angriffslustiger[/color]" % (rk * 10)) if rk > 0 else "[color=#a89f8c] · gewinne, um aufzusteigen[/color]"], 13)
+	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ph.add_child(rl)
 
 func _pick_map(i: int) -> void:
 	if Data.map_open(i):
@@ -668,7 +695,7 @@ func _story_tab() -> void:
 		var nw: bool = open and not S.seen.has(i)
 		var b := _sbtn("Lesen" if open else "🔒", func(): open_story.emit(i), "Pri" if open else "", "ch%d" % i)
 		b.disabled = not open
-		var sub: String = _mute(Data.MAPS[i].n) if open else _mute("🔒 ab %d Raid%s" % [c.need, "s" if c.need > 1 else ""])
+		var sub: String = _mute(Data.MAPS[mini(i, Data.MAPS.size() - 1)].n) if open else _mute("🔒 ab %d Raid%s" % [c.need, "s" if c.need > 1 else ""])
 		if nw:
 			sub = "[color=#3fd0b8]Neu[/color] · " + sub
 		_row(g, "%d · %s" % [i + 1, c.t if open else "???"], null, sub, [b], prog)
@@ -772,7 +799,8 @@ func _opt_tab() -> void:
 	a.add_child(vl)
 	var r := _card(cs[2], "Hilfe")
 	var rules := [
-		["Ziel", "Kisten plündern und über einen Ausgang entkommen."],
+		["Ziel", "In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen baut Mara den Sender: Sieg, dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
+		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
 		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht Schlüssel. Der Ruf lockt Ernter an."],
 		["Verstecken", "Geduckt im Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],

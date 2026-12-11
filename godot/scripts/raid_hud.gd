@@ -162,7 +162,7 @@ func _process(_dt: float) -> void:
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
 	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
-	_setp("pouch", "[b]Tasche[/b] %d Wert%s" % [raid.value(), " · 🔑" if raid.has_key else ""])
+	_setp("pouch", "[b]Tasche[/b] %d Wert%s%s" % [raid.value(), " · 🔑" if raid.has_key else "", (" · [b][color=#5ad8ff]◆ Senderteil[/color][/b]" if int(raid.t * 2.0) % 2 == 0 else " · [b][color=#a8ecff]◆ Senderteil[/color][/b]") if raid.carry else ""])
 	var S := Data.S
 	var l: int = S.lv[S.ziel]
 	var zp: Control = pills.ziel.get_parent()
@@ -188,6 +188,10 @@ func _process(_dt: float) -> void:
 		else:
 			p_txt.text = raid.lock_txt(L)
 			p_bar.size.x = 340 * (minf(1, raid.t / L.at) if L.t == "zeit" else 0.0)
+	elif not raid.carry and raid.part_n != null and raid.part_prog > 0.0:
+		prompt.visible = true
+		p_txt.text = "Senderteil aufnehmen …"
+		p_bar.size.x = 340 * minf(1.0, raid.part_prog / 1.5)
 	elif raid.hyp(raid.gen.x - p.x, raid.gen.y - p.y) < 60 and not raid.strom().on:
 		prompt.visible = true
 		p_txt.text = "Generator startet …"
@@ -235,6 +239,35 @@ func _draw() -> void:
 			var s: Dictionary = R.proj(c.x, 36, c.y)
 			if s.ok:
 				_ring(s.p, 20, c.prog / 0.7, Color.WHITE, 3)
+	# Senderteil: Fortschrittsring beim Aufnehmen, sonst Markierung mit Entfernung über dem Sockel
+	if not R.carry and R.part_n != null:
+		var sp: Dictionary = R.proj(R.part_p.x, 150, R.part_p.y)
+		if sp.ok:
+			var pc := Color("#5ad8ff")
+			var pul := 0.75 + 0.25 * sin(R.t * 4.0)
+			var dp := Vector2(sp.p)
+			var dia := PackedVector2Array([dp + Vector2(0, -13), dp + Vector2(10, 0), dp + Vector2(0, 13), dp + Vector2(-10, 0)])
+			draw_colored_polygon(dia, Color(pc, 0.85 * pul))
+			draw_polyline(dia + PackedVector2Array([dia[0]]), Color(1, 1, 1, 0.8), 1.5)
+			var dm: float = R.hyp(R.part_p.x - p.x, R.part_p.y - p.y) / 27.6
+			_txt(dp + Vector2(0, 26), "SENDERTEIL · %d m" % int(dm), 14, pc)
+		if R.part_prog > 0.0:
+			var s2: Dictionary = R.proj(R.part_p.x, 40, R.part_p.y)
+			if s2.ok:
+				_ring(s2.p, 30, minf(1.0, R.part_prog / 1.5), Color("#5ad8ff"), 5)
+	# großes Banner nach dem Fund
+	if R.part_banner > 0.0:
+		var al := minf(1.0, R.part_banner / 0.6) * minf(1.0, (5.0 - R.part_banner) / 0.25)
+		var by := vs.y * 0.24
+		var bw := minf(vs.x * 0.7, 760.0)
+		var bh := 96.0
+		var bx := vs.x / 2 - bw / 2
+		draw_rect(Rect2(bx, by, bw, bh), Color(0.03, 0.06, 0.08, 0.82 * al))
+		draw_rect(Rect2(bx, by, bw, 4), Color(0.35, 0.85, 1.0, al))
+		draw_rect(Rect2(bx, by + bh - 4, bw, 4), Color(0.35, 0.85, 1.0, al))
+		var fl := 0.5 + 0.5 * sin(R.t * 10.0)
+		_txt(Vector2(vs.x / 2, by + 34), "◆ SENDERTEIL GEFUNDEN ◆", 34, Color(Color("#5ad8ff").lerp(Color.WHITE, 0.35 * fl), al))
+		_txt(Vector2(vs.x / 2, by + 72), "%s · Bring es zu einem Ausgang! Die Wachen jagen dich." % Data.PARTS[int(Data.S.map)].n, 17, Color(0.94, 0.91, 0.85, al))
 	if not R.strom().on and R.gen.prog > 0:
 		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
 		if s.ok:
@@ -430,6 +463,12 @@ func _draw_mini() -> void:
 		c.draw_string(UI.f_chakra, pp + Vector2(-tw / 2, fs * 0.36), L.n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#13120f"))
 	var on: bool = R.strom().on
 	c.draw_rect(Rect2(R.gen.x * m - 6 * k, R.gen.y * m - 6 * k, 12 * k, 12 * k), Data.C_WARN if on else Color("#6b655a"))
+	# Senderteil: pulsierende Raute
+	if not R.carry and R.part_n != null:
+		var q := Vector2(R.part_p.x * m, R.part_p.y * m)
+		var rs := (15.0 + 4.0 * sin(R.t * 5.0)) * k
+		c.draw_circle(q, rs * 1.5, Color(0.35, 0.85, 1.0, 0.18))
+		c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -rs), q + Vector2(rs * 0.75, 0), q + Vector2(0, rs), q + Vector2(-rs * 0.75, 0)]), Color("#5ad8ff"))
 	var p = R.p
 	for h in R.hu:
 		if h.hp <= 0:

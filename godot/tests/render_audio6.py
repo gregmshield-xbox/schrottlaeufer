@@ -6,7 +6,7 @@ bimp_0..3: Einschlag im Boden/Beton (bimp_3 mit Abpraller)
 Aufruf: python3 render_audio6.py <ausgabeordner>"""
 import sys, os
 src = open(os.path.join(os.path.dirname(__file__), 'render_audio2.py')).read()
-exec(src[:src.index("def enemy_w")])
+exec(src[:src.index("\ngun('gun_ar'")])   # nur die Bausteine, keine Klänge überschreiben
 IRS = make_ir(SR, length=0.9, pre=0.006, dark=5000)   # kurzer, naher Raum
 
 def click(n, f=5000, d=0.0006, g=1.0):

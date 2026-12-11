@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.0000** · ein Spiel von **Nebelwand**
+Version **1.00001** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -16,6 +16,10 @@ Beim ersten Öffnen braucht Godot ein paar Sekunden, um Bilder und Töne einzule
 1. In Godot: **Editor → Export-Vorlagen verwalten → Herunterladen und installieren** (einmalig).
 2. **Projekt → Exportieren → Windows Desktop → Projekt exportieren**.
 3. Es entsteht `export/Schrottlaeufer.exe` – diese Datei startet das Spiel direkt, ohne Godot.
+
+## Spielziel
+
+In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Erst wenn es über einen Ausgang nach Tiefstadt gebracht wurde, ist das Gebiet geschafft. Wer mit dem Teil fällt, verliert es wieder. Mit allen sechs Teilen baut Mara den Sender: Ein elektromagnetischer Impuls schaltet alle Maschinen ab (Zwischensequenz), das Spiel ist gewonnen. Der Läufer steigt einen Rang auf und alles beginnt von vorn – mit jedem Rang richten die Maschinen 10 % mehr Schaden an und sind angriffslustiger.
 
 ## Was drin ist
 

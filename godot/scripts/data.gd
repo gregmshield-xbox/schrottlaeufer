@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.0000"
+const VERSION := "1.00001"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -58,7 +58,9 @@ const STORY := [
 	{"t": "Tiefstadt", "need": 0, "p": [
 		"Tiefstadt war früher ein Netz aus U-Bahn-Tunneln, Kellern und Schutzbunkern. Heute leben hier ein paar tausend Menschen zwischen Kabelsträngen, Rohren und Lampen, die nie ganz ausgehen.",
 		"Unten gibt es keinen Himmel und kein Wetter, nur das Summen der Generatoren. Alles wird geflickt, nichts wird weggeworfen. Eine Schraube kann über ein Abendessen entscheiden, eine Platine über einen Winter.",
-		"Schrott ist die Währung von Tiefstadt. Und Schrott liegt oben."]},
+		"Schrott ist die Währung von Tiefstadt. Und Schrott liegt oben.",
+		"Und es gibt Hoffnung. Die Ingenieurin Mara Voss hat in alten Militärplänen einen Sender gefunden, der einen elektromagnetischen Impuls aussenden kann, stark genug, um jede Maschine an der Oberfläche auf einen Schlag abzuschalten. Sechs Bauteile fehlen ihr noch. Die Ernter haben sie eingesammelt und bewachen sie, jedes in der Mitte eines anderen Gebiets.",
+		"Jedes Teil muss nach Tiefstadt. Erst dann ist ein Gebiet geschafft und Mara schickt die Läufer weiter."]},
 	{"t": "Die ersten Läufer", "need": 1, "p": [
 		"Die ersten, die wieder hinaufgingen, taten es aus Hunger. Sie kletterten durch Lüftungsschächte, rannten durch die Ruinen, griffen, was sie tragen konnten, und rannten zurück. Viele kamen nicht wieder.",
 		"Aus diesen Verzweifelten wurde mit der Zeit ein Beruf. Man nannte sie Läufer, weil Laufen alles war, was zwischen ihnen und den Maschinen stand. Sie lernten, die alten Lastenaufzüge wieder in Gang zu bringen, und sie lernten, dass jeder Aufzugsruf die Maschinen anlockt.",
@@ -74,7 +76,9 @@ const STORY := [
 	{"t": "Das Signal", "need": 6, "p": [
 		"Seit einigen Wochen verhalten sich die Ernter anders. Die Wespen fliegen tiefer, die Wächter bleiben länger an einem Ort. Manche Läufer schwören, dass die Maschinen sie beobachten, statt sie nur zu jagen.",
 		"Und dann ist da das Signal. Ein kurzer, regelmäßiger Ton, den die alten Funkgeräte in Tiefstadt nachts auffangen. Er kommt von oben, aus einer Richtung, in die noch kein Läufer gegangen ist.",
-		"Mara hat begonnen, Karten zu zeichnen. Sie sagt, wer herausfindet, was das Signal bedeutet, wird verstehen, warum die Maschinen gekommen sind. Und vielleicht auch, wie man sie wieder loswird."]},
+		"Mara hat das Signal entschlüsselt. Es ist die Stimme, mit der sich die Ernter verständigen, ein einziger Takt für alle Maschinen. Genau auf dieser Frequenz wird ihr Sender den Impuls schicken.",
+		"Deshalb bewachen die Maschinen die Senderteile so eisern. Sie wissen, was die Läufer bauen. Wer ein Teil aufhebt, hat sofort jede Drohne im Umkreis am Hals. Und wer damit fällt, verliert es: Die Ernter tragen es zurück an seinen Platz.",
+		"„Sechs Teile“, sagt Mara. „Dann schalten wir sie ab. Alle.“"]},
 ]
 
 ## Gebiete. W = Kantenlänge (1 m = 27,6 Einheiten), biome = Klima und Bewuchs.
@@ -164,19 +168,61 @@ func max_lvl() -> int:
 			n += 1
 	return n
 
-## Erfolgreiche Raids, ab denen ein Gebiet zum Einsatzgebiet wird (eines nach dem anderen)
-const MAP_NEED := [0, 1, 2, 4, 6, 9]
+## Senderteile: in jedem Gebiet liegt eines in der Kartenmitte. Erst wenn es nach Tiefstadt
+## gebracht wurde, ist das Gebiet geschafft und das nächste wird zum Einsatzgebiet.
+const PARTS := [
+	{"n": "Antenne", "d": "Ausziehbare Richtantenne"},
+	{"n": "Spule", "d": "Kupferspule für die Hochspannung"},
+	{"n": "Kondensatorbank", "d": "Speichert die Ladung für den Impuls"},
+	{"n": "Frequenzmodul", "d": "Trifft die Frequenz der Ernter"},
+	{"n": "Energiezelle", "d": "Glutkern-Zelle mit enormer Ladung"},
+	{"n": "Steuerkern", "d": "Löst den Impuls aus"},
+]
 
-func map_open(i: int) -> bool:
-	return S.ok >= MAP_NEED[i]
+func part_done(i: int) -> bool:
+	var a: Array = S.get("parts", [])
+	return i < a.size() and int(a[i]) == 1
 
-## Das Gebiet richtet sich nach der Läuferstufe: immer das schwerste freigeschaltete
-func cur_map() -> int:
-	var m := 0
+func parts_found() -> int:
+	var n := 0
 	for i in MAPS.size():
-		if map_open(i):
-			m = i
-	return m
+		if part_done(i):
+			n += 1
+	return n
+
+## Gebiet offen = alle Gebiete davor sind geschafft
+func map_open(i: int) -> bool:
+	return i <= cur_map()
+
+## Einsatzgebiet: das erste Gebiet, dessen Senderteil noch fehlt
+func cur_map() -> int:
+	for i in MAPS.size():
+		if not part_done(i):
+			return i
+	return MAPS.size() - 1
+
+## Rang: steigt mit jedem Sieg. Ab Rang 1 sind die Maschinen härter.
+func rank() -> int:
+	return int(S.get("rank", 0))
+
+## Schaden der Maschinen: +10 % je Rang
+func dmg_mul() -> float:
+	return 1.0 + 0.1 * rank()
+
+## Angriffslust der Maschinen: schneller misstrauisch, länger auf der Jagd, schnelleres Feuer
+func aggr() -> float:
+	return 1.0 + 0.15 * rank()
+
+## Sieg: neuer Durchgang mit höherem Rang. Fortschritt zurück, Einstellungen und Protokoll bleiben.
+func new_round() -> void:
+	var d := default_state()
+	for k in KEEP_ON_RESET + ["log", "seen"]:
+		if S.has(k):
+			d[k] = S[k]
+	d.rank = rank() + 1
+	S = d
+	S.map = cur_map()
+	save()
 
 ## Zeitlimit eines Raids in Sekunden (danach fällt die Bombe)
 const RAID_T := 600.0
@@ -207,7 +253,7 @@ func pay(c: Dictionary) -> void:
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
 		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
-		"map": 0, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
+		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
 
 func load_state() -> void:
 	var d := default_state()
