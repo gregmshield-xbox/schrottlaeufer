@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00007
+- Hinweise (Tooltips) im Menü verschwinden jetzt zuverlässig nach 10 Sekunden: die Zeit zählt je Hinweistext, auch wenn die Maus zwischen Teilen desselben Elements wandert oder das Menü neu aufgebaut wird; eingebaute Godot-Tooltips werden nie mehr angezeigt
+- Mehrstöckige Häuser ab Frostheim: 2 Stockwerke (ab Grünschlund auch 3) mit Geschossdecken und Treppe an einer Innenwand; oben liegt eine Kiste; aus den Fenstern der oberen Stockwerke kann man springen
+- Hoher begehbarer Turm in jedem Gebiet: Betonrahmen mit fünf Plattformen (ca. 17 m), Treppen, Brüstungen, Antenne mit rotem Warnlicht, seltene Kiste ganz oben
+- Absturz: wer aus einem oberen Stockwerk, über die Brüstung oder durch ein Treppenloch tiefer als ca. 2 m fällt, verliert 80 % der gesamten Gesundheit (kann tödlich sein: „Abgestürzt“); Hinweis „ABSTURZ!“ beim Springen aus der Höhe
+- Läufer hat jetzt eine Höhe über dem Gelände: Kamera, Treffer, Sicht der Maschinen und Kisten richten sich danach
+
 ## 1.00006
 - Begehbare Häuser und Bunker haben immer zwei Eingänge (möglichst an zwei Seiten, sonst zwei an einer langen Seite oder gegenüber)
 - Durch die Fenster im Erdgeschoss kann man springen: davor stehen und Leertaste / A drücken (Hinweis erscheint), der Läufer setzt in einer halben Sekunde über die Brüstung (kostet etwas Ausdauer, Landung ist hörbar); diese Fenster sind dafür frei von Brettern und Fensterkreuzen

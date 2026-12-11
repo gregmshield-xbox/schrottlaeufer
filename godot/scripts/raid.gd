@@ -26,10 +26,16 @@ class Wall:
 	var y0 := 0.0
 	## Teil eines begehbaren Hauses (keine eigene Darstellung)
 	var part := false
+	## Geschossdecke: hält Sicht und Kugeln auf, schiebt aber niemanden zur Seite
+	var flr := false
 
 class Crate:
 	var x := 0.0
 	var y := 0.0
+	## Höhe über dem Gelände (Kisten in oberen Stockwerken und auf dem Turm)
+	var h := 0.0
+	var lvl := -1
+	var lk := 0
 	var rare := false
 	var open := false
 	var prog := 0.0
@@ -431,8 +437,10 @@ func _ready() -> void:
 	gen.y = W / 2
 	hi = Data.quality() == "hoch"
 	_setup()
+	_finish_lvls()
 	_build3d()
 	_build_part()
+	_tower_mesh()
 	hud = preload("res://scripts/raid_hud.gd").new()
 	hud.raid = self
 	var cl := CanvasLayer.new()
@@ -550,6 +558,7 @@ func _setup() -> void:
 			continue
 		_add_building(w, B)
 		nb += 1
+	_add_tower(sp)
 	_place_cars(M.get("wagons", 0), 600, true)
 	_place_cars(M.cars, 300, false)
 	for i in M.crates:
@@ -623,6 +632,17 @@ func _hits_house(x: float, y: float, w: float, h: float, gap: float) -> bool:
 var hbld: Array = []
 ## Bahnhofshalle {x, z, len, wid, mesh}
 var station := {}
+## Begehbare Ebenen: mehrstöckige Häuser und der Turm
+## {r: Rect2 innen, w: Wall, n: oberstes begehbares Stockwerk, st: Rect2 Treppe, base: Bodenhöhe, tower: bool}
+var lvls := []
+## Läufer: absolute Höhe des Bodens, auf dem er steht; el = Höhe über dem Gelände
+var pa := -1e9
+var el := 0.0
+var fall_v := 0.0
+var fall_top := 0.0
+var falling := false
+const FALL_MIN := 60.0
+const STEP_UP := 14.0
 ## Fenster zum Durchspringen: Mitte in der Wand, Normale (nach außen), Richtung entlang der Wand
 var wins := []
 var win_near := -1
@@ -670,20 +690,53 @@ func _add_building(w: Wall, B: Dictionary) -> void:
 	var r := Ruins.new()
 	var mesh: ArrayMesh
 	var th := Ruins.TH
+	# in den höheren Gebieten: mehrstöckige Häuser mit Treppe
+	var ns := 1
+	var stair := Rect2()
+	var mi := int(Data.S.map)
+	if kind == "house" and mi >= 2 and randf() < 0.6 and minf(w.w, w.h) >= 200.0 and maxf(w.w, w.h) >= 240.0:
+		ns = 3 if mi >= 4 and randf() < 0.5 else 2
+		w.hgt = ns * Ruins.FH + rnd(28, 60)
+		stair = _stair_rect(w, th, doors)
 	if kind == "bunker":
 		mesh = r.build_bunker(w, doors)
 		th = Ruins.TB
 	else:
 		var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
-		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"hollow": true, "doors": doors, "snow": M.get("biome", "") == "snow"})
+		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"hollow": true, "doors": doors, "snow": M.get("biome", "") == "snow", "storeys": ns, "stair": stair})
 	_house_walls(w, r.door_spans, th, r.ceil_y)
+	var li := -1
+	if ns > 1:
+		li = lvls.size()
+		lvls.append({"r": Rect2(w.x + th, w.y + th, w.w - 2 * th, w.h - 2 * th), "w": w, "n": ns - 1, "st": stair, "base": 0.0, "tower": false})
+		# weitere Decken und das Dach für Sicht und Kugeln
+		for k in range(2, ns + 1):
+			var c := Wall.new()
+			c.part = true
+			c.flr = true
+			c.x = w.x + th; c.y = w.y + th; c.w = w.w - 2 * th; c.h = w.h - 2 * th
+			c.y0 = k * Ruins.FH - 8.0
+			c.hgt = k * Ruins.FH
+			walls.append(c)
+		# eine Kiste ganz oben
+		var cq := Vector2(rnd(w.x + th + 30, w.x + w.w - th - 30), rnd(w.y + th + 30, w.y + w.h - th - 30))
+		for tr in 20:
+			if not stair.grow(30).has_point(cq):
+				break
+			cq = Vector2(rnd(w.x + th + 30, w.x + w.w - th - 30), rnd(w.y + th + 30, w.y + w.h - th - 30))
+		var cr := Crate.new()
+		cr.x = cq.x; cr.y = cq.y
+		cr.rare = randf() < 0.5
+		cr.lvl = li
+		cr.lk = ns - 1
+		crates.append(cr)
 	hbld.append([w, r, mesh, kind, th])
-	# Fenster im Erdgeschoss: man kann hindurchspringen
+	# Fenster der begehbaren Stockwerke: man kann hindurchspringen (oben: Absturz!)
 	for wp in r.win_pts:
 		var c3: Vector3 = wp[0]
 		var n3: Vector3 = wp[1]
 		var u3: Vector3 = wp[2]
-		wins.append({"c": Vector2(c3.x, c3.z) - Vector2(n3.x, n3.z) * th * 0.5, "n": Vector2(n3.x, n3.z), "u": Vector2(u3.x, u3.z)})
+		wins.append({"c": Vector2(c3.x, c3.z) - Vector2(n3.x, n3.z) * th * 0.5, "n": Vector2(n3.x, n3.z), "u": Vector2(u3.x, u3.z), "k": int(wp[3]), "lvl": li, "hw": Ruins.WW / 2 + 6.0})
 
 ## Kollision eines begehbaren Hauses: vier Wände mit Eingängen, Sturz über
 ## den Eingängen, Decke über dem Erdgeschoss.
@@ -728,8 +781,9 @@ func _house_walls(w: Wall, spans: Array, th: float, ceil_y: float) -> void:
 		var c := Wall.new()
 		c.part = true
 		c.x = x0 + th; c.y = z0 + th; c.w = w.w - 2 * th; c.h = w.h - 2 * th
-		c.y0 = ceil_y
-		c.hgt = ceil_y + 14.0
+		c.y0 = ceil_y - 8.0
+		c.hgt = ceil_y
+		c.flr = true
 		walls.append(c)
 
 ## Kisten, Schutt und Möbel in einem begehbaren Haus
@@ -747,9 +801,13 @@ func _furnish(hb: Array) -> void:
 		for o in spots:
 			if q.distance_to(o) < 55:
 				ok = false
-		# nicht direkt hinter einem Eingang
+		# nicht direkt hinter einem Eingang und nicht auf der Treppe
 		if ok and _near_door(hb, q, 70.0):
 			ok = false
+		if ok:
+			for L in lvls:
+				if L.w == w and (L.st as Rect2).grow(34).has_point(q):
+					ok = false
 		if ok:
 			spots.append(q)
 	for i in spots.size():
@@ -768,6 +826,219 @@ func _furnish(hb: Array) -> void:
 			fw.x = q.x - 14; fw.y = q.y - 14; fw.w = 28; fw.h = 28; fw.hgt = 24
 			walls.append(fw)
 
+## Treppe an einer langen Innenwand ohne Tür (wenn möglich), 150 lang, 46 breit
+func _stair_rect(w: Wall, th: float, doors: Array) -> Rect2:
+	var ix0 := w.x + th
+	var iz0 := w.y + th
+	var iw := w.w - 2 * th
+	var ih := w.h - 2 * th
+	var L := minf(150.0, maxf(iw, ih) - 70.0)
+	var B := 46.0
+	var sides_d := []
+	for d in doors:
+		sides_d.append(int(d[0]))
+	if iw >= ih:
+		var top := not sides_d.has(0) or sides_d.has(2)
+		if sides_d.has(0) and not sides_d.has(2):
+			top = false
+		var z := iz0 if top else iz0 + ih - B
+		var x := ix0 + 18.0 if randf() < 0.5 else ix0 + iw - 18.0 - L
+		return Rect2(x, z, L, B)
+	var left := not sides_d.has(3) or sides_d.has(1)
+	if sides_d.has(3) and not sides_d.has(1):
+		left = false
+	var xx := ix0 if left else ix0 + iw - B
+	var zz := iz0 + 18.0 if randf() < 0.5 else iz0 + ih - 18.0 - L
+	return Rect2(xx, zz, B, L)
+
+## Hoher begehbarer Turm: Betonrahmen mit fünf Plattformen, Treppen und Brüstungen
+const TOWER_S := 170.0
+const TOWER_N := 5
+func _add_tower(sp: Vector2) -> void:
+	var c := Vector2.ZERO
+	var found := false
+	for tr in 200:
+		c = Vector2(rnd(500, W - 500), rnd(500, W - 500))
+		if c.distance_to(Vector2(W / 2, W / 2)) < 650 or c.distance_to(sp) < 600:
+			continue
+		if in_wall(c.x, c.y, TOWER_S * 0.8) or _hits_house(c.x - TOWER_S / 2, c.y - TOWER_S / 2, TOWER_S, TOWER_S, 60):
+			continue
+		var near_lift := false
+		for L0 in lifts:
+			if hyp(L0.x - c.x, L0.y - c.y) < 300:
+				near_lift = true
+		if near_lift:
+			continue
+		found = true
+		break
+	if not found:
+		return
+	var x0 := c.x - TOWER_S / 2
+	var z0 := c.y - TOWER_S / 2
+	var FH := Ruins.FH
+	houses.append(Rect2(x0, z0, TOWER_S, TOWER_S))
+	var stair := Rect2(x0 + 20, z0 + 16, 130, 46)
+	var li := lvls.size()
+	var tw := Wall.new()
+	tw.x = x0; tw.y = z0; tw.w = TOWER_S; tw.h = TOWER_S; tw.hgt = TOWER_N * FH + 30.0
+	lvls.append({"r": Rect2(x0, z0, TOWER_S, TOWER_S), "w": tw, "n": TOWER_N, "st": stair, "base": 0.0, "tower": true})
+	# Eckpfeiler
+	for q in [[0, 0], [TOWER_S - 16, 0], [0, TOWER_S - 16], [TOWER_S - 16, TOWER_S - 16]]:
+		var pw := Wall.new()
+		pw.part = true
+		pw.x = x0 + q[0]; pw.y = z0 + q[1]; pw.w = 16; pw.h = 16
+		pw.hgt = TOWER_N * FH + 36.0
+		walls.append(pw)
+	# Plattformen (Sicht/Kugeln) und Brüstungen je Stockwerk; über die Brüstung kann man springen
+	for k in range(1, TOWER_N + 1):
+		var sl := Wall.new()
+		sl.part = true
+		sl.flr = true
+		sl.x = x0; sl.y = z0; sl.w = TOWER_S; sl.h = TOWER_S
+		sl.y0 = k * FH - 8.0
+		sl.hgt = k * FH
+		walls.append(sl)
+		for sd in 4:
+			var bw := Wall.new()
+			bw.part = true
+			bw.y0 = k * FH - 8.0
+			bw.hgt = k * FH + 30.0
+			match sd:
+				0: bw.x = x0; bw.y = z0; bw.w = TOWER_S; bw.h = 6
+				1: bw.x = x0 + TOWER_S - 6; bw.y = z0; bw.w = 6; bw.h = TOWER_S
+				2: bw.x = x0; bw.y = z0 + TOWER_S - 6; bw.w = TOWER_S; bw.h = 6
+				3: bw.x = x0; bw.y = z0; bw.w = 6; bw.h = TOWER_S
+			walls.append(bw)
+			var nn: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][sd]
+			var uu := Vector2(-nn.y, nn.x)
+			wins.append({"c": c + nn * (TOWER_S / 2 - 3), "n": nn, "u": uu, "k": k, "lvl": li, "hw": TOWER_S / 2 - 26.0, "br": true})
+	# seltene Kiste ganz oben
+	var cr := Crate.new()
+	cr.x = c.x + 30; cr.y = c.y + 40
+	cr.rare = true
+	cr.lvl = li
+	cr.lk = TOWER_N
+	crates.append(cr)
+	tower_c = c
+
+var tower_c := Vector2(-1, -1)
+
+## Turm darstellen: Beton, Eckpfeiler, Plattformen mit Treppenloch, Brüstungen, Treppen
+func _tower_mesh() -> void:
+	for L in lvls:
+		if not L.tower:
+			continue
+		var r := Ruins.new()
+		var conc := Color(0.55, 0.54, 0.51, 0.0)
+		var dark := Color(0.4, 0.39, 0.37, 0.0)
+		r.c_cap = Color(0.5, 0.49, 0.46, 0.0)
+		r.c_ceil = Color(0.32, 0.31, 0.3, 0.0)
+		r.c_stone = dark
+		r.st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var w: Wall = L.w
+		var x0 := w.x
+		var z0 := w.y
+		var x1 := w.x + w.w
+		var z1 := w.y + w.h
+		var FH := Ruins.FH
+		var top := TOWER_N * FH
+		r.box(Vector3(x0 - 8, -30, z0 - 8), Vector3(x1 + 8, 3, z1 + 8), dark, r.c_cap)
+		for q in [[x0, z0], [x1 - 16, z0], [x0, z1 - 16], [x1 - 16, z1 - 16]]:
+			r.box(Vector3(q[0], 0, q[1]), Vector3(q[0] + 16, top + 36, q[1] + 16), conc, conc)
+		for k in range(1, TOWER_N + 1):
+			r._slab(x0, z0, x1, z1, k * FH, L.st)
+			var y := k * FH
+			r.box(Vector3(x0 + 16, y, z0), Vector3(x1 - 16, y + 30, z0 + 6), conc, conc)
+			r.box(Vector3(x0 + 16, y, z1 - 6), Vector3(x1 - 16, y + 30, z1), conc, conc)
+			r.box(Vector3(x0, y, z0 + 16), Vector3(x0 + 6, y + 30, z1 - 16), conc, conc)
+			r.box(Vector3(x1 - 6, y, z0 + 16), Vector3(x1, y + 30, z1 - 16), conc, conc)
+		for k in TOWER_N:
+			r.stair_flight(L.st, k * FH, FH, dark, r.c_cap)
+		# Antenne mit Warnlicht oben
+		r.box(Vector3(x1 - 14, top + 36, z1 - 14), Vector3(x1 - 10, top + 140, z1 - 10), dark, dark)
+		var mesh := r.st.commit()
+		var gn := _gnode(float(L.base))
+		_ruin_block(w, gn, {}, r, mesh)
+		var lamp := addm(sph(4, 8, 6), glow(0xff3a2a, 3.0), x1 - 12, top + 144, z1 - 12, gn, false)
+		var ol := OmniLight3D.new()
+		ol.light_color = Color("#ff3a2a")
+		ol.omni_range = 160
+		ol.light_energy = 1.5
+		ol.position = lamp.position
+		gn.add_child(ol)
+
+## Bodenhöhen der Ebenen festlegen (nach dem Gelände)
+func _finish_lvls() -> void:
+	for L in lvls:
+		var w: Wall = L.w
+		L.base = minf(minf(gh(w.x, w.y), gh(w.x + w.w, w.y)), minf(gh(w.x, w.y + w.h), minf(gh(w.x + w.w, w.y + w.h), gh(w.x + w.w / 2, w.y + w.h / 2))))
+	for c in crates:
+		if c.lvl >= 0:
+			c.h = lvls[c.lvl].base + c.lk * Ruins.FH - gh(c.x, c.y)
+
+## Höchster Boden unter (x, y), der höchstens STEP_UP über der jetzigen Höhe liegt (absolut)
+func _support(x: float, y: float, cur: float) -> float:
+	var sup := gh(x, y)
+	var FH := Ruins.FH
+	for L in lvls:
+		var r: Rect2 = L.r
+		if not r.has_point(Vector2(x, y)):
+			continue
+		var base: float = L.base
+		var st: Rect2 = L.st
+		var on_st := st.has_point(Vector2(x, y))
+		for k in range(1, int(L.n) + 1):
+			var f := base + k * FH
+			if not on_st and f <= cur + STEP_UP:
+				sup = maxf(sup, f)
+		if on_st:
+			var tt := (x - st.position.x) / st.size.x if st.size.x >= st.size.y else (y - st.position.y) / st.size.y
+			tt = clampf(tt, 0.0, 1.0)
+			for k in int(L.n):
+				var hs := base + (k + tt) * FH
+				if hs <= cur + STEP_UP:
+					sup = maxf(sup, hs)
+	return sup
+
+## Läufer auf Böden, Treppen und Plattformen halten; Absturz kostet 80 % der Gesundheit
+func _floor_step(dt: float) -> void:
+	var g0 := gh(p.x, p.y)
+	if pa < -1e8:
+		pa = g0
+	var sup := _support(p.x, p.y, pa)
+	if sup >= pa:
+		if falling:
+			_land(sup)
+		pa = sup
+	elif not falling and pa - sup <= 16.0:
+		pa = sup
+	else:
+		if not falling:
+			falling = true
+			fall_top = pa
+			fall_v = 0.0
+		fall_v += GRAV * dt
+		pa -= fall_v * dt
+		if pa <= sup:
+			_land(sup)
+			pa = sup
+	el = maxf(0.0, pa - g0)
+
+func _land(at: float) -> void:
+	falling = false
+	var drop := fall_top - at
+	fall_v = 0.0
+	if drop > FALL_MIN and not over:
+		var dmg := p.mx * 0.8
+		dmg_num(p.x, p.y, 50.0, dmg, "#ff5a2a")
+		fx(p.x, p.y - 40, "Abgestürzt!", "#ff5a2a")
+		noise_at(200.0)
+		hurt_p(dmg, p.x, p.y, null)
+		if p.hp <= 0 and not over:
+			end(false, "Abgestürzt")
+	elif drop > 20.0:
+		Sfx.rumble(0.25, 0.1, 70)
+
 ## Nächstes Fenster, durch das der Läufer springen kann (direkt davor oder dahinter)
 func _find_window() -> int:
 	var best := -1
@@ -780,7 +1051,14 @@ func _find_window() -> int:
 			continue
 		var along := absf(d.dot(wn.u))
 		var across := absf(d.dot(wn.n))
-		if along < Ruins.WW / 2 + 6.0 and across < 34.0 and across < bd:
+		# nur Fenster auf der eigenen Höhe
+		var lv: int = int(wn.get("lvl", -1))
+		if lv >= 0:
+			if absf(pa - (float(lvls[lv].base) + int(wn.k) * Ruins.FH)) > 24.0:
+				continue
+		elif el > 24.0:
+			continue
+		if along < float(wn.get("hw", Ruins.WW / 2 + 6.0)) and across < 34.0 and across < bd:
 			bd = across
 			best = i
 	return best
@@ -966,6 +1244,8 @@ static func _slab(tr: Vector2, o: float, d: float, lo: float, hi2: float) -> Vec
 
 func push_o(o, r: float, h := -1.0) -> void:
 	for w in walls:
+		if w.flr:
+			continue
 		if h >= 0 and (h > w.hgt + r + 6 or h + r < w.y0):
 			continue
 		if h < 0 and w.y0 > 60.0:
@@ -1397,7 +1677,7 @@ func rig_c() -> Dictionary:
 	var sa := sin(p.ang)
 	var dir := Vector3(ca * cp, sin(p.pitch), sa * cp)
 	var A := ads
-	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr + jz * 0.85, p.y + ca * (30 + 12 * A))
+	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr + jz * 0.85 + el, p.y + ca * (30 + 12 * A))
 	var mb := 120.0 - 48 * A
 	var bd := mb
 	var d := 14.0
@@ -1472,7 +1752,7 @@ func fire_p(w: Dictionary) -> void:
 	var dd := hyp3(ap.x - x0, ap.z - z0, ap.y - 34)
 	var off: float = dd * w.spr * (1 - 0.7 * ads)
 	for i in w.pel:
-		shoot3(x0, z0, 34 - 12 * cr + jz, ap.x + rnd(-off, off), ap.z + rnd(-off, off), ap.y + rnd(-off, off) * 0.7, w.spd, w.dmg * p.dm, true, w.range / w.spd)
+		shoot3(x0, z0, 34 - 12 * cr + jz + el, ap.x + rnd(-off, off), ap.z + rnd(-off, off), ap.y + rnd(-off, off) * 0.7, w.spd, w.dmg * p.dm, true, w.range / w.spd)
 
 # ---------- Eingabe ----------
 func _unhandled_input(e: InputEvent) -> void:
@@ -1817,14 +2097,15 @@ func step(dt: float) -> void:
 	if not vaulting:
 		p.x += (-ca * iy - sa * ix) * spd * dt
 		p.y += (-sa * iy + ca * ix) * spd * dt
-		push_o(p, 15)
+		push_o(p, 15, el)
+	_floor_step(dt)
 	if heal_t > 0:
 		heal_t -= dt
 		p.hp = minf(p.mx, p.hp + 40 * dt)
 		heal_tick -= dt
 		if heal_tick <= 0:
 			heal_tick = 0.3
-			dmg_num(p.x, p.y, 50.0 + jz, 12, "#5fe08a")
+			dmg_num(p.x, p.y, 50.0 + jz + el, 12, "#5fe08a")
 			dnum[-1].txt = "+12"
 			Sfx.rumble(0.14, 0.0, 60)
 	cd -= dt
@@ -1888,7 +2169,7 @@ func step(dt: float) -> void:
 	for c in crates:
 		if c.open:
 			continue
-		if dist_p(c) < 46:
+		if dist_p(c) < 46 and absf(c.h - el) < 40.0:
 			c.prog += dt
 			if c.prog >= 0.7:
 				c.open = true
@@ -1944,7 +2225,7 @@ func step(dt: float) -> void:
 		for i in 2:
 			en.append(mk(spot(700, Vector2(p.x, p.y)), "d"))
 	# Ernter
-	var PH := (22.0 if p.crouch else 42.0) + jz
+	var PH := (22.0 if p.crouch else 42.0) + jz + el
 	var moving := il > 0.1
 	var bush := in_bush(p.x, p.y)
 	for e in en:
@@ -2034,14 +2315,14 @@ func step(dt: float) -> void:
 					break
 			if b.life <= 0:
 				continue
-		if b.team != "p" and not b.wz and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz) < 75.0:
+		if b.team != "p" and not b.wz and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz + el) < 75.0:
 			# knapp vorbei: Überschallknall und Pfeifen
 			b.wz = true
 			Sfx.play("whiz")
 			shake = maxf(shake, 1.2)
 			if Sfx.pad_on:
 				Sfx.rumble(0.12, 0.0, 40)
-		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, (36.0 if p.crouch else 54.0) + jz, jz):
+		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, (36.0 if p.crouch else 54.0) + jz + el, jz + el):
 			p.hp -= b.dmg
 			p.hit = 0.15
 			if prun:
@@ -2433,7 +2714,7 @@ func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			h.c = null
 			var bd := 900.0
 			for c in crates:
-				if not c.open and not c.sack:
+				if not c.open and not c.sack and c.h < 2.0:
 					var dc := hyp(c.x - h.x, c.y - h.y)
 					if dc < bd:
 						bd = dc
@@ -3540,7 +3821,7 @@ func _build_gun() -> void:
 
 func _crate_mesh(c: Crate) -> void:
 	var g := Node3D.new()
-	g.position = Vector3(c.x, gh(c.x, c.y), c.y)
+	g.position = Vector3(c.x, gh(c.x, c.y) + c.h, c.y)
 	g.rotation.y = rnd(0, 3)
 	world.add_child(g)
 	if c.sack:
@@ -4307,7 +4588,7 @@ func _ray_node(a: Vector3, b: Vector3, r: float, m: Material, node: MeshInstance
 func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
 	if e.node == null:
 		return
-	var tgt := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz, p.y)
+	var tgt := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz + el, p.y)
 	var mz := _muzzle(e)
 	if e.wv == "laser":
 		if e.chg > 0.0:
@@ -4421,7 +4702,7 @@ func _laser_fire(e: Ent, mz: Vector3, dirv: Vector3) -> void:
 			endp = q
 			break
 	# Spieler getroffen? Abstand der Brust zum Strahl
-	var chest := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz, p.y)
+	var chest := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz + el, p.y)
 	var ab := endp - mz
 	var tt := clampf((chest - mz).dot(ab) / maxf(1.0, ab.length_squared()), 0.0, 1.0)
 	var cp := mz + ab * tt
@@ -4500,7 +4781,7 @@ func _rockets(dt: float) -> void:
 		r.home -= dt
 		if r.home > 0.0:
 			# leicht nachlenken
-			var tg := Vector3(p.x, gh(p.x, p.y) + 30.0 + jz, p.y)
+			var tg := Vector3(p.x, gh(p.x, p.y) + 30.0 + jz + el, p.y)
 			var cur := Vector3(r.x, gh(r.x, r.y) + r.h, r.y)
 			var want := (tg - cur).normalized() * r.v.length()
 			r.v = r.v.lerp(want, minf(1.0, dt * 1.6))
@@ -4518,7 +4799,7 @@ func _rockets(dt: float) -> void:
 		var hit := r.life <= 0.0 or r.h <= 2.0
 		if not hit and seg_wall(ox, oz, oh, r.x, r.y, r.h) >= 0.0:
 			hit = true
-		if not hit and hyp3(r.x - p.x, r.y - p.y, r.h - 30.0 - jz) < 26.0:
+		if not hit and hyp3(r.x - p.x, r.y - p.y, r.h - 30.0 - jz - el) < 26.0:
 			hit = true
 		if not hit:
 			for h in hu:
@@ -4576,7 +4857,7 @@ func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null) -
 	for i in 3:
 		spark(x + rnd(-10, 10), z + rnd(-10, 10), 0xffb050, 8, h + 4)
 	Sfx.play_at(self, "rocket_hit", Vector3(x, gy + h, z), 1.0)
-	var dp := hyp3(x - p.x, z - p.y, h - 30.0 - jz)
+	var dp := hyp3(x - p.x, z - p.y, h - 30.0 - jz - el)
 	shake = maxf(shake, clampf(16.0 - dp * 0.02, 2.0, 16.0))
 	if Sfx.pad_on and dp < 700.0:
 		Sfx.rumble(0.8 * (1.0 - dp / 700.0), 0.9 * (1.0 - dp / 700.0), 320)
@@ -5573,8 +5854,8 @@ func _draw3d(dt: float) -> void:
 	cr += ((1.0 if p.crouch else 0.0) - cr) * minf(1, dt * 8)
 	pv_speed += ((mvd / maxf(dt, 0.001)) - pv_speed) * minf(1, dt * 12)
 	prun.update(pv_speed, fx2, spr, cr, 0.0 if spr else 1.0, dt)
-	pm.position = Vector3(p.x, gp + jz, p.y)
-	prun.set_air(jz / 5.0 if jv != 0.0 or jz > 0.0 else 0.0)
+	pm.position = Vector3(p.x, gp + jz + el, p.y)
+	prun.set_air((jz + (fall_top - pa if falling else 0.0)) / 5.0 if jv != 0.0 or jz > 0.0 or falling else 0.0)
 	pm.rotation.y = -p.ang
 	prun.set_hit(p.hit > 0)
 	# Heilen: grüner Schimmer am Bildrand, grünes Leuchten der Figur, aufsteigende Funken

@@ -36,7 +36,9 @@ var extra_rubble := []   # Schutthaufen (lokale Positionen)
 var hollow := false      # begehbares Erdgeschoss
 var ceil_y := -1.0       # Höhe der Decke über dem Erdgeschoss (-1 = offen, kein Dach)
 var door_spans := []     # je Seite: Liste [s0, s1] der Eingänge
-var win_pts := []        # Fenster im Erdgeschoss begehbarer Häuser: [Mitte außen, Normale, Richtung]
+var win_pts := []        # Fenster begehbarer Stockwerke: [Mitte außen, Normale, Richtung, Stockwerk]
+var storeys := 1         # begehbare Stockwerke (1 = nur Erdgeschoss)
+var stair := Rect2()     # Grundfläche der Treppe (Weltkoordinaten), Treppe steigt entlang der längeren Seite
 var snow := false
 var c_top := Color(0.6, 0.57, 0.52, 0.0)
 var c_ceil := Color(0.24, 0.22, 0.2, 0.0)
@@ -51,6 +53,8 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	snow = opts.get("snow", false)
 	door_spans = [[], [], [], []]
 	win_pts = []
+	storeys = int(opts.get("storeys", 1))
+	stair = opts.get("stair", Rect2())
 	for d in opts.get("doors", []):
 		door_spans[d[0]].append([d[1] - DWB / 2, d[1] + DWB / 2])
 	if snow:
@@ -73,7 +77,7 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	# eingestürzte Ecken: Tiefe und Reichweite je Ecke
 	var corner := []
 	for i in 4:
-		if randf() < 0.45 and hgt > 1.2 * M * 3:
+		if storeys == 1 and randf() < 0.45 and hgt > 1.2 * M * 3:
 			corner.append([hgt * randf_range(0.22, 0.42), randf_range(1.8, 5.0) * M])
 		else:
 			corner.append([0.0, 1.0])
@@ -90,7 +94,11 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	cap_y = maxf(cap_y - 10.0, 0.0)
 	ceil_y = -1.0
 	var has_cap := true
-	if hollow:
+	if hollow and storeys > 1:
+		# mehrere begehbare Stockwerke mit Treppe, Dach darüber
+		ceil_y = FH
+		cap_y = maxf(cap_y, storeys * FH + 12.0)
+	elif hollow:
 		if min_top > FH + 24.0:
 			# Erdgeschoss mit Decke, darüber ausgebrannte Stockwerke
 			ceil_y = FH
@@ -108,7 +116,12 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 		_quad(Vector3(a.x, cap_y, a.z), Vector3(b.x, cap_y, a.z), Vector3(b.x, cap_y, b.z), Vector3(a.x, cap_y, b.z), Vector3.UP, c_cap)
 		for k in randi_range(2, 5):
 			extra_rubble.append(Vector3(randf_range(a.x + 10, b.x - 10), cap_y, randf_range(a.z + 10, b.z - 10)))
-	if ceil_y > 0.0:
+	if storeys > 1:
+		# Geschossdecken mit Treppenloch, Treppen dazwischen
+		for k in range(1, storeys):
+			_slab(a.x, a.z, b.x, b.z, k * FH, stair)
+			_stairs(k - 1)
+	elif ceil_y > 0.0:
 		# Decke des Erdgeschosses (Unterseite sichtbar von innen), mit Balken
 		_quad(Vector3(a.x, ceil_y, b.z), Vector3(b.x, ceil_y, b.z), Vector3(b.x, ceil_y, a.z), Vector3(a.x, ceil_y, a.z), Vector3.DOWN, c_ceil)
 		var bx := a.x + 30.0
@@ -148,6 +161,55 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 						_beam(start + dir * len * 0.5, dir, len, 0.22 * M)
 				k += 1
 	return st.commit()
+
+## Geschossdecke (8 dick) mit Loch für die Treppe
+func _slab(ax: float, az: float, bx: float, bz: float, y: float, hole: Rect2) -> void:
+	var hx0 := clampf(hole.position.x, ax, bx)
+	var hx1 := clampf(hole.end.x, ax, bx)
+	var hz0 := clampf(hole.position.y, az, bz)
+	var hz1 := clampf(hole.end.y, az, bz)
+	var parts := [[ax, az, hx0, bz], [hx1, az, bx, bz], [hx0, az, hx1, hz0], [hx0, hz1, hx1, bz]]
+	for r in parts:
+		if r[2] - r[0] < 0.5 or r[3] - r[1] < 0.5:
+			continue
+		_quad(Vector3(r[0], y, r[1]), Vector3(r[2], y, r[1]), Vector3(r[2], y, r[3]), Vector3(r[0], y, r[3]), Vector3.UP, c_cap)
+		_quad(Vector3(r[0], y - 8.0, r[3]), Vector3(r[2], y - 8.0, r[3]), Vector3(r[2], y - 8.0, r[1]), Vector3(r[0], y - 8.0, r[1]), Vector3.DOWN, c_ceil)
+	# Kanten des Lochs
+	_box_side(Vector3(hx0, y - 8.0, hz0), Vector3(hx1, y, hz0), Vector3(0, 0, 1))
+	_box_side(Vector3(hx0, y - 8.0, hz1), Vector3(hx1, y, hz1), Vector3(0, 0, -1))
+	_box_side(Vector3(hx0, y - 8.0, hz0), Vector3(hx0, y, hz1), Vector3(1, 0, 0))
+	_box_side(Vector3(hx1, y - 8.0, hz0), Vector3(hx1, y, hz1), Vector3(-1, 0, 0))
+
+func _box_side(p0: Vector3, p1: Vector3, nrm: Vector3) -> void:
+	if absf(nrm.z) > 0.5:
+		_quad(Vector3(p0.x, p0.y, p0.z), Vector3(p0.x, p1.y, p0.z), Vector3(p1.x, p1.y, p0.z), Vector3(p1.x, p0.y, p0.z), nrm, c_stone)
+	else:
+		_quad(Vector3(p0.x, p0.y, p0.z), Vector3(p0.x, p1.y, p0.z), Vector3(p0.x, p1.y, p1.z), Vector3(p0.x, p0.y, p1.z), nrm, c_stone)
+
+## Quader (alle sechs Seiten)
+func box(p0: Vector3, p1: Vector3, col: Color, top: Color) -> void:
+	_quad(Vector3(p0.x, p1.y, p0.z), Vector3(p1.x, p1.y, p0.z), Vector3(p1.x, p1.y, p1.z), Vector3(p0.x, p1.y, p1.z), Vector3.UP, top)
+	_quad(Vector3(p0.x, p0.y, p1.z), Vector3(p1.x, p0.y, p1.z), Vector3(p1.x, p0.y, p0.z), Vector3(p0.x, p0.y, p0.z), Vector3.DOWN, col)
+	_quad(Vector3(p0.x, p0.y, p0.z), Vector3(p0.x, p1.y, p0.z), Vector3(p1.x, p1.y, p0.z), Vector3(p1.x, p0.y, p0.z), Vector3(0, 0, -1), col)
+	_quad(Vector3(p1.x, p0.y, p1.z), Vector3(p1.x, p1.y, p1.z), Vector3(p0.x, p1.y, p1.z), Vector3(p0.x, p0.y, p1.z), Vector3(0, 0, 1), col)
+	_quad(Vector3(p0.x, p0.y, p1.z), Vector3(p0.x, p1.y, p1.z), Vector3(p0.x, p1.y, p0.z), Vector3(p0.x, p0.y, p0.z), Vector3(-1, 0, 0), col)
+	_quad(Vector3(p1.x, p0.y, p0.z), Vector3(p1.x, p1.y, p0.z), Vector3(p1.x, p1.y, p1.z), Vector3(p1.x, p0.y, p1.z), Vector3(1, 0, 0), col)
+
+## Treppe von Stockwerk k nach k+1: Stufenblöcke entlang der längeren Seite der Grundfläche
+func _stairs(k: int) -> void:
+	stair_flight(stair, k * FH, FH, c_stone, c_cap)
+
+func stair_flight(r: Rect2, y0: float, rise: float, col: Color, top: Color) -> void:
+	var n := 12
+	var along_x := r.size.x >= r.size.y
+	for i in n:
+		var t0 := float(i) / n
+		var t1 := float(i + 1) / n
+		var hy := y0 + rise * t1
+		if along_x:
+			box(Vector3(r.position.x + r.size.x * t0, y0, r.position.y), Vector3(r.position.x + r.size.x * t1, hy, r.end.y), col, top)
+		else:
+			box(Vector3(r.position.x, y0, r.position.y + r.size.y * t0), Vector3(r.end.x, hy, r.position.y + r.size.y * t1), col, top)
 
 ## Oberkante einer Fassade: Liste [s_von, s_bis, höhe]
 func _profile(L: float, hgt: float, c_start: Array, c_end: Array) -> Array:
@@ -216,8 +278,8 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 			continue
 		var notch: bool = op[3] > mt - 0.3 * M
 		kept.append([op[0], op[1], op[2], op[3], op[4], notch])
-		if hollow and op[4] == 0 and op[2] < FH and not notch:
-			win_pts.append([o + u * ((op[0] + op[1]) / 2.0), n, u])
+		if hollow and op[4] == 0 and op[2] < FH * storeys and not notch:
+			win_pts.append([o + u * ((op[0] + op[1]) / 2.0), n, u, int(op[2] / FH)])
 	# Bruchstellen entlang der Fassade
 	var cuts := [0.0, L]
 	for seg in pr:
@@ -328,7 +390,7 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 			if op[4] == 0:
 				_ledge(o, u, n, s0 - 3, s1 + 3, y0 - 0.08 * M, 0.08 * M, 0.12 * M)
 			var r := randf()
-			if hollow and op[4] == 0 and y0 < FH:
+			if hollow and op[4] == 0 and y0 < FH * storeys:
 				r = 1.0   # Erdgeschossfenster begehbarer Häuser bleiben frei: man springt hindurch
 			if op[4] == 0 and y0 < FH and r < 0.25:
 				# vernagelte Bretter im Erdgeschoss

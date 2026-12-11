@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00006** · ein Spiel von **Nebelwand**
+Version **1.00007** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -24,6 +24,10 @@ Beim ersten Öffnen braucht Godot ein paar Sekunden, um Bilder und Töne einzule
 In der Mitte jedes Gebiets liegt eines davon, bewacht von Drohnen. Erst wenn es über einen Ausgang nach Tiefstadt gebracht wurde, ist das Gebiet geschafft. Wer mit dem Teil fällt, verliert es wieder. Mit allen sechs Teilen zündet Mara den Sender (Zwischensequenz), das Spiel ist gewonnen – doch ein Rest von AION startet neu. Der Läufer steigt einen Rang auf und alles beginnt von vorn; mit jedem Rang richten die Maschinen 10 % mehr Schaden an und sind angriffslustiger.
 
 Die Story hat sechs Kapitel, eines je Gebiet (Akt 1 bis 4). Ein Kapitel wird frei, sobald sein Gebiet frei wird; nach dem ersten Sieg bekommt Kapitel 6 seinen Schluss mit dem Epilog, und alle Kapitel bleiben lesbar. Im Story-Reiter stehen links die Kapitel, rechts der Text des gewählten Kapitels. Die Läuferstufe steigt unabhängig davon mit erfolgreichen Raids.
+
+## Höhen
+
+Ab Frostheim gibt es mehrstöckige Häuser mit Treppen, und in jedem Gebiet steht ein hoher begehbarer Turm (fünf Plattformen). Durch Fenster und über Brüstungen kann man springen – wer dabei tiefer als etwa 2 m fällt, verliert 80 % seiner gesamten Gesundheit.
 
 ## Was drin ist
 

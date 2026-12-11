@@ -168,6 +168,7 @@ func _process(dt: float) -> void:
 const TIP_DELAY := 0.45
 const TIP_SHOW := 10.0
 var _tip_shown := 0.0
+var _tip_key := ""
 
 func _tips(dt: float) -> void:
 	var src: Control = null
@@ -176,15 +177,39 @@ func _tips(dt: float) -> void:
 			src = get_viewport().gui_get_focus_owner()
 		else:
 			src = get_viewport().gui_get_hovered_control()
-	if src == null or not is_ancestor_of(src):
+	# eingebaute Tooltips nie zeigen (auch an nachträglich gesetzten Texten)
+	if src and src.tooltip_text != "":
+		src.set_meta("tip", src.tooltip_text)
+		src.tooltip_text = ""
+	# Besitzer des Hinweises suchen: das nächste Element mit Hinweistext
+	var owner_n: Node = null
+	var tt := ""
+	if src != null and is_ancestor_of(src):
+		var n: Node = src
+		for i in 6:
+			if n == null or n == self:
+				break
+			if n is Control and (n as Control).tooltip_text != "":
+				n.set_meta("tip", (n as Control).tooltip_text)
+				(n as Control).tooltip_text = ""
+			if n.has_meta("tip") and str(n.get_meta("tip")) != "":
+				tt = str(n.get_meta("tip"))
+				owner_n = n
+				break
+			n = n.get_parent()
+	# gleicher Hinweis wie eben (auch wenn das Menü neu aufgebaut wurde): Zeit läuft weiter
+	var key := tt
+	if owner_n == null:
 		tipbox.visible = false
 		_tip_for = null
+		_tip_key = ""
 		return
-	if src != _tip_for:
-		_tip_for = src
+	if key != _tip_key:
+		_tip_key = key
 		_tip_t = 0.0
 		_tip_shown = 0.0
 		tipbox.visible = false
+	_tip_for = src
 	_tip_t += dt
 	if tipbox.visible:
 		_tip_shown += dt
@@ -192,17 +217,6 @@ func _tips(dt: float) -> void:
 			tipbox.visible = false
 		return
 	if _tip_t < TIP_DELAY or _tip_shown >= TIP_SHOW:
-		return
-	var tt := ""
-	var n: Node = src
-	for i in 5:
-		if n == null or n == self:
-			break
-		if n.has_meta("tip") and str(n.get_meta("tip")) != "":
-			tt = str(n.get_meta("tip"))
-			break
-		n = n.get_parent()
-	if tt == "":
 		return
 	tiplbl.text = tt
 	tipbox.reset_size()
