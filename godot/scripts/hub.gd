@@ -156,6 +156,11 @@ func _process(dt: float) -> void:
 		_diag_t = 0.2
 		pad_diag.text = _diag_text()
 	pad_l.text = "🎮 LB/RB wechselt den Bereich" if Sfx.pad_on else ""
+	# Story-Text mit dem rechten Stick blättern
+	if cur_tab == "gesch" and is_instance_valid(story_scroll) and story_scroll.is_visible_in_tree():
+		var ax := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		if absf(ax) > 0.2:
+			story_scroll.scroll_vertical += int(ax * 900.0 * dt)
 	_tips(dt)
 
 ## Hinweise (Tooltips) selbst steuern: Maus = Element unter dem Zeiger, Controller = ausgewählter
@@ -676,22 +681,69 @@ func _buy_key() -> void:
 	_act()
 
 # ---------- Reiter: Story ----------
+var story_sel := -1
+var story_scroll: ScrollContainer
+
+## Story: links die Kapitel (wie die Gebiete im Raid-Reiter), rechts der Text des gewählten Kapitels
 func _story_tab() -> void:
 	var S := Data.S
-	var v := _card(content, "Projekt Prometheus · Kapitel")
-	var prog := "Die Kapitel folgen dem Sender: Mit jedem gesicherten Senderteil geht die Geschichte weiter.\nLäuferstufe %d/%d · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
-	v.get_parent().tooltip_text = prog
-	var g := _grid(v, 2)
-	for i in Data.STORY.size():
+	var n := Data.STORY.size()
+	if story_sel < 0 or story_sel >= n or not Data.chapter_open(story_sel):
+		# neuestes freies Kapitel zeigen
+		story_sel = 0
+		for i in n:
+			if Data.chapter_open(i):
+				story_sel = i
+	if not S.seen.has(story_sel):
+		S.seen.append(story_sel)
+		Data.save()
+	var cs := _cols(2)
+	var v := _card(cs[0], "Kapitel")
+	v.get_parent().tooltip_text = "Projekt Prometheus: Jedes Kapitel gehört zu einem Gebiet und wird frei, sobald das Gebiet frei wird – also mit jedem gesicherten Senderteil. Nach dem Sieg bekommt Kapitel 6 sein Ende.\nLäuferstufe %d/%d · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
+	for i in n:
 		var c: Dictionary = Data.STORY[i]
-		var open: bool = Data.chapter_open(i)
-		var nw: bool = open and not S.seen.has(i)
-		var b := _sbtn("Lesen" if open else "🔒", func(): open_story.emit(i), "Pri" if open else "", "ch%d" % i)
-		b.disabled = not open
-		var sub: String = _mute(c.act) if open else _mute("%s · 🔒 %s" % [c.act, Data.chapter_lock(i)])
-		if nw:
-			sub = "[color=#3fd0b8]Neu[/color] · " + sub
-		_row(g, "%d · %s" % [i + 1, c.t if open else "???"], null, sub, [b], prog)
+		var o := Data.chapter_open(i)
+		var sub: String
+		if not o:
+			sub = _mute("🔒 %s" % Data.chapter_lock(i))
+		elif i == story_sel:
+			sub = "[color=#f2c46b]Wird gelesen[/color] · " + _mute("%s · %s" % [c.act, Data.MAPS[i].n])
+		else:
+			sub = ("[color=#3fd0b8]Neu[/color] · " if not S.seen.has(i) else "") + _mute("%s · %s" % [c.act, Data.MAPS[i].n])
+		var bt := ("Lesen ✓" if i == story_sel else "Lesen") if o else "🔒"
+		var b := _sbtn(bt, _pick_chapter.bind(i), "Ziel" if i == story_sel else "", "ch%d" % i)
+		b.disabled = not o
+		_row(v, ("%d · %s" % [i + 1, c.t]) if o else "Gesperrtes Kapitel", UI.pips(n, i + 1, Data.C_ACC, 8, 8), sub, [b], ("%s · %s" % [c.act, c.t]) if o else "Wird frei, sobald %s geschafft ist." % Data.MAPS[i - 1].n)
+	# rechts: Text
+	var c2: Dictionary = Data.STORY[story_sel]
+	var r := _card(cs[1], "Kapitel %d · %s" % [story_sel + 1, c2.t])
+	r.get_parent().tooltip_text = "%s · %s" % [c2.act, Data.MAPS[story_sel].n]
+	r.add_child(UI.rich("[color=#e8a33a]%s[/color][color=#a89f8c] · %s[/color]" % [c2.act, Data.MAPS[story_sel].n], 13))
+	story_scroll = ScrollContainer.new()
+	story_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	story_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	story_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story_scroll.custom_minimum_size.y = 120
+	r.add_child(story_scroll)
+	var txt := ""
+	for para in Data.chapter_text(story_sel):
+		var ps: String = para
+		if ps == ps.to_upper() and ps.length() < 60:
+			txt += "[center][b][color=#e8a33a]%s[/color][/b][/center]\n\n" % ps
+		else:
+			txt += ps + "\n\n"
+	var tl := UI.rich(txt.strip_edges(), 15)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tl.fit_content = true
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.add_theme_constant_override("line_separation", 3)
+	story_scroll.add_child(tl)
+
+func _pick_chapter(i: int) -> void:
+	story_sel = i
+	refresh(false)
+	if Sfx.pad_on:
+		_refocus.call_deferred("ch%d" % i)
 
 # ---------- Reiter: Log ----------
 func _fmt_t(t: int) -> String:

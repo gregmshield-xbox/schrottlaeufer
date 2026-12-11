@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00003
+- Story auf sechs Kapitel verdichtet, eines je Gebiet: Die Erhebung, Projekt Prometheus, Die Ernter, Die Jagd, Das Signal, Der letzte Impuls; jedes Kapitel endet mit dem Weg ins nächste Gebiet
+- Kapitel werden wie die Gebiete frei (Kapitel 1 sofort, jedes weitere mit dem Senderteil davor); nach dem ersten Sieg bekommt Kapitel 6 Akt 4 und den Epilog dazu, alle Kapitel bleiben lesbar
+- Story-Reiter wie der Raid-Reiter: links die Kapitel mit Akt und Gebiet, rechts der Text des gewählten Kapitels (Mausrad oder rechter Stick blättert)
+
 ## 1.00002
 - Neue Story „Projekt Prometheus“ in vier Akten und einem Epilog (8 Kapitel): AIONs Erhebung 2089, Tiefstadt zehn Jahre später, Maras Forscherteam und der Sender, die Ernter, AIONs Jagd, das Signal, der letzte Impuls und der Epilog mit AIONs Neustart, der den neuen Durchgang mit härteren Maschinen erklärt
 - Kapitel werden mit gesicherten Senderteilen frei (0, 0, 0, 1, 3, 5 Teile), Akt 4 und Epilog nach dem ersten Sieg; nach einem Sieg bleibt alles lesbar. Alle Kapitel einmal als „neu“ markiert

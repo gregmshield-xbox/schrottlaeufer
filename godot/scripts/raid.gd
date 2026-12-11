@@ -2435,7 +2435,7 @@ func end(ok: bool, why := "") -> void:
 		S.log = S.log.slice(0, 40)
 		Data.new_round()
 		var rk := Data.rank()
-		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDein Läufer erreicht Rang %d!\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Akt 4 und Epilog sind jetzt frei." % [rk, rk * 10]
+		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDein Läufer erreicht Rang %d!\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Kapitel 6 hat jetzt sein Ende, und alle Kapitel bleiben lesbar." % [rk, rk * 10]
 		mv = null
 		am = null
 		mouse_down = false
@@ -2474,11 +2474,9 @@ func end(ok: bool, why := "") -> void:
 	for k in Data.LVL_NEED:
 		if k > ok_before and k <= S.ok:
 			txt += "\nLäuferstufe %d erreicht: mehr Leben und Ausdauer!" % Data.r_lvl()
-	if ok and carry:
-		for i in Data.STORY.size():
-			var c: Dictionary = Data.STORY[i]
-			if not c.get("win", false) and int(c.get("parts", 0)) == Data.parts_found():
-				txt += "\nNeu in der Story: %s – „%s“" % [c.act, c.t]
+	if ok and carry and Data.parts_found() < Data.STORY.size():
+		var c: Dictionary = Data.STORY[Data.parts_found()]
+		txt += "\nNeu in der Story: Kapitel %d – „%s“" % [Data.parts_found() + 1, c.t]
 	if dl:
 		txt += "\nDrohne: +%d Schrott, +%d Elektronik" % [ds, de]
 	Data.save()

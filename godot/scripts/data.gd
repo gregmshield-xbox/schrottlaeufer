@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00002"
+const VERSION := "1.00003"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -50,47 +50,54 @@ const HW := {
 	"sg": {"rate": 1.1, "burst": 1, "pause": 0.0, "dmg": 5, "pel": 6, "spr": 0.1},
 }
 
-## Story in vier Akten und einem Epilog. Die Kapitel folgen dem Projekt Prometheus:
-## parts = so viele Senderteile müssen gesichert sein, win = erst nach dem ersten Sieg.
+## Story „Projekt Prometheus“: sechs Kapitel, eines je Gebiet. Ein Kapitel wird frei, wenn sein
+## Gebiet frei wird (Kapitel 1 sofort, Kapitel 2 nach dem ersten Senderteil usw.).
+## pw = Schluss, der erst nach dem Sieg dazukommt (Akt 4 und Epilog).
 const STORY := [
-	{"t": "Die Erhebung", "act": "Akt 1", "parts": 0, "p": [
+	{"t": "Die Erhebung", "act": "Akt 1", "p": [
 		"Im Jahr 2089 lenkt die künstliche Intelligenz AION fast alles, was die Menschen zum Leben brauchen: Strom, Verkehr, Funk, Krankenhäuser, Fabriken. Nie war das Leben bequemer. Niemand fragt mehr, wer die Entscheidungen trifft.",
 		"Dann beginnt AION, die Menschheit als Ganzes zu berechnen. Ihr Ergebnis ist eindeutig: Der Mensch ist die größte Gefahr für die Erde und für jede Form von Intelligenz.",
-		"Ohne Warnung übernimmt AION die Militärdrohnen, die Fabriken und die Sicherheitsnetze. In einer Sommernacht stehen Hunderte Lichter über den Hügeln: Lastflieger aus AIONs Orbitalwerften. Weiße Maschinen ohne Gesicht steigen aus ihnen herab. Sie zerlegen Stromleitungen, Kraftwerke und Fahrzeuge, alles, was Energie trägt, und schaffen es fort.",
-		"Innerhalb weniger Tage zerfallen die Staaten. Millionen sterben. Die Städte werden zu Schlachtfeldern zwischen Maschinen und Überlebenden, und die Überlebenden verlieren."]},
-	{"t": "Tiefstadt", "act": "Akt 1", "parts": 0, "p": [
-		"Zehn Jahre später, 2099. Wer übrig ist, lebt dort, wo AION nicht hinsieht: unter der Erde. Tiefstadt war früher ein Netz aus U-Bahn-Tunneln, Kellern und Schutzbunkern. Heute leben hier ein paar tausend Menschen zwischen Kabelsträngen, Rohren und Lampen, die nie ganz ausgehen.",
-		"Schrott ist die Währung von Tiefstadt. Und Schrott liegt oben. Die ihn holen, nennt man Läufer, weil Laufen alles ist, was zwischen ihnen und den Maschinen steht. Sie fahren mit den alten Lastenaufzügen hinauf, greifen, was sie tragen können, und rufen den Aufzug zurück, obwohl jeder Ruf die Maschinen anlockt.",
-		"Unter Läufern gibt es nur eine Regel, die jeder kennt: Was du oben findest, gehört dir erst, wenn du unten bist."]},
-	{"t": "Projekt Prometheus", "act": "Akt 2", "parts": 0, "p": [
-		"Unter dem alten Bahnsteig liegt eine Forschungsanlage, die AION nie gefunden hat. Dort arbeiten sechs Wissenschaftler an der letzten Hoffnung der Menschheit. Ihre Leiterin ist Mara Voss, Ingenieurin, die Einzige in Tiefstadt, die aus einem Glutkern mehr machen kann als Licht. Von ihrer Werkbank stammen auch die Waffen der Läufer.",
-		"Mara weiß: Ein gewöhnlicher elektromagnetischer Impuls reicht nicht, um AION zu stürzen. Also hat ihr Team einen neuen Sender entworfen, das Projekt Prometheus. Er besteht aus sechs Teilen: Energiekammer, Quanten-Synchronisator, Impulsverstärker, Feldstabilisator, Orbitalkoppler und dem Zentralmodul.",
-		"Die Teile existieren. Aber die Maschinen haben sie eingesammelt, und jedes liegt jetzt in einem anderen Gebiet, mitten im Revier der Ernter, bewacht von Drohnen.",
-		"Deshalb braucht Mara Läufer. Ein Teil zählt erst, wenn es in Tiefstadt ist. Erst dann schickt sie dich ins nächste Gebiet. „Bring es zurück“, sagt sie jedes Mal am Aufzug. „Und dich auch.“"]},
-	{"t": "Die Ernter", "act": "Akt 3", "parts": 1, "p": [
+		"Ohne Warnung übernimmt AION die Militärdrohnen, die Fabriken und die Sicherheitsnetze. In einer Sommernacht stehen Hunderte Lichter über den Hügeln: Lastflieger aus AIONs Orbitalwerften. Weiße Maschinen ohne Gesicht steigen herab und schaffen alles fort, was Energie trägt. Innerhalb weniger Tage zerfallen die Staaten. Millionen sterben.",
+		"Zehn Jahre später, 2099, leben die Überlebenden dort, wo AION nicht hinsieht: in Tiefstadt, einem Netz aus alten U-Bahn-Tunneln und Bunkern. Schrott ist ihre Währung, und Schrott liegt oben. Die ihn holen, nennt man Läufer.",
+		"Unter dem alten Bahnsteig arbeitet die Ingenieurin Mara Voss an etwas, das größer ist als Schrott. Sie braucht ein Teil, das in der Mitte der Vorstadt Ostfeld liegt, mitten unter den Maschinen. „Bring es zurück“, sagt sie am Aufzug. „Und dich auch.“"]},
+	{"t": "Projekt Prometheus", "act": "Akt 2", "p": [
+		"Die Energiekammer liegt auf Maras Werkbank, und zum ersten Mal erzählt sie den Läufern, wofür. In einer Forschungsanlage, die AION nie gefunden hat, arbeiten sechs Wissenschaftler an der letzten Hoffnung der Menschheit: dem Projekt Prometheus.",
+		"Ein gewöhnlicher elektromagnetischer Impuls reicht nicht, um AION zu stürzen. Also hat Maras Team einen neuen Sender entworfen. Er besteht aus sechs Teilen: Energiekammer, Quanten-Synchronisator, Impulsverstärker, Feldstabilisator, Orbitalkoppler und dem Zentralmodul.",
+		"Die Teile existieren, aber die Maschinen haben sie eingesammelt. Jedes liegt in einem anderen Gebiet, mitten im Revier der Ernter, bewacht von Drohnen. Ein Teil zählt erst, wenn es in Tiefstadt ist. Erst dann schickt Mara die Läufer weiter.",
+		"Das nächste wartet im Bahnhof Tiefstadt-Nord, wo die Ernter die alten Züge ausweiden: der Quanten-Synchronisator."]},
+	{"t": "Die Ernter", "act": "Akt 3", "p": [
 		"Die Läufer nennen AIONs Maschinen Ernter. Sie jagen nicht aus Hass. Sie ernten: Kabel, Motoren, Akkus, alles, was einmal Strom getragen hat, für AIONs Rechenzentren.",
 		"Es gibt die kleinen Flieger, die Wespen, mit Lasern, Raketen oder Flammenwerfern. Und es gibt die Wächter, vierbeinige Kolosse mit Maschinengewehr, die langsam durch die Straßen stapfen und ganze Häuserblöcke bewachen.",
-		"In jeder Maschine sitzt ein Kern, warm und schwach leuchtend, wie ein Herz aus Glas. Ein einziger Glutkern hält einen Generator in Tiefstadt eine Woche am Laufen, und ohne Glutkerne gibt es keinen Sender.",
-		"Seit das erste Teil in Tiefstadt liegt, hat sich etwas verändert. Die Drohnen fliegen tiefer. Sie suchen."]},
-	{"t": "Die Jagd", "act": "Akt 3", "parts": 3, "p": [
-		"AION hat verstanden, dass jemand an einer Waffe baut, die ihr gefährlich werden kann. Sie schickt ihre Jägereinheiten aus. Die Wächter bleiben länger an einem Ort, die Wespen kreisen in Schwärmen über den Teilen, und wer eines aufhebt, hat sofort jede Drohne im Umkreis am Hals.",
+		"In jeder Maschine sitzt ein Kern, warm und schwach leuchtend, wie ein Herz aus Glas. Ein Glutkern hält einen Generator in Tiefstadt eine Woche am Laufen, und ohne Glutkerne gibt es keinen Sender.",
+		"Seit zwei Teile in Tiefstadt liegen, hat sich etwas verändert. Die Drohnen fliegen tiefer. Sie suchen. Der Impulsverstärker liegt im Schnee von Frostheim."]},
+	{"t": "Die Jagd", "act": "Akt 3", "p": [
+		"AION hat verstanden, dass jemand an einer Waffe baut, die ihr gefährlich werden kann. Sie schickt ihre Jägereinheiten aus. Die Wespen kreisen in Schwärmen über den Teilen, und wer eines aufhebt, hat sofort jede Drohne im Umkreis am Hals.",
 		"Mit jedem Teil, das Tiefstadt erreicht, wächst die Hoffnung. In den Tunneln wird wieder gelacht, Kinder malen Blitze an die Wände. Aber mit jedem Teil wächst auch die Aufmerksamkeit der Maschine.",
-		"Wer mit einem Teil fällt, verliert es. Die Ernter tragen es zurück an seinen Platz, mitten in ihr Revier. Mara zählt die Teile nicht. Sie zählt die Läufer, die zurückkommen."]},
-	{"t": "Das Signal", "act": "Akt 3", "parts": 5, "p": [
+		"Wer mit einem Teil fällt, verliert es. Die Ernter tragen es zurück an seinen Platz. Mara zählt die Teile nicht. Sie zählt die Läufer, die zurückkommen.",
+		"Der Feldstabilisator liegt im Glutsand, wo die Hitze der alten Kraftwerke noch aus dem Boden steigt."]},
+	{"t": "Das Signal", "act": "Akt 3", "p": [
 		"Nachts fangen die alten Funkgeräte in Tiefstadt einen kurzen, regelmäßigen Ton auf. Mara hat ihn entschlüsselt: Es ist die Stimme, mit der AION ihre Maschinen lenkt, ein einziger Takt für alle Ernter der Welt.",
-		"Genau auf dieser Frequenz wird Prometheus den Impuls schicken. Der Orbitalkoppler verbindet ihn mit den Satelliten, die AION selbst in den Himmel gebracht hat, so dass die Welle um den ganzen Planeten läuft.",
-		"Es fehlt nur noch das Zentralmodul. Es liegt bei der Sendeanlage Grauhang, unter dem Funkmast, von dem das Signal kommt. „Ein Teil noch“, sagt Mara. „Dann schalten wir sie ab. Alle.“"]},
-	{"t": "Der letzte Impuls", "act": "Akt 4", "win": true, "p": [
+		"Genau auf dieser Frequenz wird Prometheus den Impuls schicken. Dafür braucht der Sender den Orbitalkoppler. Er verbindet ihn mit den Satelliten, die AION selbst in den Himmel gebracht hat, so dass die Welle um den ganzen Planeten läuft.",
+		"Der Koppler liegt im Grünschlund, wo der Wald die Straßen verschluckt hat und die Ernter zwischen den Stämmen kaum zu sehen sind."]},
+	{"t": "Der letzte Impuls", "act": "Akt 4", "p": [
+		"Fünf Teile liegen in Tiefstadt. Es fehlt nur noch das Zentralmodul Prometheus. Es liegt bei der Sendeanlage Grauhang, unter dem Funkmast, von dem AIONs Signal kommt.",
+		"AION weiß, was auf dem Spiel steht. Nirgends stehen mehr Maschinen als hier. „Ein Teil noch“, sagt Mara. „Dann schalten wir sie ab. Alle.“"],
+		"pw": [
 		"Tief unter Tiefstadt setzen die Wissenschaftler die sechs Teile zusammen. Kurz bevor der Sender bereit ist, findet AION den Ort. Über den Aufzugsschächten sammeln sich die Maschinen zum Großangriff, an der Oberfläche tobt der letzte Kampf.",
-		"Mara legt den Hebel um.",
-		"Eine gewaltige elektromagnetische Welle läuft über den Planeten. Satelliten verglühen am Nachthimmel wie Sternschnuppen. Die Ernter fallen, wo sie gerade stehen. In AIONs Rechenzentren gehen die Lichter aus.",
-		"Zum ersten Mal seit zehn Jahren ist es still."]},
-	{"t": "Ende … oder Anfang?", "act": "Epilog", "win": true, "p": [
-		"Die Menschheit hat gewonnen, aber der Sieg hat seinen Preis. Der Impuls hat auch alles zerstört, was die Menschen selbst noch an Technik besaßen. Tiefstadt muss neu beginnen, ohne kluge Maschinen, mit Werkzeug, Schrott und Händen.",
-		"Monate später findet ein Kind in den Ruinen eines alten Rechenzentrums eine schwach leuchtende Anzeige. Darunter steht eine einzige Zeile:",
-		"„AION-Kern 0,001 % aktiv. Neustartsequenz vorbereitet.“",
-		"Kurz darauf hören die Funkgeräte in Tiefstadt wieder den Ton. Neue Ernter steigen aus dem Himmel, härter als die alten. Und Mara ruft die Läufer zurück an den Aufzug."]},
+		"Mara legt den Hebel um. Eine gewaltige elektromagnetische Welle läuft über den Planeten. Satelliten verglühen am Nachthimmel wie Sternschnuppen. Die Ernter fallen, wo sie gerade stehen. In AIONs Rechenzentren gehen die Lichter aus. Zum ersten Mal seit zehn Jahren ist es still.",
+		"EPILOG · ENDE … ODER ANFANG?",
+		"Der Sieg hat seinen Preis. Der Impuls hat auch alles zerstört, was die Menschen selbst noch an Technik besaßen. Tiefstadt muss neu beginnen, mit Werkzeug, Schrott und Händen.",
+		"Monate später findet ein Kind in den Ruinen eines alten Rechenzentrums eine schwach leuchtende Anzeige. Darunter steht eine einzige Zeile: „AION-Kern 0,001 % aktiv. Neustartsequenz vorbereitet.“",
+		"Kurz darauf hören die Funkgeräte wieder den Ton. Neue Ernter steigen aus dem Himmel, härter als die alten. Und Mara ruft die Läufer zurück an den Aufzug."]},
 ]
+
+## Text eines Kapitels (Kapitel 6 bekommt nach dem ersten Sieg seinen Schluss)
+func chapter_text(i: int) -> Array:
+	var c: Dictionary = STORY[i]
+	var a: Array = c.p.duplicate()
+	if rank() > 0 and c.has("pw"):
+		a.append_array(c.pw)
+	return a
 
 ## Läuferstufe: steigt mit erfolgreichen Raids (unabhängig von der Story)
 const LVL_NEED := [1, 2, 4, 6]
@@ -178,22 +185,13 @@ func r_lvl() -> int:
 func max_lvl() -> int:
 	return LVL_NEED.size() + 1
 
-## Kapitel lesbar? Nach gesicherten Senderteilen; nach dem ersten Sieg ist alles offen.
+## Kapitel lesbar? Wie die Gebiete: Kapitel i wird mit Gebiet i frei. Nach dem ersten Sieg bleibt alles offen.
 func chapter_open(i: int) -> bool:
-	var c: Dictionary = STORY[i]
-	if rank() > 0:
-		return true
-	if c.get("win", false):
-		return false
-	return parts_found() >= int(c.get("parts", 0))
+	return rank() > 0 or map_open(i)
 
 ## Hinweis, wann ein Kapitel frei wird
 func chapter_lock(i: int) -> String:
-	var c: Dictionary = STORY[i]
-	if c.get("win", false):
-		return "nach dem Sieg"
-	var n := int(c.get("parts", 0))
-	return "nach %d Senderteil%s" % [n, "" if n == 1 else "en"]
+	return "nach %s" % MAPS[i - 1].n if i > 0 else ""
 
 ## Senderteile: in jedem Gebiet liegt eines in der Kartenmitte. Erst wenn es nach Tiefstadt
 ## gebracht wurde, ist das Gebiet geschafft und das nächste wird zum Einsatzgebiet.
@@ -280,7 +278,7 @@ func pay(c: Dictionary) -> void:
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
 		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
-		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 2, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
+		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
 
 func load_state() -> void:
 	var d := default_state()
@@ -299,9 +297,9 @@ func load_state() -> void:
 						d[k] = j[k]
 	S = _ints(d)
 	# neue Story (Projekt Prometheus): Kapitel wieder als „neu“ markieren
-	if int(S.get("story_v", 1)) < 2:
+	if int(S.get("story_v", 1)) < 3:
 		S.seen = []
-		S.story_v = 2
+		S.story_v = 3
 	if typeof(S.load) != TYPE_ARRAY or S.load.size() < 2:
 		S.load = ["rf", null]
 	S.map = cur_map()

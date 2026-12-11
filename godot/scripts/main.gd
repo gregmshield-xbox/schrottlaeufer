@@ -188,7 +188,7 @@ func open_story(i: int) -> void:
 		Data.S.seen.append(i)
 		Data.save()
 	story_t.text = ("%s · Kapitel %d · %s" % [c.act, i + 1, c.t]).to_upper()
-	story_b.text = "\n\n".join(c.p)
+	story_b.text = "\n\n".join(Data.chapter_text(i))
 	story_scroll.scroll_vertical = 0
 	var nx = Data.STORY[i + 1] if i + 1 < Data.STORY.size() else null
 	story_next.visible = nx != null and Data.chapter_open(i + 1)
