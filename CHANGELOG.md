@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 1.00004
+- Story-Text etwas kleiner und mit Abstand zum rechten Rand (nichts wird mehr abgeschnitten)
+- Testpaket: liegt `testpaket.json` im Projektordner oder neben der exe, bekommt der Läufer einmalig alle Ausbaustufen (Werkstatt 5, Ausrüstung 5, alle Waffen, Material, Läuferstufe 5) und 5 Senderteile; die Datei wird danach gelöscht
+
 ## 1.00003
 - Story auf sechs Kapitel verdichtet, eines je Gebiet: Die Erhebung, Projekt Prometheus, Die Ernter, Die Jagd, Das Signal, Der letzte Impuls; jedes Kapitel endet mit dem Weg ins nächste Gebiet
 - Kapitel werden wie die Gebiete frei (Kapitel 1 sofort, jedes weitere mit dem Senderteil davor); nach dem ersten Sieg bekommt Kapitel 6 Akt 4 und den Epilog dazu, alle Kapitel bleiben lesbar

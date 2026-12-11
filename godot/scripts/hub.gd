@@ -732,12 +732,16 @@ func _story_tab() -> void:
 			txt += "[center][b][color=#e8a33a]%s[/color][/b][/center]\n\n" % ps
 		else:
 			txt += ps + "\n\n"
-	var tl := UI.rich(txt.strip_edges(), 15)
+	var tl := UI.rich(txt.strip_edges(), 13)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tl.fit_content = true
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.add_theme_constant_override("line_separation", 3)
-	story_scroll.add_child(tl)
+	tl.add_theme_constant_override("line_separation", 2)
+	var mc := MarginContainer.new()
+	mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mc.add_theme_constant_override("margin_right", 14)
+	mc.add_child(tl)
+	story_scroll.add_child(mc)
 
 func _pick_chapter(i: int) -> void:
 	story_sel = i

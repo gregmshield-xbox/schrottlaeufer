@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00003"
+const VERSION := "1.00004"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -302,7 +302,31 @@ func load_state() -> void:
 		S.story_v = 3
 	if typeof(S.load) != TYPE_ARRAY or S.load.size() < 2:
 		S.load = ["rf", null]
+	_testpaket()
 	S.map = cur_map()
+
+## Testpaket: liegt eine Datei „testpaket.json“ im Projektordner oder neben der exe, bekommt der
+## Läufer einmalig alle Ausbaustufen und 5 Senderteile (zum Testen des Spielendes). Die Datei wird danach gelöscht.
+func _testpaket() -> void:
+	for pth in ["res://testpaket.json", OS.get_executable_path().get_base_dir().path_join("testpaket.json")]:
+		if not FileAccess.file_exists(pth):
+			continue
+		for k in S.lv:
+			S.lv[k] = MAX
+		S.ausr = AUSR.size() - 1
+		S.own = ["ar", "smg", "sg", "sn"]
+		S.load = ["ar", "sn"]
+		S.mat = {"s": 999, "e": 999, "k": 99}
+		S.cr = 9999
+		S.key = 3
+		S.ok = maxi(int(S.ok), LVL_NEED[-1])
+		S.raids = maxi(int(S.raids), int(S.ok))
+		S.parts = [1, 1, 1, 1, 1, 0]
+		var gp: String = ProjectSettings.globalize_path(pth) if pth.begins_with("res://") else pth
+		DirAccess.remove_absolute(gp)
+		save()
+		print("Testpaket angewendet: ", pth)
+		return
 
 ## JSON liefert Zahlen als float, im Spiel sollen es ganze Zahlen sein.
 func _ints(v):
