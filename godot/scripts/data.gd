@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00019"
+const VERSION := "1.00020"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -330,6 +330,16 @@ func _testpaket() -> void:
 		save()
 		print("Testpaket angewendet: ", pth)
 		return
+
+## Ganz von vorn: Fortschritt löschen, Einstellungen behalten
+func wipe_progress() -> void:
+	var d := default_state()
+	for k in KEEP_ON_RESET:
+		if S.has(k):
+			d[k] = S[k]
+	S = _ints(d)
+	S.map = cur_map()
+	save()
 
 ## Vollbild oder Fenster nach Einstellung
 func apply_window() -> void:

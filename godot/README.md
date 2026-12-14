@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00019** · ein Spiel von **Nebelwand**
+Version **1.00020** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -46,7 +46,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
-- Credits (ab 1.00019): im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Credits“ (unter „Briefing“); Studio Nebelwand, Entwickler Claude.ai (Anthropic), alle verwendeten Bestandteile (Godot, Terrain3D, Quaternius, Kenney, Schriften, Sprachausgabe, Formate, Werkzeuge) und die vollständigen Lizenztexte; laufen automatisch durch, Mausrad/Pfeiltasten/rechter Stick scrollen, B/Esc schließt (`scripts/credits.gd`)
+- Credits (ab 1.00020): im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Credits“ (unter „Briefing“); Studio Nebelwand, Entwickler Claude.ai (Anthropic), alle verwendeten Bestandteile (Godot, Terrain3D, Quaternius, Kenney, Schriften, Sprachausgabe, Formate, Werkzeuge) und die vollständigen Lizenztexte; laufen automatisch durch, Mausrad/Pfeiltasten/rechter Stick scrollen, B/Esc schließt (`scripts/credits.gd`)
 - Zwischensequenz „Briefing“ (ab 1.00015, ab 1.00016 mit sechs Senderteilen, ab 1.00017 mit korrigierter Tonspur): läuft nach dem Startbildschirm, ein alter Mann im Schutzraum erteilt den Auftrag, die 6 Senderteile zu bergen (Ich-Perspektive, vertont); abbrechbar mit jeder Taste, Mausklick oder A/B/Start; im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Briefing“ jederzeit erneut abspielbar (`scripts/cutscene.gd`, Video `assets/video/intro_cutscene.ogv`)
 
 - Einsatzgebiet nach Läuferstufe (kein Hochleveln im leichtesten Gebiet); Raid-Zeitlimit 10 Minuten, danach Atombomben-Zwischensequenz und Raid verloren

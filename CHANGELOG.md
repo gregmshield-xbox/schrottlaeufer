@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00020
+- „Spielstand zurücksetzen“ im Reiter „Mehr“: löscht den Fortschritt (z. B. nach dem Testpaket), Einstellungen bleiben; Sicherheitsabfrage per zweitem Klick
+
 ## 1.00019
 - Vollbild: Schalter im Reiter „Mehr“ unter „Einstellungen“, dazu F11 oder Alt+Enter überall im Spiel; wird gespeichert und beim Start übernommen
 

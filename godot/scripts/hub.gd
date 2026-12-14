@@ -4,6 +4,7 @@ extends Control
 signal start_raid
 signal open_story(i: int)
 signal play_intro
+var _wipe_ask := false
 signal open_credits
 
 const TABS := ["raid", "werk", "waff", "ausr", "gesch", "log", "opt"]
@@ -870,6 +871,13 @@ func _opt_tab() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = it[2]
 		v.add_child(b)
+	var wb := _sbtn("Spielstand zurücksetzen…" if not _wipe_ask else "Wirklich? Alles weg – nochmal klicken", _opt.bind("wipeBtn"), "", "wipeBtn")
+	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wb.tooltip_text = "Fängt ganz von vorn an: Material, Ausbauten, Waffen, Senderteile und Rang werden gelöscht. Einstellungen bleiben."
+	if _wipe_ask:
+		wb.add_theme_color_override("font_color", Data.C_BAD)
+		wb.add_theme_color_override("font_hover_color", Data.C_BAD)
+	v.add_child(wb)
 	var c := _card(cs[1], "Controller")
 	c.get_parent().tooltip_text = "Bei mehreren Controllern wird automatisch der genommen, an dem du gerade drückst."
 	pad_diag = UI.rich(_diag_text(), 11)
@@ -916,6 +924,21 @@ func _opt(id: String) -> void:
 		"fsBtn":
 			S.fs = not S.get("fs", false)
 			Data.apply_window()
+		"wipeBtn":
+			if not _wipe_ask:
+				_wipe_ask = true
+				refresh()
+				get_tree().create_timer(5.0).timeout.connect(func():
+					if _wipe_ask:
+						_wipe_ask = false
+						if visible:
+							refresh())
+				return
+			_wipe_ask = false
+			Data.wipe_progress()
+			toast_req.emit("Spielstand zurückgesetzt – neuer Anfang")
+			refresh()
+			return
 		"sndBtn":
 			S.snd = not S.snd
 			Sfx.apply_sound()
