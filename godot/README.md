@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00014** · ein Spiel von **Nebelwand**
+Version **1.00018** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -45,6 +45,9 @@ Alles aus der Web-Fassung 0.90006:
 - Spielstand wird automatisch gespeichert
 
 Neu in Godot:
+
+- Credits (ab 1.00018): im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Credits“ (unter „Briefing“); Studio Nebelwand, Entwickler Claude.ai (Anthropic), alle verwendeten Bestandteile (Godot, Terrain3D, Quaternius, Kenney, Schriften, Sprachausgabe, Formate, Werkzeuge) und die vollständigen Lizenztexte; laufen automatisch durch, Mausrad/Pfeiltasten/rechter Stick scrollen, B/Esc schließt (`scripts/credits.gd`)
+- Zwischensequenz „Briefing“ (ab 1.00015, ab 1.00016 mit sechs Senderteilen, ab 1.00017 mit korrigierter Tonspur): läuft nach dem Startbildschirm, ein alter Mann im Schutzraum erteilt den Auftrag, die 6 Senderteile zu bergen (Ich-Perspektive, vertont); abbrechbar mit jeder Taste, Mausklick oder A/B/Start; im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Briefing“ jederzeit erneut abspielbar (`scripts/cutscene.gd`, Video `assets/video/intro_cutscene.ogv`)
 
 - Einsatzgebiet nach Läuferstufe (kein Hochleveln im leichtesten Gebiet); Raid-Zeitlimit 10 Minuten, danach Atombomben-Zwischensequenz und Raid verloren
 - Basis-Menü: eigener Reiter „Ausrüstung“ (Stufe 0–5: 50/0/0 bis 500/250/5 Patronen/Sondermunition/Verbände); alle Reiter passen ohne Scrollen auf eine Seite (1600 × 900)
@@ -112,6 +115,7 @@ Neu in Godot:
 
 Die Töne und die Menümusik sind mit `tests/render_audio2.py` erzeugt, die Texturen aus den Zeichenroutinen der Web-Fassung.
 Gelände: Terrain3D von Cory Petkovsek und Roope Palmroos (MIT-Lizenz, siehe `addons/terrain_3d/LICENSE.txt`).
+Gebäude: Kenney, Starter Kit City Builder (MIT-Lizenz, siehe `assets/buildings/LIZENZ_Kenney.md`).
 Figuren und Animationen: Quaternius, Universal Base Characters und Universal Animation Library (CC0, quaternius.com).
 Schriften: Inter, Barlow Condensed, Big Shoulders Stencil, Chakra Petch (SIL Open Font License, siehe `assets/fonts/OFL.txt`).
 

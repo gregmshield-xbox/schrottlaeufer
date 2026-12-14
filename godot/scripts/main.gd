@@ -2,12 +2,17 @@ extends Node
 ## Hauptszene: verbindet Intro, Basis, Raid und die Overlays.
 
 const RaidScript := preload("res://scripts/raid.gd")
+const CutsceneScript := preload("res://scripts/cutscene.gd")
+const CreditsScript := preload("res://scripts/credits.gd")
 
 var ui_layer: CanvasLayer
 var over_layer: CanvasLayer
 var root_ui: Control
 var hub: Control
 var intro: Control
+var cutscene: Control
+var credits: Control
+var _cut_from_intro := false
 var story: Control
 var story_t: Label
 var story_b: RichTextLabel
@@ -45,6 +50,8 @@ func _ready() -> void:
 	hub.start_raid.connect(start_raid)
 	hub.open_story.connect(open_story)
 	hub.toast_req.connect(toast)
+	hub.play_intro.connect(play_cutscene)
+	hub.open_credits.connect(open_credits)
 	over_layer = CanvasLayer.new()
 	over_layer.layer = 5
 	add_child(over_layer)
@@ -57,6 +64,19 @@ func _ready() -> void:
 	_build_pause(ov)
 	_build_result(ov)
 	_build_toast(ov)
+	# Zwischensequenz „Der Auftrag“ liegt direkt unter dem Startbildschirm,
+	# damit der Startbildschirm in das Video überblenden kann
+	var cl := CanvasLayer.new()
+	cl.layer = 9
+	add_child(cl)
+	cutscene = CutsceneScript.new()
+	cutscene.theme = th
+	cl.add_child(cutscene)
+	cutscene.finished.connect(_cutscene_done)
+	credits = CreditsScript.new()
+	credits.theme = th
+	cl.add_child(credits)
+	credits.closed.connect(_credits_closed)
 	var il := CanvasLayer.new()
 	il.layer = 10
 	add_child(il)
@@ -67,10 +87,13 @@ func _ready() -> void:
 	# Menü erst zeigen, wenn der Startbildschirm ausblendet
 	hub.visible = false
 	intro.closing_started.connect(func():
-		if raid == null:
-			hub.visible = true
-			hub.modulate.a = 0.0
-			create_tween().tween_property(hub, "modulate:a", 1.0, 0.6))
+		if raid != null:
+			return
+		# nach dem Startbildschirm: erst die Zwischensequenz, dann die Basis
+		if cutscene.play():
+			_cut_from_intro = true
+		else:
+			_show_hub_fade())
 	UI.show_focus(Sfx.pad_on)
 	Input.joy_connection_changed.connect(func(d, c):
 		toast("🎮 Verbunden: " + Input.get_joy_name(d).left(40) if c else "🎮 Controller getrennt")
@@ -95,7 +118,7 @@ func _notification(what: int) -> void:
 
 ## Android-Zurück-Taste
 func _go_back() -> void:
-	if intro.visible:
+	if intro.visible or cutscene.visible or credits.visible:
 		return
 	if story.visible:
 		close_story()
@@ -107,7 +130,48 @@ func _go_back() -> void:
 		Data.save()
 		get_tree().quit()
 
+func _show_hub_fade() -> void:
+	hub.visible = true
+	hub.modulate.a = 0.0
+	create_tween().tween_property(hub, "modulate:a", 1.0, 0.6)
+
 func _intro_closed() -> void:
+	if cutscene.visible:
+		return  # weiter geht es, wenn die Zwischensequenz endet
+	_enter_hub()
+
+## Zwischensequenz aus dem Reiter „Mehr“ erneut abspielen
+func play_cutscene() -> void:
+	if raid and not raid.over:
+		return
+	_cut_from_intro = false
+	if not cutscene.play():
+		toast("Video nicht gefunden")
+
+func _cutscene_done() -> void:
+	if _cut_from_intro:
+		_cut_from_intro = false
+		if raid == null:
+			_show_hub_fade()
+		_enter_hub()
+	else:
+		Sfx.music_start()
+		hub.refresh(false)
+		if Sfx.pad_on:
+			hub._refocus.call_deferred("introBtn")
+
+## Credits aus dem Reiter „Mehr“
+func open_credits() -> void:
+	if raid and not raid.over:
+		return
+	credits.open()
+
+func _credits_closed() -> void:
+	hub.refresh(false)
+	if Sfx.pad_on:
+		hub._refocus.call_deferred("creditsBtn")
+
+func _enter_hub() -> void:
 	Sfx.music_start()
 	if raid:
 		return
@@ -312,14 +376,14 @@ func _process(_dt: float) -> void:
 		var fo := get_viewport().gui_get_focus_owner()
 		if fo:
 			fo.queue_redraw()
-	if Sfx.pad_on and Sfx.pad_dev >= 0 and (not raid or raid.over or raid.paused):
+	if Sfx.pad_on and Sfx.pad_dev >= 0 and not credits.visible and (not raid or raid.over or raid.paused):
 		var ry := Input.get_joy_axis(Sfx.pad_dev, JOY_AXIS_RIGHT_Y)
 		if absf(ry) > 0.2:
 			var sc: ScrollContainer = story_scroll if story.visible else hub.scroll
 			sc.scroll_vertical += int(ry * 16)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if intro.visible:
+	if intro.visible or cutscene.visible or credits.visible:
 		return
 	var in_raid: bool = raid != null and not raid.over
 	if e.is_action_pressed("pad_back"):

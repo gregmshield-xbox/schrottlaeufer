@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00015 – 1.00018
+- Zwischensequenz „Briefing“ nach dem Startbildschirm (Video, vertont), im Reiter „Mehr“ erneut abspielbar
+- Credits im Reiter „Mehr“ mit allen verwendeten Bestandteilen und Lizenzen
+- Gebäudemodelle von Kenney (MIT-Lizenz)
+
 ## 1.00014
 - Logo ohne die Zeile „TIEFSTADT“ – dadurch im Menükopf größer und besser lesbar
 

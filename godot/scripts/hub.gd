@@ -3,6 +3,8 @@ extends Control
 
 signal start_raid
 signal open_story(i: int)
+signal play_intro
+signal open_credits
 
 const TABS := ["raid", "werk", "waff", "ausr", "gesch", "log", "opt"]
 const TAB_N := {"raid": "Raid", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "gesch": "Story", "log": "Log", "opt": "Mehr"}
@@ -877,6 +879,15 @@ func _opt_tab() -> void:
 	vl.add_theme_color_override("font_color", Data.C_S3)
 	vl.add_theme_font_size_override("font_size", 16)
 	a.add_child(vl)
+	if ResourceLoader.exists("res://assets/video/intro_cutscene.ogv"):
+		var ib := _sbtn("Briefing", func(): play_intro.emit(), "", "introBtn")
+		ib.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ib.tooltip_text = "Briefing im Schutzraum: der Auftrag mit den sechs Senderteilen. Abbrechen mit jeder Taste oder A."
+		a.add_child(ib)
+	var cb := _sbtn("Credits", func(): open_credits.emit(), "", "creditsBtn")
+	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cb.tooltip_text = "Wer das Spiel gemacht hat und welche Bausteine darin stecken."
+	a.add_child(cb)
 	var r := _card(cs[2], "Hilfe")
 	var rules := [
 		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
