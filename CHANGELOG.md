@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00019
+- Vollbild: Schalter im Reiter „Mehr“ unter „Einstellungen“, dazu F11 oder Alt+Enter überall im Spiel; wird gespeichert und beim Start übernommen
+
 ## 1.00015 – 1.00018
 - Zwischensequenz „Briefing“ nach dem Startbildschirm (Video, vertont), im Reiter „Mehr“ erneut abspielbar
 - Credits im Reiter „Mehr“ mit allen verwendeten Bestandteilen und Lizenzen

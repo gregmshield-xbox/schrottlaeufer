@@ -33,6 +33,7 @@ var backdrop: SubViewportContainer
 var _focus_shown := false
 
 func _ready() -> void:
+	Data.apply_window.call_deferred()
 	var th := UI.make_theme()
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 1
@@ -381,6 +382,15 @@ func _process(_dt: float) -> void:
 		if absf(ry) > 0.2:
 			var sc: ScrollContainer = story_scroll if story.visible else hub.scroll
 			sc.scroll_vertical += int(ry * 16)
+
+## F11 oder Alt+Enter: Vollbild an/aus – überall im Spiel
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed):
+			Data.toggle_fullscreen()
+			if hub and hub.visible:
+				hub.refresh()
+			get_viewport().set_input_as_handled()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if intro.visible or cutscene.visible or credits.visible:

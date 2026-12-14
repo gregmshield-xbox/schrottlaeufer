@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00018"
+const VERSION := "1.00019"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -25,7 +25,7 @@ const AUSR := [
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
 const SAVE_VER := 3
-const KEEP_ON_RESET := ["snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
+const KEEP_ON_RESET := ["fs", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
 
 func ausr() -> Dictionary:
 	return AUSR[clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)]
@@ -330,6 +330,20 @@ func _testpaket() -> void:
 		save()
 		print("Testpaket angewendet: ", pth)
 		return
+
+## Vollbild oder Fenster nach Einstellung
+func apply_window() -> void:
+	var fs: bool = S.get("fs", false)
+	var w := get_window()
+	if fs:
+		w.mode = Window.MODE_FULLSCREEN
+	elif w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+		w.mode = Window.MODE_WINDOWED
+
+func toggle_fullscreen() -> void:
+	S.fs = not S.get("fs", false)
+	apply_window()
+	save()
 
 ## JSON liefert Zahlen als float, im Spiel sollen es ganze Zahlen sein.
 func _ints(v):

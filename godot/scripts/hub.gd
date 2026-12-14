@@ -857,6 +857,7 @@ func _opt_tab() -> void:
 	var v := _card(cs[0], "Einstellungen")
 	var items := [
 		["qBtn", "Grafik: %s" % ("Hoch" if Data.quality() == "hoch" else "Mittel"), "Hoch = schöner, Mittel = flüssiger."],
+		["fsBtn", "Vollbild: " + ("An" if S.get("fs", false) else "Aus"), "Spiel bildschirmfüllend oder im Fenster. Schneller Wechsel: F11 oder Alt+Enter."],
 		["sndBtn", "Ton: " + ("An" if S.snd else "Aus"), ""],
 		["musBtn", "Menümusik: " + ("Aus" if S.mus == false else "An"), ""],
 		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An"), "" if Sfx.tts_ok() else "Auf diesem Gerät nicht unterstützt."],
@@ -897,7 +898,7 @@ func _opt_tab() -> void:
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT/RB Feuer · LT+RB Markieren · X Laden · Y Waffe · B Verband · Start Pause · LB/RB Menü"],
-		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause"],
+		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause · F11 Vollbild"],
 	]
 	var g := _grid(r, 1)
 	g.add_theme_constant_override("h_separation", 8)
@@ -912,6 +913,9 @@ func _opt(id: String) -> void:
 	var S := Data.S
 	match id:
 		"qBtn": S.q = "mittel" if Data.quality() == "hoch" else "hoch"
+		"fsBtn":
+			S.fs = not S.get("fs", false)
+			Data.apply_window()
 		"sndBtn":
 			S.snd = not S.snd
 			Sfx.apply_sound()
