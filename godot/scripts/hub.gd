@@ -898,6 +898,10 @@ func _opt_tab() -> void:
 		wb.add_theme_color_override("font_color", Data.C_BAD)
 		wb.add_theme_color_override("font_hover_color", Data.C_BAD)
 	v.add_child(wb)
+	var qb := _sbtn("Spiel beenden", _opt.bind("quitBtn"), "", "quitBtn")
+	qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qb.tooltip_text = "Speichert und schließt das Spiel."
+	v.add_child(qb)
 	var c := _card(cs[2], "Controller")
 	c.get_parent().tooltip_text = "Bei mehreren Controllern wird automatisch der genommen, an dem du gerade drückst."
 	pad_diag = UI.rich(_diag_text(), 11)
@@ -961,6 +965,10 @@ func _opt(id: String) -> void:
 		"fsBtn":
 			S.fs = not S.get("fs", false)
 			Data.apply_window()
+		"quitBtn":
+			Data.save()
+			get_tree().quit()
+			return
 		"wipeBtn":
 			if not _wipe_ask:
 				_wipe_ask = true

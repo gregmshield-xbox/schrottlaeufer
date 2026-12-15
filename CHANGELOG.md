@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00023
+- „Spiel beenden“ im Reiter „Mehr“ (speichert und schließt das Spiel)
+
 ## 1.00022
 - Grafikstufe wirkt sofort auch im Menü: Hintergrund-Auflösung (Niedrig ⅓, Mittel ½, Hoch/Ultra voll), Schatten und Kantenglättung
 - Hinweis, wenn das Spiel eingebettet im Godot-Editor läuft: Auflösung und Vollbild wirken dort nicht, nur in der exe
