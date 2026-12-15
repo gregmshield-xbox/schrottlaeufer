@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00035 – Spieler heißt nicht mehr „Läufer“
+- Oben in der Leiste steht jetzt „Stufe“ statt „Läuferstufe“, ebenso im Story-Hinweis und in der Raid-Auswertung („Stufe 2 erreicht“)
+- Beim Sieg und in der Hilfe heißt es jetzt „Du erreichst Rang …“ bzw. „du steigst einen Rang auf“ statt „Dein Läufer …“
+- Andere Läufer im Raid (feindliche und verbündete) sprechen den Spieler nicht mehr mit „Läufer“ an
+
 ## 1.00034 – Treffer sofort beim Abdrücken
 - Ob ein eigener Schuss trifft, entscheidet das Spiel jetzt sofort beim Abdrücken – genau an der Stelle, die man gerade im Fadenkreuz sieht. Die Leuchtspur fliegt nur noch fürs Auge hinterher und endet am Treffer
 - Dadurch treffen Schüsse auch schnelle Drohnen, die quer durchs Bild fliegen (vorher flog die Kugel hinter ihnen vorbei). Gilt im Solo-Raid und im Koop, auch für Mitspieler

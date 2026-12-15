@@ -1684,7 +1684,7 @@ func human_die(h: Ent, by_p: bool) -> void:
 	if h.disp == "freund":
 		fx(h.x, h.y, "%s ist gefallen" % h.n, "#aaa2c2")
 		if h.rev:
-			say(h, "Lauf weiter, Läufer. Ohne mich.", true)
+			say(h, "Lauf weiter. Ohne mich.", true)
 	elif by_p:
 		pk += 1
 		fx(h.x, h.y, "%s besiegt" % h.n, "#ff8a2a")
@@ -3411,7 +3411,7 @@ func end(ok: bool, why := "") -> void:
 		S.log = S.log.slice(0, 40)
 		Data.new_round()
 		var rk := Data.rank()
-		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDein Läufer erreicht Rang %d!\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Kapitel 6 hat jetzt sein Ende, und alle Kapitel bleiben lesbar." % [rk, rk * 10]
+		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDu erreichst Rang %d!\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Kapitel 6 hat jetzt sein Ende, und alle Kapitel bleiben lesbar." % [rk, rk * 10]
 		mv = null
 		am = null
 		mouse_down = false
@@ -3447,7 +3447,7 @@ func end(ok: bool, why := "") -> void:
 	S.log = S.log.slice(0, 40)
 	for k in Data.LVL_NEED:
 		if k > ok_before and k <= S.ok:
-			txt += "\nLäuferstufe %d erreicht: mehr Leben und Ausdauer!" % Data.r_lvl()
+			txt += "\nStufe %d erreicht: mehr Leben und Ausdauer!" % Data.r_lvl()
 	if ok and carry and Data.parts_found() < Data.STORY.size():
 		var c: Dictionary = Data.STORY[Data.parts_found()]
 		txt += "\nNeu in der Story: Kapitel %d – „%s“" % [Data.parts_found() + 1, c.t]
@@ -6070,7 +6070,7 @@ func start_emp() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.size = Vector2(vs.x, vs.y * 0.06)
 	sub.position = Vector2(0, vs.y * 0.49)
-	sub.text = "Dein Läufer erreicht Rang %d" % (Data.rank() + 1)
+	sub.text = "Du erreichst Rang %d" % (Data.rank() + 1)
 	sub.modulate.a = 0.0
 	cl.add_child(sub)
 	var skip := Label.new()

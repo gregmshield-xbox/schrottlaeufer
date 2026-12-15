@@ -97,7 +97,7 @@ func _build() -> void:
 	lvl_big.add_theme_color_override("font_color", Data.C_ACC)
 	lh.add_child(lvl_big)
 	var lv := UI.vbox(-3)
-	var lt := UI.lbl("Läuferstufe", "H3")
+	var lt := UI.lbl("Stufe", "H3")
 	lt.add_theme_font_size_override("font_size", 13)
 	lv.add_child(lt)
 	lvl_small = UI.lbl("", "Note")
@@ -657,7 +657,7 @@ func _raid_tab() -> void:
 	var n := Data.parts_found()
 	var sv := _card(cs[1], "Sender Prometheus · %d von %d Teilen" % [n, Data.PARTS.size()])
 	var rk := Data.rank()
-	sv.get_parent().tooltip_text = "Projekt Prometheus: Mara und ihr Team bauen in Tiefstadt einen Sender, dessen elektromagnetischer Impuls AION und alle ihre Maschinen abschaltet. In der Mitte jedes Gebiets liegt ein Teil, bewacht von Drohnen. Wer mit dem Teil fällt, verliert es wieder.\nSind alle Teile da, ist das Spiel gewonnen – doch AION startet neu: Dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."
+	sv.get_parent().tooltip_text = "Projekt Prometheus: Mara und ihr Team bauen in Tiefstadt einen Sender, dessen elektromagnetischer Impuls AION und alle ihre Maschinen abschaltet. In der Mitte jedes Gebiets liegt ein Teil, bewacht von Drohnen. Wer mit dem Teil fällt, verliert es wieder.\nSind alle Teile da, ist das Spiel gewonnen – doch AION startet neu: Du steigst einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."
 	var ph := UI.hbox(12)
 	var sp := UI.pips(Data.PARTS.size(), n, Data.C_OK, 22, 8)
 	sp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -914,7 +914,7 @@ func _story_tab() -> void:
 		Data.save()
 	var cs := _cols(2)
 	var v := _card(cs[0], "Kapitel")
-	v.get_parent().tooltip_text = "Projekt Prometheus: Jedes Kapitel gehört zu einem Gebiet und wird frei, sobald das Gebiet frei wird – also mit jedem gesicherten Senderteil. Nach dem Sieg bekommt Kapitel 6 sein Ende.\nLäuferstufe %d/%d · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
+	v.get_parent().tooltip_text = "Projekt Prometheus: Jedes Kapitel gehört zu einem Gebiet und wird frei, sobald das Gebiet frei wird – also mit jedem gesicherten Senderteil. Nach dem Sieg bekommt Kapitel 6 sein Ende.\nStufe %d/%d · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
 	for i in n:
 		var c: Dictionary = Data.STORY[i]
 		var o := Data.chapter_open(i)
@@ -1105,7 +1105,7 @@ func _opt_tab() -> void:
 	a.add_child(cb)
 	var r := _card(cs[3], "Hilfe")
 	var rules := [
-		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
+		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – du steigst einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
 		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
 		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht einen Schlüssel (gibt es ab Ausrüstung Stufe 1). Der Ruf lockt Ernter an."],
 		["Verstecken", "Geduckt direkt an einem Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],
