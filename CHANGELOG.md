@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00030 – Koop: Absturzprotokoll
+- Koop-Protokoll (user://koop_log.txt), das einen Absturz übersteht; nach einem Absturz im Reiter „Koop“ der Knopf „Absturzprotokoll kopieren“
+- Verbindung hält längere Aussetzer aus (20 bis 40 statt 10 bis 20 Sekunden)
+- Markierungen fast in der Kameraebene lösen keine Zeichenfehler mehr aus
+
 ## 1.00029 – Koop: Port-Prüfung
 - Die Lobby erkennt jetzt auch einen von Hand freigegebenen Port: Das Spiel ermittelt die öffentliche Adresse (Router, sonst STUN), verbindet sich darüber testweise mit sich selbst und zeigt den Internet-Code an
 - Knopf „Erneut prüfen“, Hinweis mit der Adresse des richtigen Geräts

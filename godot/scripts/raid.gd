@@ -6639,4 +6639,7 @@ func proj(x: float, y: float, z: float) -> Dictionary:
 	if cam.is_position_behind(v):
 		return {"ok": false}
 	var s := cam.unproject_position(v)
+	# fast in Kameraebene: riesige Werte, die beim Zeichnen Fehler auslösen
+	if not s.is_finite() or absf(s.x) > 20000.0 or absf(s.y) > 20000.0:
+		return {"ok": false}
 	return {"ok": true, "p": s}

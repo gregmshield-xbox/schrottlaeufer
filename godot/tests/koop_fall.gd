@@ -12,7 +12,8 @@ func run() -> void:
 	await wait(0.3)
 	main.intro.visible = false
 	main.hub.visible = true
-	Data.S.parts = [1, 1, 1, 1, 1, 0] if fall in ["sieg", "kampf"] else [0, 0, 0, 0, 0, 0]
+	if OS.has_environment("KARTE"): Data.S.parts = [1, 1, 1, 1, 1, 1].slice(0, int(OS.get_environment("KARTE"))) + [0, 0, 0, 0, 0, 0].slice(int(OS.get_environment("KARTE")))
+	else: Data.S.parts = [1, 1, 1, 1, 1, 0] if fall in ["sieg", "kampf"] else [0, 0, 0, 0, 0, 0]
 	Net.notice.connect(func(t): say("Meldung: " + t))
 	if role == "host":
 		Net.host()
@@ -74,6 +75,69 @@ func run() -> void:
 			await wait(1.5)
 			say("Endstand ich=%d/%d anderer=%d/%d" % [r.p.x, r.p.y, q.x, q.y])
 			r.end(false, "Aufgegeben")
+		"lang":
+			# langer Raid: alle laufen umher und schießen, Verstärkung kommt dazu
+			var t4 := Time.get_ticks_msec()
+			var last := 0
+			r.mouse_down = true
+			Input.action_press("fwd")
+			while Time.get_ticks_msec() - t4 < 130000 and not r.over:
+				r.p.ang += 0.5 * get_process_delta_time()
+				r.heals = 5
+				r.res = 400
+				var sec := int((Time.get_ticks_msec() - t4) / 10000)
+				if sec != last:
+					last = sec
+					if r.en.size(): tp(r.en[(sec * 7) % r.en.size()].x + 120, r.en[(sec * 7) % r.en.size()].y)
+					say("t=%.0f Ernter %d Kugeln %d Raketen %d Kisten %d Knoten %d Mitspieler %d Leben %d" % [r.t, r.en.size(), r.bul.size(), r.rkts.size(), r.crates.size(), get_tree().get_node_count(), r.co.mates.size(), r.p.hp])
+				await get_tree().process_frame
+			r.mouse_down = false
+			r.end(false, "Aufgegeben")
+		"wild":
+			# wie ein echter Spieler: alle Aktionen durcheinander, Häuser, Kisten, Fallen, Sterben
+			var t5 := Time.get_ticks_msec()
+			var nx := 0
+			var kk := 0
+			god_on = false
+			r.slots = ["ar", "sn"]; r.ammo = {"ar": 30, "sn": 5}
+			while Time.get_ticks_msec() - t5 < int(OS.get_environment("DAUER")) * 1000 and not r.over:
+				r.p.ang += randf_range(-4, 4) * get_process_delta_time()
+				r.res = 400; r.res_s = 90
+				if r.p.act() and r.p.hp < 20 and randf() < 0.9: r.p.hp = r.p.mx
+				if Time.get_ticks_msec() > nx:
+					nx = Time.get_ticks_msec() + 350
+					for a in ["fwd", "left", "right", "sprint"]:
+						if randf() < 0.5: Input.action_press(a)
+						else: Input.action_release(a)
+					r.mouse_down = randf() < 0.6
+					r.mouse_ads = randf() < 0.3
+					kk += 1
+					match randi() % 12:
+						0: r.heals = 5; r.p.hp = minf(r.p.hp, 60.0); r.heal()
+						1: r.crouch()
+						2: r.reload()
+						3: r.swap_w()
+						4: r.scan()
+						5: r.t_jump = true
+						6:
+							var c = r.crates[randi() % r.crates.size()]
+							if r.p.act(): tp(c.x + 20, c.y)
+						7:
+							if r.en.size() and r.p.act():
+								var e = r.en[randi() % r.en.size()]; tp(e.x + 90, e.y)
+						8:
+							if r.hu.size() and r.p.act():
+								var h = r.hu[randi() % r.hu.size()]; tp(h.x + 60, h.y)
+						9:
+							if r.p.act() and r.co.mates.size() and r.co.mates[0].down: tp(r.co.mates[0].x + 20, r.co.mates[0].y)
+						10:
+							if r.p.act() and r.wins.size(): var w = r.wins[randi() % r.wins.size()]; tp(w.c.x + w.n.x * 25, w.c.y + w.n.y * 25)
+						11: main.set_pause(not r.paused)
+					if kk % 20 == 0: say("t=%.0f Aktionen %d down=%s out=%d Ernter %d" % [r.t, kk, r.p.down, r.p.out, r.en.size()])
+				await get_tree().process_frame
+			for a in ["fwd", "left", "right", "sprint"]: Input.action_release(a)
+			r.mouse_down = false
+			if not r.over: r.end(false, "Aufgegeben"); if r.p.down: r.end(false, "Aufgegeben")
 		"allebod":
 			god_on = false
 			await wait(nr * 1.0)

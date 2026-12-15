@@ -373,6 +373,11 @@ func _koop_start() -> void:
 		_do_join(), "", "pasteBtn"))
 	if Net.last_err != "":
 		_para(d, Net.last_err, Data.C_BAD)
+	if Net.crashed:
+		_para(d, "Ein Koop-Raid wurde unerwartet beendet. Schick das Protokoll bitte an den Entwickler.", Data.C_WARN)
+		d.add_child(UI.btn("Absturzprotokoll kopieren", func():
+			DisplayServer.clipboard_set(Net.crash_text())
+			toast_req.emit("Protokoll kopiert – jetzt z. B. in eine Nachricht einfügen"), "", "crashBtn"))
 
 func _do_join() -> void:
 	if Net.joining:

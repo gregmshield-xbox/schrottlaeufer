@@ -42,6 +42,8 @@ var _carrier := 0
 var _view := 0
 var _in_recv := false
 var _fp := 0
+var _hb := 0.0
+var _slow := 0.0
 
 static func hp_scale(n: int) -> float:
 	return 1.0 + 0.5 * (n - 1)
@@ -53,6 +55,7 @@ static func col(slot: int) -> Color:
 	return Data.hexcol(col_i(slot))
 
 func _enter_tree() -> void:
+	Net.klog("Raid lädt: Gebiet %d, Startwert %d, Spieler %d, ich %s" % [R.map_i, R.map_seed, R.cfg.ids.size(), "Gastgeber" if Net.is_host else "Gast"])
 	Net.patience(true)
 	for id in R.cfg.ids:
 		var q = R.p if id == Net.me else R.Player.new()
@@ -90,6 +93,7 @@ func built() -> void:
 	for h in R.hu:
 		h.ntx = h.x; h.nty = h.y; h.nfa = h.fa
 	_fp = fingerprint()
+	Net.klog("Karte steht, Prüfsumme %d" % _fp)
 	Net.raid = self
 	if Net.is_host:
 		_rdy[1] = true
@@ -121,6 +125,12 @@ func _process(dt: float) -> void:
 		return
 	if fin or lost_net:
 		return
+	_hb -= dt
+	_slow = maxf(_slow, dt)
+	if _hb <= 0.0:
+		_hb = 2.0
+		Net.klog("t=%.0f fps=%d längstes Bild=%.2fs Ernter=%d Kugeln=%d Raketen=%d Knoten=%d RAM=%dMB Grafikspeicher=%dMB Leben=%d down=%s out=%d" % [R.t, Engine.get_frames_per_second(), _slow, R.en.size(), R.bul.size(), R.rkts.size(), get_tree().get_node_count(), OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576, R.p.hp, R.p.down, R.p.out])
+		_slow = 0.0
 	_flush(dt)
 	if Net.is_host:
 		if _fin_t < 0.0:
@@ -138,6 +148,7 @@ func _process(dt: float) -> void:
 
 func _go() -> void:
 	wait = false
+	Net.klog("los")
 	Net.patience(false)
 	R.fx(R.p.x, R.p.y - 30, "Los geht's!", "#f2c94c")
 	if map_bad:
@@ -389,6 +400,8 @@ func recv(id: int, k: String, a: Array) -> void:
 		return
 	if not _valid(k, a):
 		return
+	if k not in ["b", "hit", "ns", "say", "rl"]:
+		Net.klog("> %s %s" % [k, a if k != "rk" else a[0]])
 	_in_recv = true
 	_recv(id, k, a)
 	_in_recv = false
@@ -792,6 +805,7 @@ func _finish(safe: bool) -> void:
 	if fin:
 		return
 	fin = true
+	Net.klog("Raid zu Ende")
 	Net.round_over()
 	var i: int = R.map_i
 	var had: bool = R.carry

@@ -10,7 +10,7 @@ signal lost(txt: String)
 const PORT := 24571
 const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
-const COMPAT := ["1.00028"]
+const COMPAT := ["1.00028", "1.00029"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -44,6 +44,7 @@ var _join_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_log_check()
 	multiplayer.peer_connected.connect(_on_peer)
 	multiplayer.peer_disconnected.connect(_on_left)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -57,9 +58,57 @@ func _process(dt: float) -> void:
 			_fail("Keine Antwort vom Gastgeber. Vermutlich blockiert sein Router die Verbindung.")
 
 func _exit_tree() -> void:
+	klog_end()
 	_wait_task()
 	if _mapped and _upnp:
 		_upnp.delete_port_mapping(PORT, "UDP")
+
+# ---------- Koop-Protokoll: jede Zeile landet sofort auf der Platte, damit sie einen Absturz übersteht ----------
+const LOG := "user://koop_log.txt"
+const LOG_OLD := "user://koop_absturz.txt"
+var crashed := false      ## in den letzten drei Tagen wurde eine Koop-Sitzung nicht sauber beendet
+var _log: FileAccess
+
+func _log_check() -> void:
+	crashed = FileAccess.file_exists(LOG_OLD) and Time.get_unix_time_from_system() - FileAccess.get_modified_time(LOG_OLD) < 3 * 86400
+	if not FileAccess.file_exists(LOG):
+		return
+	var t := FileAccess.get_file_as_string(LOG)
+	if t != "" and not t.strip_edges().ends_with("ENDE"):
+		crashed = true
+		# dazu das Ende des letzten Godot-Protokolls (Fehlermeldungen)
+		var gl := ""
+		var best := 0
+		for f in DirAccess.get_files_at("user://logs"):
+			if f != "godot.log" and FileAccess.get_modified_time("user://logs/" + f) >= best:
+				best = FileAccess.get_modified_time("user://logs/" + f)
+				gl = f
+		if gl != "":
+			t += "\n--- " + gl + " ---\n" + FileAccess.get_file_as_string("user://logs/" + gl).right(6000)
+		var o := FileAccess.open(LOG_OLD, FileAccess.WRITE)
+		if o:
+			o.store_string(t)
+	DirAccess.remove_absolute(LOG)
+
+func crash_text() -> String:
+	return FileAccess.get_file_as_string(LOG_OLD).right(14000)
+
+func klog(t: String) -> void:
+	if _log == null:
+		_log = FileAccess.open(LOG, FileAccess.WRITE)
+		if _log == null:
+			return
+		var v := Engine.get_version_info()
+		_log.store_line("Schrottläufer %s · Godot %s · %s · %s · %s · %s · RAM %d MB" % [Data.VERSION, v.string, OS.get_name() + " " + OS.get_version(),
+			RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), " ".join(OS.get_video_adapter_driver_info()), OS.get_memory_info().get("physical", 0) / 1048576])
+		_log.store_line("Grafik %s · Auflösung %s · Vollbild %s" % [Data.quality(), get_window().size, Data.S.get("fs", false)])
+	_log.store_line("%8.2f  %s" % [Time.get_ticks_msec() / 1000.0, t])
+	_log.flush()
+
+func klog_end() -> void:
+	if _log:
+		klog("ENDE")
+		_log = null
 
 # ---------- Beitrittscode: IPv4 und Prüfsumme ----------
 static func _check(v: int) -> int:
@@ -145,6 +194,7 @@ func host() -> bool:
 	me = 1
 	map = Data.cur_map()
 	peers = {1: _info(0)}
+	klog("Gruppe eröffnet")
 	last_err = ""
 	_start_upnp()
 	changed.emit()
@@ -166,11 +216,13 @@ func join(t: String) -> bool:
 	multiplayer.multiplayer_peer = _peer
 	joining = true
 	_join_t = 12.0
+	klog("Beitritt")
 	last_err = ""
 	changed.emit()
 	return true
 
 func leave() -> void:
+	klog_end()
 	if _peer:
 		_peer.close()
 		_peer = null
@@ -195,6 +247,7 @@ func _fail(txt: String) -> void:
 	if not active and not joining:
 		return
 	var was := active
+	klog("Verbindung weg: " + txt)
 	leave()
 	last_err = txt
 	changed.emit()
@@ -407,6 +460,7 @@ func _on_left(id: int) -> void:
 	if not peers.has(id):
 		return
 	var n: String = peers[id].name
+	klog("Mitspieler weg: Platz %d" % peers[id].slot)
 	peers.erase(id)
 	if raid:
 		raid.left(id, n)
@@ -452,7 +506,7 @@ func patience(long: bool) -> void:
 			if long:
 				pp.set_timeout(64, 90000, 180000)
 			else:
-				pp.set_timeout(32, 10000, 20000)
+				pp.set_timeout(48, 20000, 40000)
 
 # ---------- Versand ----------
 func ok() -> bool:
