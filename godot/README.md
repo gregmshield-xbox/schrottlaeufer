@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00033** · ein Spiel von **Nebelwand**
+Version **1.00034** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -131,6 +131,7 @@ Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen 
 - `scripts/net.gd` (Autoload `Net`): Lobby, Code, Versand. `scripts/raid_coop.gd`: Mitspieler und Abgleich im Raid.
 - Der Gastgeber rechnet Ernter, andere Läufer, Senderteil und Ende (`auth` in `raid.gd`). Jeder PC rechnet seinen eigenen Spieler und ob ihn etwas trifft.
 - Die Karte entsteht aus einem Startwert. Wer in `_build3d` neue Hindernisse mit Zufall setzt, stellt `_rs(Nummer)` davor, sonst weichen die Karten je nach Grafikstufe ab. Prüfen mit `tests/koop_map.tscn`.
+- Eigene Schüsse: Treffer wird sofort beim Abdrücken entschieden (`_trace_shot` in `raid.gd`), die Kugel ist danach nur Leuchtspur (`tr`). Der Gast meldet Treffer mit `co.hit`.
 - Neue Angriffe oder Gegenstände im Raid brauchen eine Meldung an die Gäste (`co.ev(...)`, Liste `SHAPE` in `raid_coop.gd`).
 - Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
 

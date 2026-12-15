@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00034 – Treffer sofort beim Abdrücken
+- Ob ein eigener Schuss trifft, entscheidet das Spiel jetzt sofort beim Abdrücken – genau an der Stelle, die man gerade im Fadenkreuz sieht. Die Leuchtspur fliegt nur noch fürs Auge hinterher und endet am Treffer
+- Dadurch treffen Schüsse auch schnelle Drohnen, die quer durchs Bild fliegen (vorher flog die Kugel hinter ihnen vorbei). Gilt im Solo-Raid und im Koop, auch für Mitspieler
+- Neuer Test `tests/drohne_quer.tscn` (ROLE=solo oder host/gast): Drohne fliegt quer, vorher 0 Treffer, jetzt fast jeder Schuss
+
 ## 1.00033 – Händler bei Waffen und Ausrüstung
 - Der Händler (Tauschen 3 : 1 und Kaufen mit Credits) steht jetzt auch in den Reitern „Waffen“ und „Ausrüstung“, rechts neben den Waffen bzw. der Ausrüstung; fehlendes Material lässt sich so direkt dort besorgen
 - Im Reiter „Ausrüstung“ steht die Stufentabelle jetzt unter der Ausrüstung

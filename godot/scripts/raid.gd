@@ -196,6 +196,8 @@ class Bul:
 	var wz := false
 	## Kugel eines anderen PCs: nur Darstellung, außer gegen den eigenen Spieler
 	var gh := false
+	## eigene Kugel, deren Treffer schon beim Abdrücken entschieden wurde: nur Leuchtspur
+	var tr := false
 
 class Part:
 	var node: MeshInstance3D
@@ -2058,8 +2060,98 @@ func fire_p(w: Dictionary) -> void:
 	var z0 := p.y + sa * L + ca * 2.2
 	var dd := hyp3(ap.x - x0, ap.z - z0, ap.y - 34)
 	var off: float = dd * w.spr * (1 - 0.7 * ads)
+	var h0: float = 34 - 12 * cr + jz + el
 	for i in w.pel:
-		shoot3(x0, z0, 34 - 12 * cr + jz + el, ap.x + rnd(-off, off), ap.z + rnd(-off, off), ap.y + rnd(-off, off) * 0.7, w.spd, w.dmg * p.dm, true, w.range / w.spd)
+		var tx: float = ap.x + rnd(-off, off)
+		var tz: float = ap.z + rnd(-off, off)
+		var th: float = ap.y + rnd(-off, off) * 0.7
+		# Treffer sofort entscheiden: gerade Linie von der Mündung, so wie der Schütze das Ziel gerade sieht.
+		# Die Kugel danach fliegt nur noch als Leuchtspur bis zum Einschlag.
+		var dv := Vector3(tx - x0, th - h0, tz - z0)
+		if dv.length_squared() < 1e-6:
+			dv = Vector3(cos(p.ang), 0, sin(p.ang))
+		dv = dv.normalized()
+		var dmg: float = w.dmg * p.dm
+		var hit := _trace_shot(x0, z0, h0, dv, w.range)
+		shoot3(x0, z0, h0, x0 + dv.x, z0 + dv.z, h0 + dv.y, w.spd, dmg, true, maxf(0.001, float(hit.d)) / w.spd)
+		bul[-1].tr = true
+		var hd: float = hit.d
+		var hp: Vector3 = Vector3(x0, h0, z0) + dv * hd
+		if hit.e is Ent and hit.hu:
+			_my_hit_h(hit.e, dmg, hp)
+		elif hit.e is Ent:
+			_my_hit_e(hit.e, dmg, hp, Vector3(dv.x, dv.y, dv.z) * w.spd)
+
+## Eigener Schuss als gerade Linie (Länge L): erster Ernter oder feindlicher Läufer davor,
+## Wände und Boden halten auf. Ergebnis: {d = Entfernung bis Treffer/Einschlag, e = Ziel oder null, hu}
+func _trace_shot(x0: float, z0: float, h0: float, dv: Vector3, L: float) -> Dictionary:
+	if dv.y < -1e-4:
+		L = minf(L, (h0 - 1.0) / -dv.y)
+	L = maxf(L, 0.0)
+	var x1 := x0 + dv.x * L
+	var z1 := z0 + dv.z * L
+	var h1 := h0 + dv.y * L
+	var tw := seg_wall(x0, z0, h0, x1, z1, h1)
+	if tw >= 0.0 and tw <= 1.0:
+		L *= tw
+		x1 = x0 + dv.x * L; z1 = z0 + dv.z * L; h1 = h0 + dv.y * L
+	var best := L
+	var be = null
+	var bhu := false
+	for e in en:
+		if e.hp <= 0:
+			continue
+		var tt := (e.x - x0) * dv.x + (e.h - h0) * dv.y + (e.y - z0) * dv.z
+		if tt < -(e.r + 5) or tt > best + e.r + 5:
+			continue
+		if seg_d3(x0, z0, h0, x1, z1, h1, e.x, e.y, e.h) < e.r + 5:
+			var d := clampf(tt - e.r * 0.5, 0.0, L)
+			if d < best or be == null:
+				best = d; be = e; bhu = false
+	var sb := Bul.new()
+	sb.x = x1; sb.y = z1; sb.h = h1
+	for h in hu:
+		if h.hp <= 0 or team(h) == "p":
+			continue
+		if hit_body(x0, z0, h0, sb, h.x, h.y, 14.0, 56.0):
+			var tt := clampf((h.x - x0) * dv.x + (h.y - z0) * dv.z, 0.0, L)
+			if tt < best or be == null:
+				best = tt; be = h; bhu = true
+	return {"d": best if be != null else L, "e": be, "hu": bhu}
+
+## Eigener Treffer an einem Ernter (Einzelspieler/Gastgeber: Schaden sofort, Gast: an den Gastgeber melden)
+func _my_hit_e(e: Ent, dmg: float, pos: Vector3, dir: Vector3) -> void:
+	hm = 0.16
+	var sb := 1.5 if e.st != "hunt" else 1.0
+	if sb > 1:
+		fx(e.x, e.y, "×1,5", "#f5c51a")
+	Sfx.hit()
+	Sfx.rumble(0.2, 0.05, 45)
+	var dm: float = dmg * sb
+	dmg_num(pos.x, pos.z, pos.y, dm, "#f5c51a" if sb > 1 else ("#ff5a2a" if e.hp - dm <= 0 else "#ffffff"))
+	spark(pos.x, pos.z, 0xffd27a, 5, pos.y)
+	if auth:
+		hit_e(e, dm, dir, p)
+	else:
+		e.hit = 0.08
+		co.hit("e", e.id, dm, dir)
+
+## Eigener Treffer an einem feindlichen Läufer
+func _my_hit_h(h: Ent, dmg: float, pos: Vector3) -> void:
+	h.hit = 0.15
+	if h.run:
+		h.run.hit()
+	spark(pos.x, pos.z, 0xff4a2a, 4, pos.y)
+	Sfx.hit_body()
+	Sfx.rumble(0.2, 0.05, 45)
+	dmg_num(pos.x, pos.z, pos.y, dmg, "#ff5a2a" if h.hp - dmg <= 0 else "#ffffff")
+	hm = 0.16
+	if h.hp - dmg <= 0:
+		hm_k = 0.4
+	if auth:
+		hit_h(h, dmg, p, "p")
+	else:
+		co.hit("h", h.id, dmg, Vector3.ZERO)
 
 # ---------- Eingabe ----------
 func _unhandled_input(e: InputEvent) -> void:
@@ -2635,7 +2727,7 @@ func _world_step(dt: float) -> void:
 					imp_t = 0.09
 					Sfx.play_at(self, "bimp_%d" % (3 if randf() < 0.18 else randi_range(0, 2)), Vector3(b.x, b.h, b.y), 0.8)
 			continue
-		if b.team != "a":
+		if b.team != "a" and not b.tr:
 			for e in en:
 				if e.hp > 0 and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, e.x, e.y, e.h) < e.r + 5:
 					b.life = 0
@@ -2693,6 +2785,8 @@ func _world_step(dt: float) -> void:
 			if p.hp <= 0:
 				end(false, "Ausgeschaltet")
 				return
+			continue
+		if b.tr:
 			continue
 		for h in hu:
 			if h.hp > 0 and team(h) != b.team and hit_body(bx0, by0, bh0, b, h.x, h.y, 14.0, 56.0):
