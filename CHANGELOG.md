@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00027
+- Büsche sind fest; versteckt ist man jetzt, wenn man sich direkt an einen Busch duckt. Kugeln und Blicke gehen weiter durch das Laub
+
 ## 1.00026
 - Auch Kisten, Baumstämme und größere Schutthaufen sind jetzt feste Hindernisse (vorher nur Fässer, Felsen, Panzersperren, Möbel)
 - F12: Screenshot als PNG nach C:\\Godot\\Schrottlaeufer\\Screens (Ordner wird angelegt), mit kurzer Meldung

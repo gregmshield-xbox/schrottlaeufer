@@ -28,6 +28,8 @@ class Wall:
 	var part := false
 	## Hindernis für Fass, Fels oder Panzersperre (unsichtbar, nicht auf der Karte)
 	var prop := false
+	## Busch: hält Läufer auf, aber nicht Kugeln und Blicke
+	var soft := false
 	## Geschossdecke: hält Sicht und Kugeln auf, schiebt aber niemanden zur Seite
 	var flr := false
 
@@ -1299,6 +1301,8 @@ func in_house(x: float, y: float, r := 0.0) -> bool:
 
 func blocked(x: float, z: float, h: float, r: float) -> bool:
 	for w in walls:
+		if w.soft:
+			continue
 		if x > w.x - r and x < w.x + w.w + r and z > w.y - r and z < w.y + w.h + r and h < w.hgt + r and h > w.y0 - r:
 			return true
 	return false
@@ -1315,7 +1319,7 @@ func seg_wall(ax: float, az: float, ah: float, bx: float, bz: float, bh: float) 
 	var minz := minf(az, bz)
 	var maxz := maxf(az, bz)
 	for w in walls:
-		if w.x > maxx or w.x + w.w < minx or w.y > maxz or w.y + w.h < minz:
+		if w.soft or w.x > maxx or w.x + w.w < minx or w.y > maxz or w.y + w.h < minz:
 			continue
 		var tr := Vector2(0.0, 1.0)
 		tr = _slab(tr, ax, dx, w.x, w.x + w.w)
@@ -1400,7 +1404,7 @@ func spot(min_d: float, from = null) -> Vector2:
 
 func in_bush(x: float, y: float) -> bool:
 	for b in bushes:
-		if hyp(b.x - x, b.y - y) < b.r:
+		if hyp(b.x - x, b.y - y) < b.r + 14.0:
 			return true
 	return false
 
@@ -3174,7 +3178,7 @@ func _lod(root: Node) -> void:
 			mi.visibility_range_end = clampf(d * 90.0 * f, 220.0, 1600.0)
 
 ## unsichtbares Hindernis für Fässer, Felsen, Panzersperren: Mitte (x, z), halbe Breite/Tiefe, Höhe
-func _prop_wall(x: float, z: float, hw: float, hd: float, hgt: float, y0 := 0.0) -> void:
+func _prop_wall(x: float, z: float, hw: float, hd: float, hgt: float, y0 := 0.0, soft := false) -> void:
 	if x < -hw or z < -hd or x > W + hw or z > W + hd:
 		return  # außerhalb des Spielfelds (Hügelkranz): unerreichbar
 	var w := Wall.new()
@@ -3186,6 +3190,7 @@ func _prop_wall(x: float, z: float, hw: float, hd: float, hgt: float, y0 := 0.0)
 	w.hgt = hgt
 	w.part = true
 	w.prop = true
+	w.soft = soft
 	walls.append(w)
 
 static func bx(w: float, h: float, d: float) -> BoxMesh:
@@ -3746,6 +3751,8 @@ func _build3d() -> void:
 		return {"x": q.x, "z": q.z, "y": -1.0, "s": sc, "sy": sc * rnd(0.8, 1.05) * (0.6 if biome == "desert" else 1.0), "ry": rnd(0, 6.28), "c": pick(bush_cols)})
 	for q in bl:
 		bushes.append({"x": q.x, "y": q.z, "r": 13 * q.s})
+		# Busch ist fest; versteckt ist man, wenn man sich direkt daran duckt
+		_prop_wall(q.x, q.z, 8.5 * q.s, 8.5 * q.s, 18.0 * q.sy, 0.0, true)
 	_inst_var([Props.bush(0.0), Props.bush(2.2), Props.bush(4.4)], pm, bl, true)
 	if biome == "jungle":
 		var gm3 := toon(Color.WHITE, 0.3, 0.0, true)

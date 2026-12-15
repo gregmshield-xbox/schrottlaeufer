@@ -38,6 +38,15 @@ func _ready() -> void:
 				ok += 1
 			else:
 				print("   durch: wand x=%.0f..%.0f z=%.0f..%.0f h=%.1f  spieler=%.0f,%.0f el=%.1f" % [w.x, w.x + w.w, w.y, w.y + w.h, w.hgt, r.p.x, r.p.y, r.el])
+		var hid := 0
+		for b in r.bushes.slice(0, 20):
+			r.p.x = b.x - b.r - 40
+			r.p.y = b.y
+			for i in 30:
+				r.p.x += 4.0
+				r.push_o(r.p, 15, 0.0)
+			if r.in_bush(r.p.x, r.p.y): hid += 1
+		print("   an Busch gedrückt und versteckt: ", hid, " von ", mini(20, r.bushes.size()))
 		print("   gegen Hindernis gelaufen: ", ok, " von ", tried, " nie hineingeraten")
 		r.end(false, "test")
 		await get_tree().process_frame

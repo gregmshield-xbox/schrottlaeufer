@@ -926,7 +926,7 @@ func _opt_tab() -> void:
 		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
 		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
 		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht einen Schlüssel (gibt es ab Ausrüstung Stufe 1). Der Ruf lockt Ernter an."],
-		["Verstecken", "Geduckt im Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],
+		["Verstecken", "Geduckt direkt an einem Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT/RB Feuer · LT+RB Markieren · X Laden · Y Waffe · B Verband · Start Pause · LB/RB Menü"],
