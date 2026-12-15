@@ -443,14 +443,20 @@ func _koop_lobby() -> void:
 	b.add_child(UI.sep())
 	match Net.upnp_state:
 		"such":
-			_para(b, "Internet-Code wird vorbereitet …", Data.C_WARN)
+			_para(b, "Internet-Verbindung wird geprüft …", Data.C_WARN)
 		"ok":
 			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
+			_para(b, "✓ Port %d ist offen. Deine Freunde können beitreten." % Net.PORT, Data.C_OK)
 			_para(b, "Der Code enthält deine IP-Adresse. Gib ihn nur Freunden.")
 		"privat":
 			_para(b, "Dein Anschluss hat keine eigene öffentliche IPv4-Adresse. Über das Internet kann dir deshalb niemand beitreten. Lass einen Freund die Gruppe eröffnen.", Data.C_BAD)
+		"unklar":
+			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
+			_para(b, "Der Selbsttest kam nicht durch. Prüfe die Freigabe: UDP %d für das Gerät %s, dazu die Windows-Firewall. Manche Router lassen den Test nicht zu, dann klappt der Code trotzdem." % [Net.PORT, Net.lan_ip()], Data.C_WARN)
 		_:
-			_para(b, "Der Router hat den Port nicht automatisch geöffnet. Gib im Router UDP %d für diesen PC frei. Deine Freunde treten dann mit deiner öffentlichen IP-Adresse bei." % Net.PORT, Data.C_WARN)
+			_para(b, "Deine öffentliche Adresse war nicht zu ermitteln. Gib im Router UDP %d für das Gerät %s frei und schick deinen Freunden deine öffentliche IPv4-Adresse." % [Net.PORT, Net.lan_ip()], Data.C_WARN)
+	if Net.upnp_state in ["unklar", "zu", "privat"]:
+		b.add_child(UI.btn("Erneut prüfen", func(): Net.recheck(), "", "recheckBtn"))
 	var lan := Net.lan_ip()
 	if lan != "":
 		_code_row(b, "Code im selben Heimnetz", Net.encode(lan), "cpLan")

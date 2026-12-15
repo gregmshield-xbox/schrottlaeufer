@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00029 – Koop: Port-Prüfung
+- Die Lobby erkennt jetzt auch einen von Hand freigegebenen Port: Das Spiel ermittelt die öffentliche Adresse (Router, sonst STUN), verbindet sich darüber testweise mit sich selbst und zeigt den Internet-Code an
+- Knopf „Erneut prüfen“, Hinweis mit der Adresse des richtigen Geräts
+- Gäste mit 1.00028 können weiterhin beitreten
+
 ## 1.00028 – Koop (Zweig „koop“)
 - Online-Koop für 2 bis 4 Spieler gegen die Ernter (kein PvP), neuer Reiter „Koop“: Gruppe eröffnen, Code verschicken, beitreten
 - Direkte Verbindung zum PC des Gastgebers (UDP 24571), ohne Dienst, Konto oder Kosten; Portfreigabe im Router per UPnP, sonst von Hand

@@ -9,6 +9,8 @@ signal lost(txt: String)
 
 const PORT := 24571
 const MAX_PL := 4
+## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
+const COMPAT := ["1.00028"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -22,7 +24,7 @@ var peers := {}
 var map := 0              ## Gebiet, das der Gastgeber gewählt hat
 var in_round := false
 var ext_ip := ""          ## öffentliche Adresse laut Router
-var upnp_state := ""      ## "", "such", "ok", "zu", "privat"
+var upnp_state := ""      ## "", "such", "ok" (offen), "unklar", "zu" (Adresse unbekannt), "privat"
 ## Koop-Helfer des laufenden Raids. Meldungen, die während des Ladens ankommen, werden nachgereicht.
 var raid: Node = null:
 	set(v):
@@ -223,19 +225,104 @@ func _upnp_task() -> void:
 	if u.discover(2500, 2) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
 		ok = u.add_port_mapping(PORT, PORT, "Schrottlaeufer", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS
 		ext = u.query_external_address()
-	_upnp_done.call_deferred(u, ext, ok)
+	if not _v4(ext):
+		ext = _stun()
+	_upnp_done.call_deferred(u, ext, ok, _v4(ext) and not is_private(ext) and _self_test(ext))
 
-func _upnp_done(u: UPNP, ext: String, ok: bool) -> void:
+static func _v4(ip: String) -> bool:
+	return ip.is_valid_ip_address() and not ip.contains(":")
+
+## Öffentliche Adresse erfragen, wenn der Router sie nicht verrät (STUN, üblicher Standard für
+## Internet-Verbindungen; der Server sieht nur die Anfrage von dieser Adresse).
+const STUN := [["stun.cloudflare.com", 3478], ["stun.nextcloud.com", 3478], ["stun.l.google.com", 19302]]
+
+func _stun() -> String:
+	var l: Array = STUN
+	if OS.has_environment("SL_STUN"):
+		l = [["127.0.0.1", int(OS.get_environment("SL_STUN"))]]
+	for sv in l:
+		var ip := IP.resolve_hostname(sv[0], IP.TYPE_IPV4)
+		if not _v4(ip):
+			continue
+		var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42])
+		for i in 12:
+			q.append(randi() & 255)
+		var s := PacketPeerUDP.new()
+		if s.connect_to_host(ip, sv[1]) != OK:
+			continue
+		for tr in 2:
+			s.put_packet(q)
+			var t0 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 800:
+				if s.get_available_packet_count() > 0:
+					var r := parse_stun(s.get_packet(), q)
+					if r != "":
+						s.close()
+						return r
+				OS.delay_msec(10)
+		s.close()
+	return ""
+
+static func parse_stun(r: PackedByteArray, q: PackedByteArray) -> String:
+	if r.size() < 20 or r[0] != 1 or r[1] != 1 or r.slice(4, 20) != q.slice(4, 20):
+		return ""
+	var i := 20
+	while i + 4 <= r.size():
+		var ty := (r[i] << 8) | r[i + 1]
+		var n := (r[i + 2] << 8) | r[i + 3]
+		if i + 4 + n > r.size():
+			break
+		if (ty == 0x20 or ty == 1) and n >= 8 and r[i + 5] == 1:
+			var o := []
+			for k in 4:
+				o.append(str(r[i + 8 + k] ^ (q[4 + k] if ty == 0x20 else 0)))
+			return ".".join(o)
+		i += 4 + ((n + 3) & ~3)
+	return ""
+
+## Selbsttest: über die öffentliche Adresse mit der eigenen Gruppe verbinden. Klappt das, leitet der
+## Router den Port an diesen PC weiter. Klappt es nicht, ist nur unklar, ob er offen ist
+## (manche Router lassen solche Verbindungen von innen nicht zu).
+func _self_test(ip: String) -> bool:
+	var c := ENetConnection.new()
+	if c.create_host(1, 6) != OK:
+		return false
+	var pp := c.connect_to_host(ip, PORT, 6, randi_range(2, 0x7ffffffe))
+	var ok := false
+	var t0 := Time.get_ticks_msec()
+	while pp and Time.get_ticks_msec() - t0 < 3500:
+		var e := c.service(50)
+		if e[0] == ENetConnection.EVENT_CONNECT:
+			ok = true
+			break
+		if e[0] == ENetConnection.EVENT_DISCONNECT or e[0] == ENetConnection.EVENT_ERROR:
+			break
+	if pp:
+		pp.peer_disconnect_now()
+	c.flush()
+	c.destroy()
+	return ok
+
+func _upnp_done(u: UPNP, ext: String, mapped: bool, open: bool) -> void:
 	_wait_task()
 	_upnp = u
-	_mapped = ok
+	_mapped = mapped
 	if not is_host:
 		return
-	ext_ip = ext if ext.is_valid_ip_address() and not ext.contains(":") else ""
-	upnp_state = "zu"
-	if ok and ext_ip != "":
-		upnp_state = "privat" if is_private(ext_ip) else "ok"
+	ext_ip = ext if _v4(ext) else ""
+	if ext_ip == "":
+		upnp_state = "zu"
+	elif is_private(ext_ip):
+		upnp_state = "privat"
+	else:
+		upnp_state = "ok" if open or mapped else "unklar"
 	changed.emit()
+
+## Prüfung wiederholen (Knopf in der Lobby)
+func recheck() -> void:
+	if is_host and upnp_state != "such":
+		_start_upnp()
+		changed.emit()
 
 # ---------- Lobby ----------
 func _on_peer(_id: int) -> void:
@@ -253,7 +340,7 @@ func _hello(ver: String, info: Dictionary) -> void:
 	if peers.has(id):
 		return
 	var why := ""
-	if ver != Data.VERSION:
+	if ver != Data.VERSION and not ver in COMPAT:
 		why = "Unterschiedliche Spielversionen: Der Gastgeber hat %s, du hast %s." % [Data.VERSION, ver.left(12)]
 	elif peers.size() >= MAX_PL:
 		why = "Die Lobby ist voll (höchstens %d Spieler)." % MAX_PL
