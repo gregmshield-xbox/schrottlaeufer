@@ -26,6 +26,8 @@ class Wall:
 	var y0 := 0.0
 	## Teil eines begehbaren Hauses (keine eigene Darstellung)
 	var part := false
+	## Hindernis für Fass, Fels oder Panzersperre (unsichtbar, nicht auf der Karte)
+	var prop := false
 	## Geschossdecke: hält Sicht und Kugeln auf, schiebt aber niemanden zur Seite
 	var flr := false
 
@@ -3167,6 +3169,18 @@ func _lod(root: Node) -> void:
 		if d < 25.0 and not (m is BaseMaterial3D and (m.emission_enabled or m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)):
 			mi.visibility_range_end = clampf(d * 90.0 * f, 220.0, 1600.0)
 
+## unsichtbares Hindernis für Fässer, Felsen, Panzersperren: Mitte (x, z), halbe Breite/Tiefe, Höhe
+func _prop_wall(x: float, z: float, hw: float, hd: float, hgt: float) -> void:
+	var w := Wall.new()
+	w.x = x - hw
+	w.y = z - hd
+	w.w = hw * 2.0
+	w.h = hd * 2.0
+	w.hgt = hgt
+	w.part = true
+	w.prop = true
+	walls.append(w)
+
 static func bx(w: float, h: float, d: float) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = Vector3(w, h, d)
@@ -3734,6 +3748,11 @@ func _build3d() -> void:
 			var ss := s * rnd(0.2, 0.4)
 			rl.append({"x": q.x + rnd(-24, 24) * s, "z": q.z + rnd(-24, 24) * s, "y": -ss * 2.0, "s": ss, "ry": rnd(0, 6.28), "c": pick(rock_cols)})
 	_inst_var(rocks, pm, rl, true)
+	# Felsen sind fest: man läuft nicht mehr hindurch (kleine Steine bleiben überschreitbar)
+	for q in rl:
+		if q.s >= 0.55:
+			var rr: float = 10.5 * q.s
+			_prop_wall(q.x, q.z, rr * 0.8, rr * 0.8, 8.4 * q.get("sy", q.s) - 2.5 * q.s + 2.0)
 	# Panzersperren in Wüste und Schnee
 	if biome == "desert" or biome == "snow":
 		var hh := []
@@ -3741,6 +3760,8 @@ func _build3d() -> void:
 			for k in ri(1, 4):
 				hh.append({"x": q.x + k * rnd(40, 60), "z": q.z + rnd(-10, 10), "y": -2.0, "ry": rnd(0, 6.28), "c": 0xffffff})
 		inst(Props.hedgehog(), pm, hh, true)
+		for q in hh:
+			_prop_wall(q.x, q.z, 14.0, 14.0, 34.0)
 	_weather(biome)
 	# Fässer: einzeln oder in Gruppen, manche umgefallen
 	var bm := Props.barrel()
@@ -3762,6 +3783,13 @@ func _build3d() -> void:
 	bmat.set_shader_parameter("metal_sheen", 0.3)
 	bmat.set_shader_parameter("grime_h", 40.0)
 	inst(bm, bmat, stand, true)
+	# Fässer sind fest: stehend rund (Radius 8), liegend 24 lang
+	for q in stand:
+		_prop_wall(q.x, q.z, 7.5, 7.5, 24.0)
+	for q in lie:
+		var ca := absf(cos(q.ry))
+		var sa := absf(sin(q.ry))
+		_prop_wall(q.x, q.z, 12.0 * ca + 7.5 * sa, 12.0 * sa + 7.5 * ca, 16.0)
 	if lie.size() > 0:
 		# liegend: Achse waagerecht, Basis entlang -x verschoben
 		inst(bm, bmat, lie.map(func(q): return {"x": q.x - 12.0 * cos(q.ry), "z": q.z + 12.0 * sin(q.ry), "y": 8.0, "rz": PI / 2, "ry": q.ry, "c": q.c}), true)

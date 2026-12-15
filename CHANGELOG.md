@@ -1,5 +1,8 @@
 # Versionsverlauf
 
+## 1.00025
+- Fässer (stehend und liegend), größere Felsen und Panzersperren sind feste Hindernisse – man läuft nicht mehr hindurch; sie halten auch Kugeln und Sicht auf (Deckung). Kleine Steinchen bleiben überschreitbar
+
 ## 1.00024 – Leistung
 - Kleine Bauteile (an Drohnen, Läufern, Kisten, Ausgängen) werfen keinen Schatten mehr und werden in der Ferne nicht gezeichnet; leuchtende Markierungen bleiben sichtbar. Gleichzeitig gezeichnete Teile: ca. 2.900 → 1.100, Schattenwerfer: ca. 1.600 → 780
 - Weit entfernte Ernter auf Streife werden nur jedes 3. Bild berechnet; Zielerfassung ohne Zwischenlisten – Spiellogik pro Bild etwa halbiert

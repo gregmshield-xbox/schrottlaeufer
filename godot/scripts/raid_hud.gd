@@ -461,6 +461,8 @@ func _draw_mini() -> void:
 	var c := mini
 	c.draw_style_box(UI.box(Color("#0d0c0acc"), Color(1, 1, 1, 0.19), 1, 12, 0), Rect2(Vector2.ZERO, mini.size))
 	for w in R.walls:
+		if w.prop:
+			continue
 		c.draw_rect(Rect2(w.x * m, w.y * m, maxf(1, w.w * m), maxf(1, w.h * m)), Color("#6b5a44") if w.car else Color("#4a443a"))
 	var k := sz / 248.0
 	for L in R.lifts:
