@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00038"
+const VERSION := "1.00039"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -247,16 +247,91 @@ func dmg_mul() -> float:
 func aggr() -> float:
 	return 1.0 + 0.15 * mach_rank()
 
-## Sieg: neuer Durchgang mit höherem Rang. Fortschritt zurück, Einstellungen und Protokoll bleiben.
+## Sieg: neuer Durchgang mit höherem Rang. Fortschritt zurück, Einstellungen, Protokoll,
+## Medaillen und Outfit bleiben.
 func new_round() -> void:
 	var d := default_state()
-	for k in KEEP_ON_RESET + ["log", "seen"]:
+	for k in KEEP_ON_RESET + ["log", "seen", "medals", "outfit"]:
 		if S.has(k):
 			d[k] = S[k]
 	d.rank = rank() + 1
 	S = d
 	S.map = cur_map()
 	save()
+
+# ---------- Medaillen und Outfits ----------
+## Jeder Sieg bringt eine Medaille, die ersten fünf auch ein Outfit. Reine Optik.
+## Farben: Jacke, Hose, Stiefel, Handschuhe, Helm, Rucksack, Weste, Lampen
+const OUTFITS := [
+	{"id": "std", "n": "Standard", "c": [0xa8834a, 0x4a4a3f, 0x2c2620, 0x2e2a25, 0xb9b2a0, 0x6a5a3e, 0x55603f, 0xffb84a]},
+	{"id": "rost", "n": "Rost", "c": [0x9a4a24, 0x40342c, 0x2a201a, 0x2a201a, 0x8a5236, 0x4e3a2c, 0x5e4a38, 0xffb84a]},
+	{"id": "gruen", "n": "Grünspan", "c": [0x3f8577, 0x3a3f3c, 0x2c2620, 0x6b4026, 0xb06a3c, 0x7a4a2c, 0x8a5230, 0xffc890]},
+	{"id": "stahl", "n": "Stahl", "c": [0x6f8296, 0x2f3742, 0x1d2126, 0x1d2126, 0xc2cad2, 0x46525f, 0x38434f, 0xbfe4ff]},
+	{"id": "asche", "n": "Asche", "c": [0xd8d2c2, 0x55534c, 0x2a2a2a, 0x2a2a2a, 0xe6e2d6, 0x77736a, 0x33322f, 0xffffff]},
+	{"id": "glut", "n": "Glutkern", "c": [0x2b2827, 0x1c1a1a, 0x121111, 0xd8641c, 0x262322, 0x1f1c1b, 0xe06a1a, 0xff6a1a]},
+]
+## Medaillen je Sieg (ab dem 6. Sieg zählt die Glutkern-Medaille weiter). c = Metall, r = Band
+const MEDALS := [
+	{"n": "Schrott-Medaille", "c": 0x8a7a68, "r": 0x6a5a3e},
+	{"n": "Kupfer-Medaille", "c": 0xc0703a, "r": 0x3f8577},
+	{"n": "Stahl-Medaille", "c": 0x9aa8b6, "r": 0x2f3742},
+	{"n": "Silber-Medaille", "c": 0xe2e2e6, "r": 0x55534c},
+	{"n": "Glutkern-Medaille", "c": 0xff7a24, "r": 0x2b2827},
+]
+
+## Anzahl der Siege (= Medaillen)
+func wins() -> int:
+	return (S.get("medals", []) as Array).size()
+
+## Medaille, die der n-te Sieg bringt (n ab 1)
+func medal_of(n: int) -> Dictionary:
+	return MEDALS[clampi(n, 1, MEDALS.size()) - 1]
+
+## Outfit, das der n-te Sieg bringt ({} ab dem 6. Sieg)
+func outfit_of_win(n: int) -> Dictionary:
+	return OUTFITS[n] if n >= 1 and n < OUTFITS.size() else {}
+
+func outfit_idx(id) -> int:
+	for i in OUTFITS.size():
+		if OUTFITS[i].id == str(id):
+			return i
+	return 0
+
+## Outfit i ist freigeschaltet (Standard immer)
+func outfit_open(i: int) -> bool:
+	return i == 0 or i <= wins()
+
+## gewähltes Outfit (unbekannt oder nicht freigeschaltet = Standard)
+func outfit_id() -> String:
+	var i := outfit_idx(S.get("outfit", "std"))
+	return OUTFITS[i].id if outfit_open(i) else "std"
+
+## Farben eines Outfits als Color-Liste; unbekannte Angabe = Standard
+func outfit_cols(id) -> Array:
+	var out := []
+	for h in OUTFITS[outfit_idx(id)].c:
+		out.append(hexcol(h))
+	return out
+
+## Wer schon einen Rang hat, bekommt seine Medaillen nachträglich (ohne Datum und Mitspieler)
+func _late_medals() -> void:
+	if typeof(S.get("medals")) != TYPE_ARRAY:
+		S.medals = []
+	var ok := []
+	for m in S.medals:
+		if typeof(m) == TYPE_DICTIONARY:
+			ok.append(m)
+	while ok.size() < rank():
+		ok.push_front({"late": true})
+	S.medals = ok
+	if typeof(S.get("outfit")) != TYPE_STRING:
+		S.outfit = "std"
+
+## Sieg: Medaille mit Datum und Mitspielern eintragen. Gibt die Nummer des Siegs zurück.
+func add_medal(mates: Array) -> int:
+	_late_medals()
+	S.medals.append({"at": int(Time.get_unix_time_from_system()), "with": mates})
+	return S.medals.size()
 
 ## Zeitlimit eines Raids in Sekunden (danach fällt die Bombe)
 const RAID_T := 600.0
@@ -294,7 +369,7 @@ func pay(c: Dictionary) -> void:
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
 		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
-		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
+		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
 
 func load_state() -> void:
 	var d := default_state()
@@ -319,6 +394,7 @@ func load_state() -> void:
 	if typeof(S.load) != TYPE_ARRAY or S.load.size() < 2:
 		S.load = ["rf", null]
 	_testpaket()
+	_late_medals()
 	S.map = cur_map()
 
 ## Testpaket: liegt eine Datei „testpaket.json“ im Projektordner oder neben der exe, bekommt der

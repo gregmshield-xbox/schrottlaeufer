@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 1.00039 – Medaillen und Outfits
+- Jeder Sieg bringt eine Medaille, die ersten fünf auch ein neues Outfit: Schrott-Medaille/Rost, Kupfer/Grünspan, Stahl/Stahl, Silber/Asche, leuchtende Glutkern-Medaille/Glutkern. Ab dem 6. Sieg zählt die Glutkern-Medaille weiter (× 2, × 3 …)
+- Die Medaillen stehen im Hauptmenü neben dem Logo. Neuer Reiter „Medaillen“: alle Medaillen mit Datum und Mitspielern, Outfit-Auswahl mit drehender Vorschau, mit Maus und Controller. Die Wahl wird gespeichert
+- Jeder bekommt die Belohnung für sich, sobald er selbst alle 6 Senderteile hat, auch im Koop. Die Siegmeldung nennt die neue Medaille und das neue Outfit
+- Medaillen und Outfits bleiben beim Neustart nach dem Sieg. Nur „Spielstand zurücksetzen“ löscht sie (steht im Hinweis am Knopf)
+- Wer schon einen Rang hat, bekommt seine Medaillen und Outfits nachträglich (ohne Datum)
+- Reine Optik: kein Einfluss auf Leben, Schaden oder wie gut die Ernter einen sehen
+- Koop: Alle sehen das Outfit der anderen im Raid und die Medaille neben dem Namen in der Lobby. Halstuch und Schlafrolle zeigen die Spielerfarbe, die Jacken werden nicht mehr eingefärbt. Gäste mit 1.00038 können weiter mitspielen und erscheinen im Standard-Outfit (alte Einträge 1.00028–1.00031 aus der Liste entfernt, die passen schon lange nicht mehr)
+- Reiter „Raid“: Die Liste der Einsatzgebiete war bei 1600 × 900 ein paar Pixel zu hoch und wurde unten abgeschnitten, jetzt passt sie
+- Neue Tests `tests/medaillen.tscn`, `tests/koop_outfit.tscn` und `tests/outfit_shot.tscn`
+
 ## 1.00038 – Man bleibt nicht mehr an jedem kleinen Objekt hängen
 - Runde Hindernisse (Fässer, Bäume, Büsche, Felsen, Schutthaufen, Kisten) halten den Spieler nicht mehr eckig auf: Man gleitet an ihnen vorbei, und wer fast frontal dagegenläuft, wird sanft seitlich daran vorbeigeführt
 - Niedriger Schutt und flache Steine (bis ca. 40 cm) werden einfach überstiegen. Büsche bleiben fest, damit man sich weiter daran verstecken kann

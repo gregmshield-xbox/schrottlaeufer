@@ -3595,9 +3595,12 @@ func end(ok: bool, why := "") -> void:
 			"t": roundi(t), "loot": {"s": 0, "e": 0, "k": 0}, "v": 0, "kills": kills, "pk": pk, "heals": heals_used, "ws": slots.duplicate()}
 		S.log.push_front(log_e)
 		S.log = S.log.slice(0, 40)
+		# Medaille (und bis zum 5. Sieg ein Outfit) für sich selbst, mit Datum und Mitspielern
+		var with: Array = co.crew.duplicate() if co else []
+		var nw := Data.add_medal(with)
 		Data.new_round()
 		var rk := Data.rank()
-		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDu erreichst Rang %d!\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Kapitel 6 hat jetzt sein Ende, und alle Kapitel bleiben lesbar." % [rk, rk * 10]
+		txt = "Prometheus hat AION und alle ihre Maschinen abgeschaltet.\nDu erreichst Rang %d!\n\n%s\n\nDoch ein Rest von AION hat überlebt und startet neu. Ein neuer Durchgang beginnt: Fortschritt, Material und Ausrüstung starten von vorn. Die neuen Ernter sind angriffslustiger und richten %d %% mehr Schaden an.\nIn der Story: Kapitel 6 hat jetzt sein Ende, und alle Kapitel bleiben lesbar." % [rk, win_reward_txt(nw), rk * 10]
 		mv = null
 		am = null
 		mouse_down = false
@@ -3649,6 +3652,17 @@ func end(ok: bool, why := "") -> void:
 	ended.emit(ok, "Entkommen" if ok else why, txt)
 
 
+
+## Siegmeldung: neue Medaille und neues Outfit
+func win_reward_txt(nw: int) -> String:
+	var m: Dictionary = Data.medal_of(nw)
+	var t := "◆ Neue Medaille: %s" % m.n
+	if nw > Data.MEDALS.size():
+		t = "◆ Glutkern-Medaille × %d" % (nw - Data.MEDALS.size() + 1)
+	var o: Dictionary = Data.outfit_of_win(nw)
+	if not o.is_empty():
+		t += "\n◆ Neues Outfit: %s – anziehen im Reiter „Medaillen“" % o.n
+	return t
 
 ## Koop: Verbindung zum Gastgeber weg. Die Tasche bleibt erhalten, der Raid zählt nicht.
 func _end_lost() -> void:
@@ -4605,8 +4619,7 @@ func _build_player() -> void:
 	G.wood = fig(0x7a4a2a)
 	prun = Runner.new()
 	pm.add_child(prun)
-	prun.setup(false, {"jacket": Data.hexcol(0xa8834a), "pants": Data.hexcol(0x4a4a3f), "boots": Data.hexcol(0x2c2620), "gloves": Data.hexcol(0x2e2a25)})
-	_gear(prun, 0xb9b2a0, 0x6a5a3e, co.col_i(p.slot) if co else 0x733826, co.col_i(p.slot) if co else 0xa8352a, true)
+	dress(prun, Data.outfit_id(), co.col_i(p.slot) if co else 0x733826, co.col_i(p.slot) if co else 0xa8352a)
 	gun_node = Node3D.new()
 	prun.hand_pt.add_child(gun_node)
 	mf = addm(sph(2.6, 8, 6), _m_tr if _m_tr else glow(0xffd98a, 2.5), 0, 0, 0, prun.hand_pt, false)
@@ -4619,7 +4632,13 @@ func _build_player() -> void:
 	_build_gun()
 
 ## Ausrüstung der Läufer: Helm mit Lampen, Rucksack mit Schlafrolle, Halstuch, Weste
-func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps: bool) -> void:
+## Spielfigur im Outfit (Data.OUTFITS); Schlafrolle und Halstuch in der Spielerfarbe
+func dress(r: Runner, outfit, roll_c: int, scarf_c: int) -> void:
+	var c: Array = Data.OUTFITS[Data.outfit_idx(outfit)].c
+	r.setup(false, {"jacket": Data.hexcol(c[0]), "pants": Data.hexcol(c[1]), "boots": Data.hexcol(c[2]), "gloves": Data.hexcol(c[3])})
+	_gear(r, c[4], c[5], roll_c, scarf_c, true, c[6], c[7])
+
+func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps: bool, vest_c := 0x55603f, lamp_c := 0xffb84a) -> void:
 	var helm := fig(helm_c, 0.4)
 	var strap := fig(0x2b2620)
 	var buckle := fig(0x9a8f78, 0.6)
@@ -4636,7 +4655,7 @@ func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps
 	if lamps:
 		for z in [-1.4, 1.4]:
 			addm(cy(1.05, 1.05, 1.2, 12), fig(0x2e2a25), 3.4, 4.5, z, r.head_pt).rotation.z = PI / 2
-			addm(cy(0.8, 0.8, 0.3, 12), glow(0xffb84a, 2.2), 4.05, 4.5, z, r.head_pt, false).rotation.z = PI / 2
+			addm(cy(0.8, 0.8, 0.3, 12), glow(lamp_c, 2.2), 4.05, 4.5, z, r.head_pt, false).rotation.z = PI / 2
 	else:
 		for z in [-1.3, 1.3]:
 			addm(cy(1.1, 1.1, 1.0, 12), fig(0x2a2f33, 0.8), 3.3, 4.6, z, r.head_pt, false).rotation.z = PI / 2
@@ -4655,7 +4674,7 @@ func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps
 	for z in [-3.0, 3.0]:
 		addm(tor(2.65, 0.3, 14, 4), strap, -6.4, 8.1, z, r.back_pt).rotation.x = PI / 2
 	# Schulterriemen bis vorn auf die Brust
-	var vest := fig(0x55603f if lamps else pack_c)
+	var vest := fig(vest_c if lamps else pack_c)
 	for z in [-2.5, 2.5]:
 		_seg(Vector3(-3.3, 4.6, z), Vector3(1.0, 5.6, z), 0.9, strap, r.back_pt)
 		_seg(Vector3(1.0, 5.6, z), Vector3(3.4, -1.0, z * 0.95), 0.9, strap, r.back_pt)

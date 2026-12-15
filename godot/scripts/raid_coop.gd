@@ -19,6 +19,8 @@ const HOST_ONLY := ["go", "die", "hd", "sp", "lc", "lf", "rk", "st", "rev", "say
 var R                      ## raid.gd
 var all_p := {}            ## {id: Player}, auch der eigene
 var mates: Array = []
+## Namen der Mitspieler beim Start (für die Medaille, auch wenn jemand vorher geht)
+var crew: Array = []
 var wait := true
 var fin := false
 var lost_net := false
@@ -61,9 +63,11 @@ func _enter_tree() -> void:
 		q.id = id
 		q.name = inf.name
 		q.slot = inf.slot
+		q.set_meta("of", str(inf.get("of", "std")))
 		all_p[id] = q
 		if id != Net.me:
 			mates.append(q)
+			crew.append(str(inf.name))
 
 func _exit_tree() -> void:
 	if Net.raid == self:
@@ -856,9 +860,8 @@ func _mate_mesh(q) -> void:
 	var g := Node3D.new()
 	var r := Runner.new()
 	g.add_child(r)
-	var c := col(q.slot)
-	r.setup(false, {"jacket": Data.hexcol(0xa8834a).lerp(c, 0.35), "pants": Data.hexcol(0x4a4a3f), "boots": Data.hexcol(0x2c2620), "gloves": Data.hexcol(0x2e2a25)})
-	R._gear(r, 0xb9b2a0, 0x6a5a3e, col_i(q.slot), col_i(q.slot), true)
+	# Outfit laut Lobby (fehlt oder unbekannt = Standard), Schlafrolle und Halstuch in der Spielerfarbe
+	R.dress(r, q.get_meta("of", "std"), col_i(q.slot), col_i(q.slot))
 	q.gun = Node3D.new()
 	r.hand_pt.add_child(q.gun)
 	q.mf = R.addm(R.sph(2.6, 8, 6), R._m_tr, 0, 0, 0, r.hand_pt, false)

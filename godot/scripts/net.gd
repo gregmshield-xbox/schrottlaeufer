@@ -10,7 +10,8 @@ signal lost(txt: String)
 const PORT := 24571
 const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
-const COMPAT := ["1.00028", "1.00029", "1.00030", "1.00031"]
+## 1.00038: gleiche Karte und Nachrichten, kennt nur keine Outfits (Gast erscheint im Standard-Outfit)
+const COMPAT := ["1.00038"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -271,7 +272,13 @@ func _fail(txt: String) -> void:
 		lost.emit(txt)
 
 func _info(slot: int) -> Dictionary:
-	return {"name": my_name(), "slot": slot, "lvl": Data.r_lvl(), "cur": Data.cur_map()}
+	return {"name": my_name(), "slot": slot, "lvl": Data.r_lvl(), "cur": Data.cur_map(), "of": Data.outfit_id(), "md": Data.wins()}
+
+## Outfit und Medaillen eines Mitspielers übernehmen (fehlt oder unbekannt = Standard, keine Medaille)
+func _look(dst: Dictionary, info: Dictionary) -> void:
+	var of := str(info.get("of", "std"))
+	dst.of = of if Data.OUTFITS[Data.outfit_idx(of)].id == of else "std"
+	dst.md = clampi(int(info.get("md", 0)), 0, 999)
 
 # ---------- Portfreigabe im Router (im Hintergrund) ----------
 func _wait_task() -> void:
@@ -426,6 +433,7 @@ func _hello(ver: String, info: Dictionary) -> void:
 	while sl in used:
 		sl += 1
 	peers[id] = {"name": clean_name(str(info.get("name", ""))), "slot": sl, "lvl": clampi(int(info.get("lvl", 1)), 1, 9), "cur": clampi(int(info.get("cur", 0)), 0, 5)}
+	_look(peers[id], info)
 	notice.emit("%s ist beigetreten" % peers[id].name)
 	_send_lobby()
 
@@ -470,6 +478,7 @@ func _me_upd(info: Dictionary) -> void:
 		peers[id].name = clean_name(str(info.get("name", "")))
 		peers[id].lvl = clampi(int(info.get("lvl", 1)), 1, 9)
 		peers[id].cur = clampi(int(info.get("cur", 0)), 0, 5)
+		_look(peers[id], info)
 		_send_lobby()
 
 func _on_left(id: int) -> void:

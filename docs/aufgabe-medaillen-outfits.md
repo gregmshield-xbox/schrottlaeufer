@@ -1,6 +1,6 @@
 # Aufgabe: Medaillen und Outfits
 
-Stand: beschlossen von Gregor am 15.12.2026, noch nicht umgesetzt. Kommt in die nächste freie Version.
+Stand: beschlossen von Gregor am 15.12.2026, umgesetzt in 1.00039.
 
 ## Was der Spieler bekommt
 

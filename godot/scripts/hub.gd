@@ -7,8 +7,8 @@ signal play_intro
 var _wipe_ask := false
 signal open_credits
 
-const TABS := ["raid", "koop", "werk", "waff", "ausr", "gesch", "log", "opt"]
-const TAB_N := {"raid": "Raid", "koop": "Koop", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "gesch": "Story", "log": "Log", "opt": "Mehr"}
+const TABS := ["raid", "koop", "werk", "waff", "ausr", "med", "gesch", "log", "opt"]
+const TAB_N := {"raid": "Raid", "koop": "Koop", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "med": "Medaillen", "gesch": "Story", "log": "Log", "opt": "Mehr"}
 
 var cur_tab := "raid"
 var col: VBoxContainer
@@ -17,6 +17,7 @@ var lvl_big: Label
 var lvl_small: Label
 var stash: HBoxContainer
 var meta_l: Label
+var medal_box: HBoxContainer
 var pad_l: Label
 var tabs_box: HBoxContainer
 var scroll: ScrollContainer
@@ -78,6 +79,10 @@ func _build() -> void:
 	var hd := UI.hbox(10)
 	col.add_child(hd)
 	hd.add_child(UI.logo(52))
+	# Medaillen neben dem Logo (Klick öffnet den Reiter „Medaillen“)
+	medal_box = UI.hbox(2)
+	medal_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hd.add_child(medal_box)
 	meta_l = UI.lbl("", "Note")
 	meta_l.visible = false
 	hd.add_child(meta_l)
@@ -165,6 +170,7 @@ func _process(dt: float) -> void:
 		if absf(ax) > 0.2:
 			story_scroll.scroll_vertical += int(ax * 900.0 * dt)
 	_tips(dt)
+	_pv_step(dt)
 
 ## Hinweise (Tooltips) selbst steuern: Maus = Element unter dem Zeiger, Controller = ausgewählter
 ## Knopf. Erscheinen nach kurzer Zeit und verschwinden nach 10 Sekunden.
@@ -256,6 +262,7 @@ func refresh(keep_focus := true) -> void:
 	var st: int = 100 + (L - 1) * Data.LV_ST
 	lvl_big.text = str(L)
 	lvl_small.text = "%d Leben · %d Ausdauer%s" % [hp, st, (" · Rang %d" % Data.rank()) if Data.rank() > 0 else ""]
+	_medal_strip()
 	for c in stash.get_children():
 		c.queue_free()
 	for k in Data.MAT:
@@ -286,6 +293,7 @@ func refresh(keep_focus := true) -> void:
 		"werk": _werk_tab()
 		"waff": _waff_tab()
 		"ausr": _ausr_tab()
+		"med": _med_tab()
 		"gesch": _story_tab()
 		"log": _log_tab()
 		"opt": _opt_tab()
@@ -416,6 +424,14 @@ func _koop_lobby() -> void:
 		dot.custom_minimum_size = Vector2(8, 30)
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(dot)
+		var md := int(q.get("md", 0))
+		if md > 0:
+			var mi := MedalIcon.new(mini(md, Data.MEDALS.size()) - 1, 30)
+			mi.tooltip_text = "%d Sieg%s" % [md, "" if md == 1 else "e"]
+			mi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			hb.add_child(mi)
+			if md > Data.MEDALS.size():
+				hb.add_child(UI.lbl("× %d" % (md - Data.MEDALS.size() + 1), "Note"))
 		var n := UI.lbl(q.name, "H3")
 		n.add_theme_font_size_override("font_size", 18)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -626,11 +642,259 @@ func _act() -> void:
 	Data.save()
 	refresh()
 
+# ---------- Reiter: Medaillen und Outfit ----------
+## Medaille: Band oben, Zahnrad-Scheibe aus Metall; die Glutkern-Medaille glüht
+class MedalIcon extends Control:
+	var tier := 0
+	var dim := false
+	var t := 0.0
+	func _init(ti: int, sz: float, dm := false) -> void:
+		tier = clampi(ti, 0, Data.MEDALS.size() - 1)
+		dim = dm
+		custom_minimum_size = Vector2(sz * 0.8, sz)
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		set_process(tier == Data.MEDALS.size() - 1 and not dm)
+	func _process(dt: float) -> void:
+		t += dt
+		queue_redraw()
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var md: Dictionary = Data.MEDALS[tier]
+		var c := Data.hexcol(md.c)
+		var rc := Data.hexcol(md.r)
+		if dim:
+			c = Color(0.27, 0.25, 0.22)
+			rc = Color(0.2, 0.18, 0.16)
+		# Band
+		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.2, 0), Vector2(w * 0.8, 0), Vector2(w * 0.64, h * 0.48), Vector2(w * 0.36, h * 0.48)]), rc)
+		draw_line(Vector2(w * 0.5, 0), Vector2(w * 0.5, h * 0.46), rc.lightened(0.3), maxf(1.0, w * 0.08))
+		var ce := Vector2(w * 0.5, h * 0.64)
+		var r := minf(w * 0.46, h * 0.34)
+		var glut := tier == Data.MEDALS.size() - 1 and not dim
+		if glut:
+			var pu := 0.5 + 0.5 * sin(t * 2.6)
+			for i in 4:
+				draw_circle(ce, r * (1.55 - i * 0.12), Color(1.0, 0.42, 0.08, 0.06 + 0.05 * pu))
+		# Zahnkranz
+		var dk := c.darkened(0.4)
+		for i in 10:
+			var a := TAU * i / 10.0 + 0.3
+			var d := Vector2(cos(a), sin(a))
+			draw_line(ce + d * r * 0.7, ce + d * r * 1.1, dk, r * 0.32)
+		draw_circle(ce, r * 0.92, dk)
+		draw_circle(ce, r * 0.82, c)
+		draw_circle(ce, r * 0.55, c.darkened(0.18))
+		draw_arc(ce, r * 0.68, PI * 1.05, PI * 1.6, 10, c.lightened(0.45), maxf(1.0, r * 0.1))
+		if glut:
+			var pu2 := 0.5 + 0.5 * sin(t * 2.6)
+			draw_circle(ce, r * 0.45, Color(1.0, 0.55 + 0.15 * pu2, 0.18))
+			draw_circle(ce, r * 0.25, Color(1.0, 0.86, 0.55))
+
+## Text zu einer Medaille: wann und mit wem (fehlt bei nachträglich vergebenen)
+func _medal_when(m: Dictionary) -> String:
+	if m.get("late", false) or not m.has("at"):
+		return ""
+	var bias: int = Time.get_time_zone_from_system().get("bias", 0) * 60
+	var d := Time.get_datetime_dict_from_unix_time(int(m.at) + bias)
+	var t := "%02d.%02d.%d, %02d:%02d Uhr" % [d.day, d.month, d.year, d.hour, d.minute]
+	var w: Array = m.get("with", [])
+	if w.is_empty():
+		return t + " · allein"
+	if w.size() == 1:
+		return t + " · mit " + str(w[0])
+	return t + " · mit " + ", ".join(w.slice(0, w.size() - 1)) + " und " + str(w[-1])
+
+## Medaillen im Kopf neben dem Logo
+func _medal_strip() -> void:
+	for c in medal_box.get_children():
+		c.queue_free()
+	var md: Array = Data.S.get("medals", [])
+	for i in mini(md.size(), Data.MEDALS.size()):
+		var mi := MedalIcon.new(i, 38)
+		var tx := "%s · %d. Sieg" % [Data.MEDALS[i].n, i + 1]
+		var wh := _medal_when(md[i] if i < Data.MEDALS.size() - 1 else md[-1])
+		if wh != "":
+			tx += "\n" + ("zuletzt: " if i == Data.MEDALS.size() - 1 and md.size() > Data.MEDALS.size() else "") + wh
+		mi.tooltip_text = tx
+		mi.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mi.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_tab("med", false))
+		medal_box.add_child(mi)
+	if md.size() > Data.MEDALS.size():
+		var l := UI.lbl("×%d" % (md.size() - Data.MEDALS.size() + 1), "Big")
+		l.add_theme_font_size_override("font_size", 16)
+		l.add_theme_color_override("font_color", Color("#ff8a3a"))
+		medal_box.add_child(l)
+	_take_tips(medal_box)
+
+var _pv_r: Node            ## Hilfsobjekt aus raid.gd zum Anziehen der Vorschau-Figur
+var _pv_pm: Node3D
+var _pv_run: Runner
+
+func _med_tab() -> void:
+	var md: Array = Data.S.get("medals", [])
+	var c := _cols(2)
+	var a := _card(c[0], "Medaillen  ·  %d Sieg%s" % [md.size(), "" if md.size() == 1 else "e"])
+	for i in Data.MEDALS.size():
+		var hb := UI.hbox(14)
+		hb.custom_minimum_size.y = 44
+		var got := i < md.size()
+		var mi := MedalIcon.new(i, 44, not got)
+		mi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(mi)
+		var tv := UI.vbox(-2)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.mouse_filter = Control.MOUSE_FILTER_PASS
+		var title: String = Data.MEDALS[i].n
+		var last := i == Data.MEDALS.size() - 1
+		if last and md.size() > Data.MEDALS.size():
+			title += "  × %d" % (md.size() - Data.MEDALS.size() + 1)
+		var tl := UI.lbl(title, "H3")
+		tl.add_theme_font_size_override("font_size", 16)
+		if not got:
+			tl.add_theme_color_override("font_color", Data.C_MUTE)
+		tv.add_child(tl)
+		var sub := ""
+		if got:
+			var wh := _medal_when(md[-1] if last else md[i])
+			if last and md.size() > Data.MEDALS.size():
+				sub = "%d. bis %d. Sieg" % [i + 1, md.size()]
+				if wh != "":
+					sub += " · zuletzt " + wh
+			else:
+				sub = "%d. Sieg" % (i + 1)
+				if wh != "":
+					sub += " · " + wh
+			hb.tooltip_text = sub + "\nBelohnung: Outfit %s" % Data.OUTFITS[i + 1].n
+		else:
+			sub = "kommt mit dem %d. Sieg · Outfit %s" % [i + 1, Data.OUTFITS[i + 1].n]
+		var sl := UI.lbl(sub, "Note")
+		sl.add_theme_font_size_override("font_size", 12)
+		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sl.custom_minimum_size.x = 1
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tl.custom_minimum_size.x = 1
+		tv.add_child(sl)
+		hb.add_child(tv)
+		a.add_child(hb)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	a.add_child(sp)
+	_para(a, "Jeder Sieg bringt eine Medaille, die ersten fünf auch ein Outfit. Sie bleiben beim Neustart nach dem Sieg, nur „Spielstand zurücksetzen“ löscht sie.")
+	# Outfit: Vorschau links, Auswahl rechts
+	var b := _card(c[1], "Outfit")
+	var row := UI.hbox(14)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.add_child(row)
+	var pp := PanelContainer.new()
+	pp.add_theme_stylebox_override("panel", UI.box(Color("#0f0d0bd0"), Data.C_LINE, 1, 4, 0))
+	pp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pp.add_child(_preview(Data.outfit_id()))
+	row.add_child(pp)
+	var lv := UI.vbox(6)
+	lv.custom_minimum_size.x = 250
+	row.add_child(lv)
+	var cur := Data.outfit_id()
+	for i in Data.OUTFITS.size():
+		var o: Dictionary = Data.OUTFITS[i]
+		var open := Data.outfit_open(i)
+		var txt: String = ("✓  " if o.id == cur else "") + o.n
+		if not open:
+			txt = "🔒  %s  ·  %d. Sieg" % [o.n, i]
+		var bt := _sbtn(txt, _pick_outfit.bind(o.id), "Pri" if o.id == cur else "", "of_" + o.id)
+		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bt.custom_minimum_size.y = 38
+		bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		bt.disabled = not open
+		bt.tooltip_text = ("Standard-Outfit, wie bisher." if i == 0 else "Belohnung für den %d. Sieg (%s)." % [i, Data.MEDALS[i - 1].n]) + " Reine Optik: kein Einfluss auf Leben, Schaden oder wie gut dich die Ernter sehen."
+		# Farbfelder: Jacke, Hose, Helm, Weste
+		var sw := UI.hbox(2)
+		sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sw.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		sw.position.x -= 76
+		sw.visible = open
+		for k in [0, 1, 4, 6]:
+			var cr := ColorRect.new()
+			cr.color = Data.hexcol(o.c[k])
+			cr.custom_minimum_size = Vector2(14, 14)
+			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sw.add_child(cr)
+		bt.add_child(sw)
+		lv.add_child(bt)
+	var sp2 := Control.new()
+	sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lv.add_child(sp2)
+	_para(lv, "Halstuch und Schlafrolle zeigen im Koop deine Spielerfarbe.")
+
+func _pick_outfit(id: String) -> void:
+	if not Data.outfit_open(Data.outfit_idx(id)):
+		return
+	Data.S.outfit = id
+	Data.save()
+	Net.update_me()
+	refresh()
+
+## 3D-Vorschau der Spielfigur im Outfit, dreht sich langsam
+func _preview(outfit: String) -> Control:
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.custom_minimum_size = Vector2(200, 300)
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sv := SubViewport.new()
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	sv.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(sv)
+	var w := Node3D.new()
+	sv.add_child(w)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("#c9b89a")
+	env.environment.ambient_light_energy = 0.6
+	w.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("#ffe2b8")
+	sun.light_energy = 1.8
+	w.add_child(sun)
+	sun.look_at_from_position(Vector3(120, 160, 160), Vector3.ZERO, Vector3.UP)
+	if _pv_r == null:
+		_pv_r = load("res://scripts/raid.gd").new()
+	_pv_r.world = w
+	_pv_pm = Node3D.new()
+	w.add_child(_pv_pm)
+	_pv_run = Runner.new()
+	_pv_pm.add_child(_pv_run)
+	_pv_r.dress(_pv_run, outfit, 0x733826, 0xa8352a)
+	_pv_pm.rotation.y = _pv_ang
+	var cam := Camera3D.new()
+	cam.fov = 24
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	w.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 30, 178), Vector3(0, 25, 0), Vector3.UP)
+	cam.current = true
+	return svc
+
+var _pv_ang := -0.6
+
+func _pv_step(dt: float) -> void:
+	if not is_instance_valid(_pv_pm) or not _pv_pm.is_inside_tree():
+		return
+	_pv_ang += dt * 0.5
+	_pv_pm.rotation.y = _pv_ang
+	_pv_run.update(0.0, 0.0, false, 0.0, 0.0, dt)
+
 # ---------- Reiter: Raid ----------
 func _raid_tab() -> void:
 	Data.S.map = Data.cur_map()
 	var cs := _cols(2)
 	var v := _card(cs[0], "Einsatzgebiet")
+	v.add_theme_constant_override("separation", 6)   # sechs Gebiete passen so ohne Scrollen
 	v.get_parent().tooltip_text = "Du bleibst im selben Gebiet, bis du sein Senderteil nach Tiefstadt gebracht hast. Dann ist das Gebiet geschafft und das nächste beginnt.\nJeder Raid dauert höchstens 10 Minuten – danach fällt die Bombe."
 	var g := v
 	var cur := Data.cur_map()
@@ -1075,7 +1339,7 @@ func _opt_tab() -> void:
 		v.add_child(b)
 	var wb := _sbtn("Spielstand zurücksetzen…" if not _wipe_ask else "Wirklich? Nochmal klicken", _opt.bind("wipeBtn"), "", "wipeBtn")
 	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wb.tooltip_text = "Fängt ganz von vorn an: Material, Ausbauten, Waffen, Senderteile und Rang werden gelöscht. Einstellungen bleiben."
+	wb.tooltip_text = "Fängt ganz von vorn an: Material, Ausbauten, Waffen, Senderteile, Rang, Medaillen und Outfits werden gelöscht. Einstellungen bleiben."
 	if _wipe_ask:
 		wb.add_theme_color_override("font_color", Data.C_BAD)
 		wb.add_theme_color_override("font_hover_color", Data.C_BAD)

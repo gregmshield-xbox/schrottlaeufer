@@ -12,7 +12,6 @@ Hier landet alles, was beim Spielen auffällt. Ein Satz pro Punkt reicht, gern m
 
 *Höchstens fünf Punkte.*
 
-- **Medaillen und Outfits** als Belohnung für jeden Sieg, beschlossen am 15.12.2026. Genaue Beschreibung: [docs/aufgabe-medaillen-outfits.md](docs/aufgabe-medaillen-outfits.md)
 - Auf dem PC des dritten Mitspielers testen
 - Einen Abend zu dritt spielen und aufschreiben, was genervt hat und was lustig war
 

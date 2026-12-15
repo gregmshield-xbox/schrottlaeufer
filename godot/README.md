@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00038** · ein Spiel von **Nebelwand**
+Version **1.00039** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -24,6 +24,14 @@ Beim ersten Öffnen braucht Godot ein paar Sekunden, um Bilder und Töne einzule
 In der Mitte jedes Gebiets liegt eines davon, bewacht von Drohnen. Erst wenn es über einen Ausgang nach Tiefstadt gebracht wurde, ist das Gebiet geschafft. Wer mit dem Teil fällt, verliert es wieder. Mit allen sechs Teilen zündet Mara den Sender (Zwischensequenz), das Spiel ist gewonnen – doch ein Rest von AION startet neu. Der Läufer steigt einen Rang auf und alles beginnt von vorn; mit jedem Rang richten die Maschinen 10 % mehr Schaden an und sind angriffslustiger.
 
 Die Story hat sechs Kapitel, eines je Gebiet (Akt 1 bis 4). Ein Kapitel wird frei, sobald sein Gebiet frei wird; nach dem ersten Sieg bekommt Kapitel 6 seinen Schluss mit dem Epilog, und alle Kapitel bleiben lesbar. Im Story-Reiter stehen links die Kapitel, rechts der Text des gewählten Kapitels. Die Läuferstufe steigt unabhängig davon mit erfolgreichen Raids.
+
+## Medaillen und Outfits
+
+Jeder Sieg bringt eine Medaille, die ersten fünf auch ein Outfit (Schrott/Rost, Kupfer/Grünspan, Stahl/Stahl, Silber/Asche, Glutkern/Glutkern; ab dem 6. Sieg zählt die Glutkern-Medaille weiter). Jeder bekommt sie für sich, sobald er selbst alle 6 Senderteile hat, auch im Koop. Sie stehen im Spielstand (`medals`, `outfit`), überstehen `new_round` und werden nur von `wipe_progress` gelöscht; wer schon einen Rang hat, bekommt sie beim Laden nachträglich (ohne Datum). Die Medaillen stehen im Kopf neben dem Logo, Auswahl mit Vorschau im Reiter „Medaillen“. Reine Optik.
+
+- Farben: `OUTFITS` und `MEDALS` in `data.gd`; angezogen wird mit `dress()` in `raid.gd` (Spieler, Mitspieler, Vorschau).
+- Koop: `_info` in `net.gd` schickt `of` (Outfit) und `md` (Anzahl Siege). Fehlt oder unbekannt = Standard-Outfit. Halstuch und Schlafrolle bleiben in der Spielerfarbe.
+- Tests: `tests/medaillen.tscn` (PHASE=sieg/nachher/voll/alt) und `tests/koop_outfit.tscn` (ROLE/NR/N wie beim Koop-Test).
 
 ## Höhen
 
