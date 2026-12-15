@@ -63,6 +63,20 @@ class Lift:
 	var bc: StandardMaterial3D
 
 class Ent:
+	## feste Nummer (im Koop auf allen PCs gleich) und verfolgter Spieler
+	var id := 0
+	var tq: Player = null
+	var net_fl := false
+	var say_net := 0
+	# Glättung beim Gast
+	var fx0 := 0.0
+	var fy0 := 0.0
+	var fh0 := 0.0
+	var ntx := 0.0
+	var nty := 0.0
+	var nth := 0.0
+	var nfa := 0.0
+	var it := 1.0
 	var acc := 0.0
 	var x := 0.0
 	var y := 0.0
@@ -180,6 +194,8 @@ class Bul:
 	var src: Ent = null
 	var node: MeshInstance3D
 	var wz := false
+	## Kugel eines anderen PCs: nur Darstellung, außer gegen den eigenen Spieler
+	var gh := false
 
 class Part:
 	var node: MeshInstance3D
@@ -200,6 +216,7 @@ class Rkt:
 	var node: Node3D
 	var sm: CPUParticles3D
 	var src
+	var tq: Player
 
 ## Trümmerteil oder Wrack: fällt, dreht sich, bleibt liegen, raucht
 class Deb:
@@ -213,7 +230,49 @@ class Deb:
 	var smoke_t := 0.0
 	var boom := false
 
+## Ein Mensch im Raid: der eigene Spieler oder (im Koop) ein Mitspieler
 class Player:
+	var id := 1
+	var name := ""
+	var slot := 0
+	var jz := 0.0
+	var el := 0.0
+	var vx := 0.0
+	var vy := 0.0
+	var spr := false
+	var mov := false
+	var bush := false
+	var beam := false
+	## am Boden (kann aufgerichtet werden); out: 0 im Raid, 1 entkommen, 2 tot
+	var down := false
+	var out := 0
+	var cur_id := "rf"
+	var part := false
+	# nur Mitspieler: Darstellung und Glättung
+	var node: Node3D
+	var run: Runner
+	var gun: Node3D
+	var gun_id := ""
+	var mf_t := 0.0
+	var mf: MeshInstance3D
+	var fx0 := 0.0
+	var fy0 := 0.0
+	var tx := 0.0
+	var ty := 0.0
+	var tel := 0.0
+	var tjz := 0.0
+	var tang := 0.0
+	var tpitch := 0.0
+	var it := 1.0
+	var idur := 0.06
+	var cr := 0.0
+	var spd_a := 0.0
+	var seen := false
+	func act() -> bool:
+		return not down and out == 0 and not beam
+	## Augenhöhe, auf die Ernter zielen
+	func ph() -> float:
+		return (22.0 if crouch else 42.0) + jz + el
 	var x := 0.0
 	var y := 0.0
 	var pitch := -0.08
@@ -228,6 +287,23 @@ class Player:
 # ---------- Zustand ----------
 var M: Dictionary
 var p := Player.new()
+## Koop: Helfer mit Mitspielern und Abgleich (null = Einzelspieler)
+var co: Node = null
+## rechnet dieser PC die Welt (Einzelspieler oder Gastgeber)?
+var auth := true
+## Spieler, die Ernter und Läufer gerade angreifen können
+var tgts: Array = []
+var nobody := Player.new()
+var map_i := 0
+var map_seed := 0
+## Start-Einstellungen vom Gastgeber: {map, seed, rank, ids}
+var cfg := {}
+var _eid := 0
+var hp_k := 1.0
+## Senderteil ist vom Sockel (egal, wer es trägt)
+var part_gone := false
+var rev_prog := 0.0
+var rev_who: Player = null
 var t := 0.0
 var sta_max := 100.0
 var sta := 100.0
@@ -438,8 +514,24 @@ func touch_ui() -> bool:
 	return Data.touch_dev and not Sfx.pad_on
 
 # ---------- Aufbau ----------
+## Zufall auf den Startwert der Karte setzen. Vor jedem Abschnitt, der Hindernisse setzt,
+## damit im Koop alle dieselbe Karte haben – auch bei unterschiedlicher Grafikstufe.
+func _rs(k: int) -> void:
+	seed(hash(map_seed * 31 + k))
+
 func _ready() -> void:
-	M = Data.MAPS[int(Data.S.map)]
+	nobody.x = -1e5
+	nobody.y = -1e5
+	map_i = int(cfg.get("map", Data.S.map))
+	map_seed = int(cfg.get("seed", randi()))
+	Data.raid_rank = int(cfg.get("rank", -1))
+	if cfg.has("ids"):
+		co = preload("res://scripts/raid_coop.gd").new()
+		co.R = self
+		auth = Net.is_host
+		hp_k = co.hp_scale(cfg.ids.size())
+		add_child(co)
+	M = Data.MAPS[map_i]
 	W = float(M.get("W", 2200.0))
 	RAILS = [0.19 * W, 0.345 * W, 0.655 * W, 0.81 * W]
 	gen.x = W / 2
@@ -448,8 +540,10 @@ func _ready() -> void:
 	hi = ql >= 2
 	lo = ql == 0
 	ultra = ql == 3
+	_rs(1)
 	_setup()
 	_finish_lvls()
+	_rs(2)
 	_build3d()
 	_build_part()
 	_tower_mesh()
@@ -458,6 +552,11 @@ func _ready() -> void:
 	for c in crates:
 		if not c.sack:
 			_prop_wall(c.x, c.y, 13.0, 13.0, c.h + 21.0, c.h)
+	# Karte steht: ab hier wieder echter Zufall
+	randomize()
+	if co:
+		co.built()
+	tgts = [p]
 	hud = preload("res://scripts/raid_hud.gd").new()
 	hud.raid = self
 	var cl := CanvasLayer.new()
@@ -484,6 +583,9 @@ func _ready() -> void:
 	add_child(hum)
 	if Data.S.snd and hum.stream:
 		hum.play()
+
+func _exit_tree() -> void:
+	Data.raid_rank = -1
 
 func _setup() -> void:
 	var S := Data.S
@@ -621,7 +723,7 @@ func _setup() -> void:
 		var a2 := rnd(0, TAU)
 		var r2 := rnd(150, 320)
 		part_p = Vector2(W / 2 + cos(a2) * r2, W / 2 + sin(a2) * r2)
-	var mi := int(Data.S.map)
+	var mi := map_i
 	for i in 4 + mi:
 		var a3 := TAU * i / float(4 + mi) + rnd(-0.3, 0.3)
 		var g := mk(Vector2(part_p.x + cos(a3) * rnd(110, 230), part_p.y + sin(a3) * rnd(110, 230)), "d")
@@ -710,7 +812,7 @@ func _add_building(w: Wall, B: Dictionary) -> void:
 	# in den höheren Gebieten: mehrstöckige Häuser mit Treppe
 	var ns := 1
 	var stair := Rect2()
-	var mi := int(Data.S.map)
+	var mi := map_i
 	if kind == "house" and mi >= 2 and randf() < 0.6 and minf(w.w, w.h) >= 200.0 and maxf(w.w, w.h) >= 240.0:
 		ns = 3 if mi >= 4 and randf() < 0.5 else 2
 		w.hgt = ns * Ruins.FH + rnd(28, 60)
@@ -1256,7 +1358,10 @@ func mk(q: Vector2, ty: String) -> Ent:
 	elif ty == "w" or ty == "b":
 		e.wv = "mg"
 		e.rk_t = rnd(2.0, 4.0)
+	e.hp *= hp_k   # Koop: mehr Leben je Mitspieler
 	e.mx = e.hp
+	_eid += 1
+	e.id = _eid
 	return e
 
 ## Kopfhöhe für Anzeigen über dem Ernter
@@ -1264,13 +1369,14 @@ static func top_h(e) -> float:
 	return {"w": 40.0, "t": 34.0, "b": 78.0}.get(e.t, 30.0)
 
 func _spawn_humans(sp: Vector2) -> void:
-	var n: int = [3, 4, 4, 5, 5, 6][int(Data.S.map)]
+	var n: int = [3, 4, 4, 5, 5, 6][map_i]
 	var names := Data.NAMES.duplicate()
 	names.shuffle()
 	for i in n:
 		var q := spot(550, sp)
 		var o: Array = pick(Data.OUTFIT)
 		var h := Ent.new()
+		h.id = i
 		h.x = q.x; h.y = q.y; h.lx = q.x; h.ly = q.y
 		h.h = 48; h.hp = 90; h.mx = 90; h.t = "h"; h.r = 13
 		h.disp = "feind" if randf() < 0.5 else "freund"
@@ -1495,6 +1601,8 @@ func shoot3(x: float, z: float, h: float, tx: float, tz: float, th: float, spd: 
 	b.ox = x; b.oz = z
 	b.src = src_now
 	bul.append(b)
+	if co:
+		co.out_bul(b)
 
 func shoot_at(e: Ent, tg, side: float, spd: float, dmg: float) -> void:
 	src_now = e
@@ -1507,11 +1615,11 @@ func shoot_at(e: Ent, tg, side: float, spd: float, dmg: float) -> void:
 	# Gewehrkugeln: schnell, dafür streuen sie mit der Entfernung
 	spd *= 2.4
 	var sp := 10.0 + d * 0.05
-	if tg == p:
+	if tg is Player:
 		# Vorhalten: dorthin zielen, wo der Spieler gleich ist (nicht ganz perfekt)
 		var tt := d / spd * 0.75
-		ax += pvx * tt
-		ay += pvy * tt
+		ax += tg.vx * tt
+		ay += tg.vy * tt
 	var mz := _muzzle(e) if e.t == "d" else Vector3(e.x + cos(e.fa) * e.r * 0.9, gh(e.x, e.y) + e.h, e.y + sin(e.fa) * e.r * 0.9)
 	shoot3(mz.x, mz.z, mz.y - gh(mz.x, mz.z), ax + px * side + rnd(-sp, sp), ay + py * side + rnd(-sp, sp), 30 + rnd(-sp, sp) * 0.5, spd, dmg, false)
 	muzzle_flash(mz, 1.0 if e.t != "b" else 1.6)
@@ -1558,7 +1666,9 @@ func human_die(h: Ent, by_p: bool) -> void:
 	Sfx.play_at(self, "hurt", Vector3(h.x, 40, h.y))
 	var c := Crate.new()
 	c.x = h.x; c.y = h.y; c.rare = true; c.sack = true
-	c.bag = {"s": h.bag.s + ri(2, 4), "e": h.bag.e + ri(1, 2), "k": h.bag.k}
+	c.bag = {"s": h.bag.s + ri(2, 4), "e": h.bag.e + ri(1, 2), "k": h.bag.k} if auth else h.bag
+	if co and auth:
+		co.ev("hd", [h.id, c.bag.s, c.bag.e, c.bag.k, int(h.get_meta("by", 0))])
 	crates.append(c)
 	if h.disp == "freund":
 		fx(h.x, h.y, "%s ist gefallen" % h.n, "#aaa2c2")
@@ -1590,6 +1700,9 @@ func say(h: Ent, txt: String, force := false) -> void:
 
 func say_fx(h: Ent, txt: String) -> void:
 	var nw := now_ms()
+	if co and auth and nw > h.say_net:
+		h.say_net = nw + 7000
+		co.evu("say", [h.id, txt])
 	if nw < say_t or nw < h.say_t or dist_p(h) > 650:
 		return
 	fx(h.x, h.y, "%s: „%s“" % [h.n, txt], "#5fe08a" if h.disp == "freund" else "#ff8a7a")
@@ -1602,7 +1715,7 @@ const SCAN_L := {"d": "manchmal 1 Glutkern", "w": "2 Glutkern, 3 Elektronik", "t
 const SCAN_TIP := {"d": "Wendig und zielt voraus – Haken schlagen, aus Deckung feuern.", "w": "In Deckung bleiben, zwischen den Salven feuern.", "t": "Bewegt sich nicht – außerhalb des Sichtkegels umgehen.", "b": "Abstand halten, nicht in die Stoßwelle laufen."}
 
 func scan() -> void:
-	if over or paused or scan_cd > 0.0:
+	if over or paused or not p.act() or scan_cd > 0.0:
 		return
 	scan_cd = 0.4
 	var rc := rig_c()
@@ -1665,15 +1778,17 @@ func scan() -> void:
 	if Sfx.pad_on:
 		Sfx.rumble(0.15, 0.05, 60)
 
-func reveal(h: Ent) -> void:
+func reveal(h: Ent, q: Player = null) -> void:
 	if h.rev:
 		return
 	h.rev = true
 	var fr := h.disp == "freund"
+	if co and auth:
+		co.ev("rev", [h.id, q.id if q else 1])
 	var line: String = pick(Data.SAY_F if fr else Data.SAY_X)
 	fx(h.x, h.y, "%s: „%s“" % [h.n, line], "#5fe08a" if fr else "#ff5a4d")
 	say(h, line, true)
-	if fr:
+	if fr and (q == null or q == p):
 		var med: bool = heals < Data.ausr().med and randf() < 0.5
 		if med:
 			heals += 1
@@ -1686,10 +1801,15 @@ func reveal(h: Ent) -> void:
 				fx(h.x, h.y, "+1 Verband" if med else "+3 Schrott +1 Elektronik +15 Patronen", "#3fd0b8" if med else "#efe8da")
 				Sfx.play("pickup")
 				say(h, "Hier, nimm den Verband!" if med else "Nimm das, ich hab genug Schrott!", true))
-	else:
+	elif not fr:
 		Sfx.play_at(self, "alert", Vector3(h.x, 40, h.y))
 
-func see_p(e: Ent, d: float, PH: float, moving: bool, bush: bool) -> float:
+## Wie gut sieht der Ernter/Läufer den Spieler p? (p überdeckt hier den eigenen Spieler)
+func see_p(e: Ent, p: Player) -> float:
+	var d := maxf(1.0, hyp(e.x - p.x, e.y - p.y))
+	var PH := p.ph()
+	var bush := p.bush
+	var moving := p.mov
 	if bush and p.crouch and d > 55:
 		return 0.0
 	var rng: float = {"d": 380.0, "t": 460.0, "b": 430.0}.get(e.t, 330.0) * M.get("vis", 1.0) * (0.6 if p.crouch else 1.0) * (0.5 if bush else 1.0) * (1.0 if moving else 0.8)
@@ -1706,20 +1826,70 @@ func see_p(e: Ent, d: float, PH: float, moving: bool, bush: bool) -> float:
 		return 0.0
 	return maxf(0.05, 1 - d3 / rng)
 
+## Lärm des eigenen Spielers. Beim Gast geht er an den Gastgeber.
 func noise_at(r: float) -> void:
+	if auth:
+		noise_from(p, r)
+	else:
+		co.noise(r)
+
+func noise_from(p: Player, r: float) -> void:
 	for h in hu:
-		if h.hp > 0 and h.disp != "freund" and h.st != "hunt" and dist_p(h) < r:
-			h.aw = maxf(h.aw, 0.75); h.lx = p.x; h.ly = p.y; h.st = "search"; h.s_t = 8
+		if h.hp > 0 and h.disp != "freund" and h.st != "hunt" and hyp(h.x - p.x, h.y - p.y) < r:
+			h.aw = maxf(h.aw, 0.75); h.lx = p.x; h.ly = p.y; h.st = "search"; h.s_t = 8; h.tq = p
 	for e in en:
-		if e.st != "hunt" and dist_p(e) < r:
-			e.aw = maxf(e.aw, 0.75); e.lx = p.x + rnd(-60, 60); e.ly = p.y + rnd(-60, 60); e.st = "search"; e.s_t = 8; e.ot = 0
+		if e.st != "hunt" and hyp(e.x - p.x, e.y - p.y) < r:
+			e.aw = maxf(e.aw, 0.75); e.lx = p.x + rnd(-60, 60); e.ly = p.y + rnd(-60, 60); e.st = "search"; e.s_t = 8; e.ot = 0; e.tq = p
+
+## Zielwahl: wer zuletzt gesehen wurde, sonst der nächste. Im Einzelspieler immer der eigene Spieler.
+func _tq(e: Ent) -> Player:
+	if e.tq != null and e.tq.act() and tgts.has(e.tq):
+		return e.tq
+	var best := nobody
+	var bd := 1e9
+	for q in tgts:
+		var d := hyp(e.x - q.x, e.y - q.y)
+		if d < bd:
+			bd = d
+			best = q
+	e.tq = best if best != nobody else null
+	return best
+
+## Sichtprüfung gegen alle Spieler; wechselt auf den am besten sichtbaren
+func _look(e: Ent) -> float:
+	if tgts.size() == 1:
+		e.tq = tgts[0]
+		return see_p(e, tgts[0])
+	var bv := 0.0
+	var bq: Player = null
+	var bs := 0.0
+	for q in tgts:
+		var v := see_p(e, q)
+		if v <= 0.0:
+			continue
+		var sc := v + (0.3 if q == e.tq else 0.0)
+		if sc > bs:
+			bs = sc
+			bv = v
+			bq = q
+	if bq:
+		e.tq = bq
+	elif e.st == "patrol":
+		e.tq = null   # ahnungslos: auf den nächsten Spieler achten
+	return bv
+
+func near_pl(x: float, y: float) -> float:
+	var d := 1e9
+	for q in tgts:
+		d = minf(d, hyp(x - q.x, y - q.y))
+	return d
 
 func crouch() -> void:
-	if not over and not paused:
+	if not over and not paused and p.act():
 		p.crouch = not p.crouch
 
 func heal() -> void:
-	if over or paused:
+	if over or paused or not p.act():
 		return
 	if heals <= 0:
 		fx(p.x, p.y, "Keine Verbände mehr", "#ff5a4d")
@@ -1751,7 +1921,7 @@ func take_pool(w: Dictionary, n: int) -> int:
 	return t2
 
 func reload() -> void:
-	if rel_t > 0:
+	if rel_t > 0 or not p.act():
 		return
 	var w := cur_w()
 	if ammo[w.id] >= w.mag:
@@ -1764,10 +1934,12 @@ func reload() -> void:
 	rel_t = w.rel
 	if prun:
 		prun.reload()
+	if co:
+		co.allu("rl", [])
 	Sfx.play("reload_" + str(w.id) if Sfx.streams.has("reload_" + str(w.id)) else "reload_a")
 
 func swap_w() -> void:
-	if slots.size() < 2 or over or paused:
+	if slots.size() < 2 or over or paused or not p.act():
 		return
 	cur = 1 - cur
 	rel_t = 0
@@ -1776,13 +1948,24 @@ func swap_w() -> void:
 	Sfx.play("swap")
 	fx(p.x, p.y, cur_w().n, "#efe8da")
 
+## Wem folgt die Kamera? (im Koop nach dem Ausscheiden: einem Mitspieler)
+func view_p() -> Player:
+	return co.view() if co else p
+
 ## Kamera hinter der Schulter
 func rig_c() -> Dictionary:
+	var p := view_p()
+	var me := p == self.p
 	var cp := cos(p.pitch)
 	var ca := cos(p.ang)
 	var sa := sin(p.ang)
 	var dir := Vector3(ca * cp, sin(p.pitch), sa * cp)
-	var A := ads
+	var A := ads if me else 0.0
+	var jz := p.jz
+	var el := p.el
+	var cr := self.cr if me else p.cr
+	if p.down:
+		cr = 1.6
 	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr + jz * 0.85 + el, p.y + ca * (30 + 12 * A))
 	var mb := 120.0 - 48 * A
 	var bd := mb
@@ -1902,6 +2085,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif paused or unpause_t > 0:
 		return
+	elif co and not p.act():
+		if e.is_action_pressed("jump") or e.is_action_pressed("pad_jump") or e.is_action_pressed("pad_swap"):
+			co.next_view()
 	elif e.is_action_pressed("heal") or e.is_action_pressed("pad_heal"):
 		heal()
 	elif e.is_action_pressed("reload") or e.is_action_pressed("pad_reload"):
@@ -1984,7 +2170,10 @@ func _process(dt: float) -> void:
 			_ar_sound(false)
 		_draw3d(dt)
 		return
-	if not paused:
+	if co and co.wait:
+		_draw3d(dt)
+		return
+	if not paused or co:
 		step(dt)
 	else:
 		unpause_t = 0.15
@@ -2004,21 +2193,23 @@ func step(dt: float) -> void:
 		part_core.position.y = 34.0 + sin(t * 2.0) * 4.0
 		if part_light:
 			part_light.light_energy = 3.0 + sin(t * 3.0) * 0.8
+	if co:
+		co.tick(dt)
 	if nuke_t > 0.0:
 		_nuke_step(dt)
 		return
 	# Zeitlimit: Warnungen, dann die Bombe
 	var left := Data.RAID_T - t
-	if left <= 0.0 and beam_t <= 0.0:
+	if left <= 0.0 and beam_t <= 0.0 and p.out == 0:
 		start_nuke()
 		return
 	for w in [[120.0, 1, "Noch 2 Minuten bis zum Bombenabwurf!"], [60.0, 2, "Noch 1 Minute – sofort zum Ausgang!"], [30.0, 3, "30 Sekunden!"]]:
-		if left <= w[0] and warn_lvl < w[1]:
+		if left <= w[0] and warn_lvl < w[1] and p.out == 0:
 			warn_lvl = w[1]
 			fx(p.x, p.y - 30, w[2], "#ff4a3a")
 			Sfx.play("siren")
 			Sfx.rumble(0.3, 0.3, 400)
-	if left <= 10.0 and int(ceil(left)) != tick_s:
+	if left <= 10.0 and int(ceil(left)) != tick_s and p.out == 0:
 		tick_s = int(ceil(left))
 		Sfx.play("beep")
 		Sfx.rumble(0.0, 0.35, 90)
@@ -2032,7 +2223,18 @@ func step(dt: float) -> void:
 	imp_t -= dt
 	if beam_t > 0.0:
 		_beam_step(dt)
+		if co == null or over or emp_t > 0.0:
+			return
+	elif p.down or p.out > 0:
+		co.idle(dt)
+	else:
+		_player_step(dt)
+	if over or (co == null and beam_t > 0.0):
 		return
+	_world_step(dt)
+
+## Der eigene Spieler: Eingabe, Bewegung, Waffe, Kisten, Senderteil, Ausgänge
+func _player_step(dt: float) -> void:
 	var ix := Input.get_action_strength("right") - Input.get_action_strength("left")
 	var iy := Input.get_action_strength("back") - Input.get_action_strength("fwd")
 	var look := 0.0
@@ -2096,6 +2298,10 @@ func step(dt: float) -> void:
 	ads += ((1.0 if ads_on else 0.0) - ads) * minf(1.0, dt * 10)
 	var mouse_aim := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var AA := Data.aim_assist()
+	if paused:
+		# Koop: das Menü ist offen, die Welt läuft weiter – nur die Eingabe ruht
+		ix = 0.0; iy = 0.0; look = 0.0; pit = 0.0
+		fire = false
 	var sens := (1 - 0.5 * ads) * ((0.45 if AA == "stark" else 0.6) if (aa_t and AA != "aus" and not mouse_aim) else 1.0)
 	p.ang += look * sens
 	p.pitch = clampf(p.pitch + pit * sens, -0.6, 0.85)
@@ -2163,6 +2369,8 @@ func step(dt: float) -> void:
 	scan_cd = maxf(0.0, scan_cd - dt)
 	var want_jump := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pad_jump") or t_jump
 	t_jump = false
+	if paused:
+		want_jump = false
 	# Fenster in der Nähe? Dann springt man hindurch statt hoch
 	var vaulting := vault_t > 0.0
 	win_near = -1 if vaulting else _find_window()
@@ -2299,7 +2507,7 @@ func step(dt: float) -> void:
 		else:
 			c.prog = maxf(0, c.prog - dt)
 	# Senderteil aufnehmen
-	if not carry and part_n != null and hyp(part_p.x - p.x, part_p.y - p.y) < 55:
+	if not part_gone and part_n != null and hyp(part_p.x - p.x, part_p.y - p.y) < 55:
 		part_prog += dt
 		if part_prog >= 1.5:
 			take_part()
@@ -2312,8 +2520,11 @@ func step(dt: float) -> void:
 	if not L3.on and hyp(gen.x - p.x, gen.y - p.y) < 60:
 		gen.prog += dt
 		if gen.prog >= 3:
-			L3.on = true
-			fx(gen.x, gen.y - 30, "Aufzug C hat Strom", "#f2c94c")
+			gen_on()
+			if co:
+				co.all("gen", [])
+	if co:
+		co.revive_step(dt)
 	# Ausgänge
 	at = null
 	for L in lifts:
@@ -2324,9 +2535,10 @@ func step(dt: float) -> void:
 				alarm -= dt
 				if alarm <= 0:
 					alarm = 1
-					for e in en:
-						if hyp(e.x - L.x, e.y - L.y) < 700 and e.st != "hunt":
-							e.aw = maxf(e.aw, 0.8); e.lx = L.x + rnd(-50, 50); e.ly = L.y + rnd(-50, 50); e.st = "search"; e.s_t = 10; e.ot = 0
+					if auth:
+						lure(L)
+					else:
+						co.all("lu", [lifts.find(L)])
 				beep -= dt
 				if beep <= 0:
 					beep = 0.55
@@ -2337,33 +2549,51 @@ func step(dt: float) -> void:
 					if L.t == "luke":
 						used_key = not found_key
 					start_beam(L)
+					if co:
+						co.all("bm", [])
 					return
-	# Verstärkung
+	p.mov = il > 0.1
+
+func gen_on() -> void:
+	strom().on = true
+	fx(gen.x, gen.y - 30, "Aufzug C hat Strom", "#f2c94c")
+
+## Ein laufender Aufzug lockt die Ernter der Umgebung an
+func lure(L: Lift) -> void:
+	for e in en:
+		if hyp(e.x - L.x, e.y - L.y) < 700 and e.st != "hunt":
+			e.aw = maxf(e.aw, 0.8); e.lx = L.x + rnd(-50, 50); e.ly = L.y + rnd(-50, 50); e.st = "search"; e.s_t = 10; e.ot = 0
+
+func _rein_step(dt: float) -> void:
 	rein -= dt
 	if rein <= 0:
 		rein = M.rein
 		for i in 2:
-			en.append(mk(spot(700, Vector2(p.x, p.y)), "d"))
-	# Ernter
-	var PH := (22.0 if p.crouch else 42.0) + jz + el
-	var moving := il > 0.1
-	var bush := in_bush(p.x, p.y)
-	# Leistung: weit entfernte, ahnungslose Ernter auf Streife nur jedes 3. Bild berechnen (mit 3-facher Zeit)
-	var fi := Engine.get_process_frames()
-	var ei := 0
-	for e in en:
-		ei += 1
-		var edt := dt + e.acc
-		if e.hp > 0 and e.st == "patrol" and e.aw <= 0.0 and e.alert <= 0 and (fi + ei) % 3 != 0 and hyp(e.x - p.x, e.y - p.y) > 900.0:
-			e.acc = edt
-			continue
-		e.acc = 0.0
-		_ai_enemy(e, edt, PH, moving, bush)
-		if over:
-			return
-	for h in hu:
-		if h.hp > 0:
-			_ai_human(h, dt, PH, moving, bush)
+			var q: Player = pick(tgts) if tgts.size() else p
+			var e := mk(spot(700, Vector2(q.x, q.y)), "d")
+			en.append(e)
+			if co:
+				co.ev("sp", [e.id, e.x, e.y, e.h, e.wv])
+
+## Die Welt: Ernter, andere Läufer, Geschosse. Im Koop rechnet der Gastgeber die Gegner,
+## die Gäste führen sie nach (co.puppets).
+func _world_step(dt: float) -> void:
+	p.jz = jz
+	p.el = el
+	p.vx = pvx
+	p.vy = pvy
+	p.spr = spr
+	p.beam = beam_t > 0.0
+	p.bush = in_bush(p.x, p.y)
+	if co:
+		tgts = co.targets()
+	if auth:
+		_rein_step(dt)
+		_ai_step(dt)
+	else:
+		co.puppets(dt)
+	if over:
+		return
 	stl = 0
 	for e in en:
 		if e.st == "sus" or e.st == "search":
@@ -2402,56 +2632,43 @@ func step(dt: float) -> void:
 		if b.team != "a":
 			for e in en:
 				if e.hp > 0 and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, e.x, e.y, e.h) < e.r + 5:
+					b.life = 0
+					var dir := Vector3(b.vx, b.vh, b.vy)
 					if b.mine:
 						hm = 0.16
 						var sb := 1.5 if e.st != "hunt" else 1.0
 						if sb > 1:
 							fx(e.x, e.y, "×1,5", "#f5c51a")
-						e.hp -= b.dmg * sb
-						e.alert = 6
 						Sfx.hit()
 						Sfx.rumble(0.2, 0.05, 45)
-						dmg_num(b.x, b.y, b.h, b.dmg * sb, "#f5c51a" if sb > 1 else ("#ff5a2a" if e.hp <= 0 else "#ffffff"))
+						var dm: float = b.dmg * sb
+						dmg_num(b.x, b.y, b.h, dm, "#f5c51a" if sb > 1 else ("#ff5a2a" if e.hp - dm <= 0 else "#ffffff"))
+						spark(b.x, b.y, 0xffd27a, 5, b.h)
+						if auth:
+							hit_e(e, dm, dir, p)
+						else:
+							e.hit = 0.08
+							co.hit("e", e.id, dm, dir)
 					else:
-						e.hp -= b.dmg
-					b.life = 0
-					spark(b.x, b.y, 0xffd27a, 5, b.h)
-					enemy_hit(e, Vector3(b.vx, b.vh, b.vy))
-					if e.hp <= 0:
-						enemy_die(e, Vector3(b.vx, b.vh, b.vy))
-						Sfx.play_at(self, "explo", Vector3(e.x, e.h, e.y), 1.0)
-						var dd := dist_p(e)
-						if dd < 600 and Sfx.pad_on:
-							Sfx.rumble(0.5 * (1 - dd / 600), 0.9 * (1 - dd / 600), 260)
-						spark(e.x, e.y, 0xff7a2a, 24, e.h)
-						if b.mine:
-							hm_k = 0.4
-							Sfx.rumble(0.4, 0.3, 90)
-							kills += 1
-							var k: int = {"w": 2, "t": 1, "b": 6}.get(e.t, 1 if randf() < 0.5 else 0)
-							var el: int = {"w": 3, "t": 2, "b": 8}.get(e.t, 0)
-							if e.t == "b":
-								fx(e.x, e.y - 40, "Koloss zerstört!", "#f5c51a")
-								for i in 4:
-									spark(e.x + rnd(-40, 40), e.y + rnd(-40, 40), 0xff7a2a, 20, e.h + rnd(-40, 30))
-								Sfx.rumble(0.9, 1.0, 600)
-							pouch.k += k
-							pouch.e += el
-							if k:
-								fx(e.x, e.y, "+%d Glutkern" % k, "#3fd0b8")
-							if el:
-								fx(e.x, e.y - 20, "+%d Elektronik" % el, "#efe8da")
+						spark(b.x, b.y, 0xffd27a, 5, b.h)
+						if auth and not b.gh:
+							hit_e(e, b.dmg, dir, null)
 					break
 			if b.life <= 0:
 				continue
-		if b.team != "p" and not b.wz and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz + el) < 75.0:
+		# Mitspieler halten Kugeln auf (ob es sie trifft, entscheidet ihr eigener PC)
+		if co and b.team != "p" and co.blocks(bx0, by0, bh0, b):
+			b.life = 0
+			spark(b.x, b.y, 0xff4a2a, 4, b.h)
+			continue
+		if b.team != "p" and not b.wz and p.act() and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz + el) < 75.0:
 			# knapp vorbei: Überschallknall und Pfeifen
 			b.wz = true
 			Sfx.play("whiz")
 			shake = maxf(shake, 1.2)
 			if Sfx.pad_on:
 				Sfx.rumble(0.12, 0.0, 40)
-		if b.team != "p" and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, (36.0 if p.crouch else 54.0) + jz + el, jz + el):
+		if b.team != "p" and p.act() and hit_body(bx0, by0, bh0, b, p.x, p.y, 14.0, (36.0 if p.crouch else 54.0) + jz + el, jz + el):
 			p.hp -= b.dmg
 			p.hit = 0.15
 			if prun:
@@ -2473,7 +2690,6 @@ func step(dt: float) -> void:
 			continue
 		for h in hu:
 			if h.hp > 0 and team(h) != b.team and hit_body(bx0, by0, bh0, b, h.x, h.y, 14.0, 56.0):
-				h.hp -= b.dmg
 				h.hit = 0.15
 				if h.run:
 					h.run.hit()
@@ -2482,17 +2698,14 @@ func step(dt: float) -> void:
 				if b.mine:
 					Sfx.hit_body()
 					Sfx.rumble(0.2, 0.05, 45)
-					dmg_num(b.x, b.y, b.h, b.dmg, "#ff5a2a" if h.hp <= 0 else "#ffffff")
+					dmg_num(b.x, b.y, b.h, b.dmg, "#ff5a2a" if h.hp - b.dmg <= 0 else "#ffffff")
 					hm = 0.16
-					if h.hp <= 0:
+					if h.hp - b.dmg <= 0:
 						hm_k = 0.4
-				if h.disp != "freund" and h.st != "hunt" and b.team == "p":
-					h.aw = 1.25; h.lx = p.x; h.ly = p.y; h.st = "hunt"
-					reveal(h)
-				elif h.hp > 0 and h.rev and randf() < 0.35:
-					say_fx(h, pick(Data.LINES.fHurt if h.disp == "freund" else Data.LINES.xHit))
-				if h.hp <= 0:
-					human_die(h, b.mine)
+				if auth and not b.gh:
+					hit_h(h, b.dmg, p if b.mine else null, b.team)
+				elif b.mine:
+					co.hit("h", h.id, b.dmg, Vector3.ZERO)
 				break
 	for b in bul:
 		if b.life <= 0 and b.node:
@@ -2512,19 +2725,128 @@ func step(dt: float) -> void:
 		f.y -= 28 * dt
 	fxl = fxl.filter(func(f): return f.life > 0)
 
-func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
-	var d := maxf(1.0, dist_p(e))
+## Schaden am Ernter anwenden (Einzelspieler oder Gastgeber). q = Schütze, null = anderer Läufer
+func hit_e(e: Ent, dmg: float, dir: Vector3, q: Player) -> void:
+	if e.hp <= 0:
+		return
+	e.hp -= dmg
+	if q:
+		e.alert = 6
+		e.tq = q
+	enemy_hit(e, dir)
+	if e.hp > 0:
+		return
+	var k := 0
+	var el := 0
+	if q:
+		k = {"w": 2, "t": 1, "b": 6}.get(e.t, 1 if randf() < 0.5 else 0)
+		el = {"w": 3, "t": 2, "b": 8}.get(e.t, 0)
+	if co:
+		co.ev("die", [e.id, dir, q.id if q else 0, k, el])
+	kill_e(e, dir, q, k, el)
+
+## Ernter zerstört: Trümmer, Knall und Beute. Im Koop bekommt jeder im Raid die Beute.
+func kill_e(e: Ent, dir: Vector3, q: Player, k: int, el: int) -> void:
+	e.hp = 0
+	enemy_die(e, dir)
+	Sfx.play_at(self, "explo", Vector3(e.x, e.h, e.y), 1.0)
+	var dd := dist_p(e)
+	if dd < 600 and Sfx.pad_on:
+		Sfx.rumble(0.5 * (1 - dd / 600), 0.9 * (1 - dd / 600), 260)
+	spark(e.x, e.y, 0xff7a2a, 24, e.h)
+	if q == null:
+		return
+	if q == p:
+		hm_k = 0.4
+		Sfx.rumble(0.4, 0.3, 90)
+		kills += 1
+	if e.t == "b":
+		fx(e.x, e.y - 40, "Koloss zerstört!", "#f5c51a")
+		for i in 4:
+			spark(e.x + rnd(-40, 40), e.y + rnd(-40, 40), 0xff7a2a, 20, e.h + rnd(-40, 30))
+		Sfx.rumble(0.9, 1.0, 600)
+	if p.out > 0:
+		return
+	pouch.k += k
+	pouch.e += el
+	if k:
+		fx(e.x, e.y, "+%d Glutkern" % k, "#3fd0b8")
+	if el:
+		fx(e.x, e.y - 20, "+%d Elektronik" % el, "#efe8da")
+
+## Schaden an einem anderen Läufer anwenden (Einzelspieler oder Gastgeber)
+func hit_h(h: Ent, dmg: float, q: Player, tm: String) -> void:
+	if h.hp <= 0:
+		return
+	h.hp -= dmg
+	var from := q if q else p
+	if h.disp != "freund" and h.st != "hunt" and tm == "p":
+		h.aw = 1.25; h.lx = from.x; h.ly = from.y; h.st = "hunt"
+		h.tq = from
+		reveal(h, from)
+	elif h.hp > 0 and h.rev and randf() < 0.35:
+		say_fx(h, pick(Data.LINES.fHurt if h.disp == "freund" else Data.LINES.xHit))
+	if h.hp <= 0:
+		h.set_meta("by", q.id if q else 0)
+		human_die(h, q == p)
+
+func _ai_step(dt: float) -> void:
+	# Leistung: weit entfernte, ahnungslose Ernter auf Streife nur jedes 3. Bild berechnen (mit 3-facher Zeit)
+	var fi := Engine.get_process_frames()
+	var ei := 0
+	for e in en:
+		ei += 1
+		var edt := dt + e.acc
+		if e.hp > 0 and e.st == "patrol" and e.aw <= 0.0 and e.alert <= 0 and (fi + ei) % 3 != 0 and near_pl(e.x, e.y) > 900.0:
+			e.acc = edt
+			continue
+		e.acc = 0.0
+		_ai_enemy(e, edt)
+		if over:
+			return
+	for h in hu:
+		if h.hp > 0:
+			_ai_human(h, dt)
+
+## Stoßwelle des Kolosses: trifft den eigenen Spieler, wenn er nah genug steht
+func stomp(e: Ent) -> void:
+	for i in 10:
+		var a := i / 10.0 * TAU
+		spark(e.x + cos(a) * 70, e.y + sin(a) * 70, 0xffb14d, 4, 6)
+	Sfx.play_at(self, "boom", Vector3(e.x, 10, e.y), 0.8)
+	if dist_p(e) >= 125.0 or not p.act():
+		return
+	p.hp -= 22.0 * Data.dmg_mul()
+	p.hit = 0.25
+	shake = maxf(shake, 9.0)
+	if prun:
+		prun.hit()
+	dmg_list.append({"x": e.x, "y": e.y, "t": 1.6})
+	fx(p.x, p.y, "Stoßwelle!", "#ff5a4d")
+	if Sfx.pad_on:
+		Sfx.rumble(0.7, 0.8, 300)
+	if p.hp <= 0:
+		end(false, "Ausgeschaltet")
+
+func _ai_enemy(e: Ent, dt: float) -> void:
+	var p := _tq(e)
+	var d := maxf(1.0, hyp(e.x - p.x, e.y - p.y))
 	if e.alert > 0:
 		e.aw = 1.25; e.lx = p.x; e.ly = p.y; e.alert = 0; e.lost = 0
 	e.see_t -= dt
 	if e.see_t <= 0:
 		e.see_t = 0.12
-		e.vis = see_p(e, d, PH, moving, bush)
+		e.vis = _look(e)
+		p = _tq(e)
+		d = maxf(1.0, hyp(e.x - p.x, e.y - p.y))
+	if p == nobody:
+		e.vis = 0.0
+		e.rk_n = 0
 	if e.vis > 0:
 		e.aw = minf(1.25, e.aw + dt * (0.45 + 2.3 * e.vis) * Data.aggr()); e.lx = p.x; e.ly = p.y; e.lost = 0
 	else:
 		e.lost += dt
-		if not p.crouch and moving and d < (170.0 if spr else 90.0):
+		if not p.crouch and p.mov and d < (170.0 if p.spr else 90.0):
 			e.aw = minf(1.25, e.aw + dt * 0.9); e.lx = p.x; e.ly = p.y
 		elif e.st != "hunt":
 			e.aw = maxf(0, e.aw - dt * 0.2)
@@ -2576,7 +2898,7 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			var bb := rnd(0, 6.28)
 			e.tx = e.lx + cos(bb) * 90; e.ty = e.ly + sin(bb) * 90; e.th = rnd(70, 115)
 		elif e.st == "patrol" and near:
-			if e.gx >= 0.0 and not carry:
+			if e.gx >= 0.0 and not part_gone:
 				# Wache: kreist um das Senderteil
 				var ga := rnd(0, TAU)
 				var gr := rnd(60, 240)
@@ -2673,24 +2995,14 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			e.ot -= dt
 			if hunt and d < 125 and e.ot <= 0:
 				e.ot = 3.5
-				p.hp -= 22.0 * Data.dmg_mul()
-				p.hit = 0.25
-				shake = maxf(shake, 9.0)
-				if prun:
-					prun.hit()
-				dmg_list.append({"x": e.x, "y": e.y, "t": 1.6})
-				for i in 10:
-					var a := i / 10.0 * TAU
-					spark(e.x + cos(a) * 70, e.y + sin(a) * 70, 0xffb14d, 4, 6)
-				fx(p.x, p.y, "Stoßwelle!", "#ff5a4d")
-				Sfx.play_at(self, "boom", Vector3(e.x, 10, e.y), 0.8)
-				if Sfx.pad_on:
-					Sfx.rumble(0.7, 0.8, 300)
+				stomp(e)
+				if co:
+					co.ev("st", [e.id])
 	var turn: float = {"t": 1.8, "b": 1.1}.get(e.t, 3.0)
 	e.fa += clampf(wrapa(fa_t - e.fa), -turn * dt, turn * dt)
 	# Sonderwaffen der Drohnen (Laser, Flamme) und Raketen
 	if e.wv == "laser" or e.wv == "flamme":
-		_drone_weapon(e, dt, hunt and e.vis > 0, d)
+		_drone_weapon(e, dt, hunt and e.vis > 0, d, p)
 	if e.mg_snd and e.mg_snd.playing and e.mg_snd.stream == Sfx.streams.get("mg_loop"):
 		e.mg_idle += dt
 		if e.mg_idle > 0.2:
@@ -2756,11 +3068,12 @@ func _ai_enemy(e: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 			if e.cd <= 0:
 				shoot_at(e, e.htg, 0, 430, {"w": 9.0, "t": 8.0, "b": 12.0}.get(e.t, 6.0))
 				e.cd = rnd(1.4, 2.2)
-				if dist_p(e) < 600:
+				if self.dist_p(e) < 600:
 					Sfx.play_at(self, "enemy_d" if e.t == "d" else "enemy_w", Vector3(e.x, e.h, e.y), 0.7)
 
-func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
-	var d := maxf(1.0, dist_p(h))
+func _ai_human(h: Ent, dt: float) -> void:
+	var p := _tq(h)
+	var d := maxf(1.0, hyp(h.x - p.x, h.y - p.y))
 	var fr := h.disp == "freund"
 	h.cd -= dt
 	h.scan -= dt
@@ -2782,9 +3095,9 @@ func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 	var face := h.fa
 	var busy := false
 	if fr:
-		if not h.rev and d < 230 and los(h.x, h.y, 48, p.x, p.y, PH):
-			reveal(h)
-		if h.rev:
+		if not h.rev and d < 230 and los(h.x, h.y, 48, p.x, p.y, p.ph()):
+			reveal(h, p)
+		if h.rev and p != nobody:
 			busy = true
 			var bx := p.x - cos(p.ang) * 90 + cos(p.ang + 1.6) * 45 * h.side
 			var by := p.y - sin(p.ang) * 90 + sin(p.ang + 1.6) * 45 * h.side
@@ -2797,7 +3110,11 @@ func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 		h.see_t -= dt
 		if h.see_t <= 0:
 			h.see_t = 0.15
-			h.vis = see_p(h, d, PH, moving, bush)
+			h.vis = _look(h)
+			p = _tq(h)
+			d = maxf(1.0, hyp(h.x - p.x, h.y - p.y))
+		if p == nobody:
+			h.vis = 0.0
 		if h.vis > 0:
 			h.aw = minf(1.25, h.aw + dt * (0.5 + 2.2 * h.vis)); h.lx = p.x; h.ly = p.y; h.lost = 0
 		else:
@@ -2806,7 +3123,7 @@ func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 				h.aw = maxf(0, h.aw - dt * 0.2)
 		if h.aw >= 1 and h.st != "hunt":
 			h.st = "hunt"
-			reveal(h)
+			reveal(h, p)
 		if h.st == "hunt" and h.lost > 4:
 			h.st = "search"; h.s_t = 7
 		if h.st == "search":
@@ -2855,6 +3172,8 @@ func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 				h.lt += dt
 				if h.lt > 1.3:
 					h.lt = 0
+					if co:
+						co.ev("cr", [crates.find(h.c), h.id])
 					h.c.open = true
 					h.bag.s += ri(2, 5)
 					h.bag.e += ri(0, 2)
@@ -2889,6 +3208,9 @@ func _ai_human(h: Ent, dt: float, PH: float, moving: bool, bush: bool) -> void:
 func end(ok: bool, why := "") -> void:
 	if over:
 		return
+	if co and not co.fin:
+		co.on_end(ok, why)
+		return
 	over = true
 	if not ok and why == "Ausgeschaltet" and prun:
 		prun.die()
@@ -2898,6 +3220,9 @@ func end(ok: bool, why := "") -> void:
 		hum.stop()
 	if ok:
 		Sfx.play("win")
+	if co and co.lost_net:
+		_end_lost()
+		return
 	var S := Data.S
 	var P := pouch
 	var dl: int = S.lv.drohne
@@ -2957,6 +3282,8 @@ func end(ok: bool, why := "") -> void:
 	if ok and carry and Data.parts_found() < Data.STORY.size():
 		var c: Dictionary = Data.STORY[Data.parts_found()]
 		txt += "\nNeu in der Story: Kapitel %d – „%s“" % [Data.parts_found() + 1, c.t]
+	if co:
+		txt += co.note
 	if dl:
 		txt += "\nDrohne: +%d Schrott, +%d Elektronik" % [ds, de]
 	Data.save()
@@ -2965,6 +3292,19 @@ func end(ok: bool, why := "") -> void:
 	mouse_down = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ended.emit(ok, "Entkommen" if ok else why, txt)
+
+
+
+## Koop: Verbindung zum Gastgeber weg. Die Tasche bleibt erhalten, der Raid zählt nicht.
+func _end_lost() -> void:
+	if p.out == 2:
+		pouch = {"s": 0, "e": 0, "k": 0}
+	for k in Data.MAT:
+		Data.S.mat[k] += pouch[k]
+	Data.save()
+	mouse_down = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ended.emit(false, "Verbindung verloren", "Die Verbindung zum Gastgeber ist abgebrochen.\nDeine Beute aus diesem Raid behältst du: +%d Schrott · +%d Elektronik · +%d Glutkern" % [pouch.s, pouch.e, pouch.k])
 
 # ---------- Gelände ----------
 ## Gelände je Gebiet: amp = Wellen im Spielfeld, mtn = Höhe des Bergkranzes,
@@ -2999,7 +3339,7 @@ func _out(x: float, z: float) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 func _build_terrain() -> void:
-	var T: Dictionary = TER[int(Data.S.map)]
+	var T: Dictionary = TER[map_i]
 	if not ClassDB.class_exists("Terrain3D"):
 		var pm2 := PlaneMesh.new()
 		pm2.size = Vector2(16000, 16000)
@@ -3608,7 +3948,7 @@ func _build3d() -> void:
 	post.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post.material = ShaderMaterial.new()
 	post.material.shader = load("res://shaders/vignette.gdshader")
-	post.material.set_shader_parameter("warmth", {3: 0.5, 5: -0.35, 4: -0.15, 1: 0.15}.get(int(Data.S.map), 0.0))
+	post.material.set_shader_parameter("warmth", {3: 0.5, 5: -0.35, 4: -0.15, 1: 0.15}.get(map_i, 0.0))
 	pl_layer.add_child(post)
 	_outline = ShaderMaterial.new()
 	_outline.shader = load("res://shaders/outline.gdshader")
@@ -3745,6 +4085,7 @@ func _build3d() -> void:
 	var ng := int(1500 * hiN * M.veg * minf(af, 2.6))
 	_inst_var(grs, gm2, free_spots(ng, 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4) * (1.5 if biome == "jungle" else 1.0), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
 	var bush_cols: Array = {"desert": [0x8a7a4a, 0x7a6a40, 0x9a8a5a], "snow": [0xc8ccc8, 0xb4bab4, 0x9aa49a], "jungle": [0x3a6a2a, 0x2f5a24, 0x467a30, 0x2a4a20]}.get(biome, [0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])
+	_rs(3)
 	var nb := int((90 * M.veg + 30) * minf(af, 2.6) * (0.4 if biome == "desert" else 1.0))
 	var bl := free_spots(nb, 26).map(func(q):
 		var sc := rnd(1.1, 1.9) * (0.7 if biome == "desert" else 1.0)
@@ -3757,7 +4098,9 @@ func _build3d() -> void:
 	if biome == "jungle":
 		var gm3 := toon(Color.WHITE, 0.3, 0.0, true)
 		_inst_var([Props.fern(0.0), Props.fern(1.3)], gm3, free_spots(int(700 * hiN * minf(af, 2.6)), 10).map(func(q): return {"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.9, 1.8), "ry": rnd(0, 6.28), "c": pick([0xffffff, 0xd8e8c8, 0xc0d8b0])}), false)
+	_rs(4)
 	_trees(free_spots(int(M.trees * minf(af, 2.0)), 48), true)
+	_rs(5)
 	var rocks := [Props.rock(1.0), Props.rock(7.3), Props.rock(13.9)]
 	var rock_cols: Array = {"desert": [0xb89a72, 0xa88a62, 0xc8aa80, 0x9a7e5c], "snow": [0x8a8e96, 0x9aa0a8, 0xe0e4ea], "jungle": [0x5a6450, 0x6a7060, 0x4a5444]}.get(biome, [0x8a8578, 0x9b9484, 0x777168, 0x86806f])
 	var rl := []
@@ -3774,6 +4117,7 @@ func _build3d() -> void:
 			var rr: float = 10.5 * q.s
 			_prop_wall(q.x, q.z, rr * 0.8, rr * 0.8, 8.4 * q.get("sy", q.s) - 2.5 * q.s + 2.0)
 	# Panzersperren in Wüste und Schnee
+	_rs(6)
 	if biome == "desert" or biome == "snow":
 		var hh := []
 		for q in free_spots(int(18 * minf(af, 2.0)), 30):
@@ -3784,6 +4128,7 @@ func _build3d() -> void:
 			_prop_wall(q.x, q.z, 14.0, 14.0, 34.0)
 	_weather(biome)
 	# Fässer: einzeln oder in Gruppen, manche umgefallen
+	_rs(7)
 	var bm := Props.barrel()
 	var stand := []
 	var lie := []
@@ -3906,7 +4251,7 @@ func _build_player() -> void:
 	prun = Runner.new()
 	pm.add_child(prun)
 	prun.setup(false, {"jacket": Data.hexcol(0xa8834a), "pants": Data.hexcol(0x4a4a3f), "boots": Data.hexcol(0x2c2620), "gloves": Data.hexcol(0x2e2a25)})
-	_gear(prun, 0xb9b2a0, 0x6a5a3e, 0x733826, 0xa8352a, true)
+	_gear(prun, 0xb9b2a0, 0x6a5a3e, co.col_i(p.slot) if co else 0x733826, co.col_i(p.slot) if co else 0xa8352a, true)
 	gun_node = Node3D.new()
 	prun.hand_pt.add_child(gun_node)
 	mf = addm(sph(2.6, 8, 6), _m_tr if _m_tr else glow(0xffd98a, 2.5), 0, 0, 0, prun.hand_pt, false)
@@ -3975,10 +4320,15 @@ func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps
 		addm(bx(2.6, 2.6, 1.8), pack, -3.8, 0.6, -3.6, r.hip_pt)
 
 func _build_gun() -> void:
-	var gg: Node3D = gun_node
+	var w := cur_w()
+	gun_mesh(gun_node, w)
+	mf.position = Vector3(w.mz, 0.6, 0)
+	pl.position = Vector3(w.mz + 2, 1, 0)
+	mf.scale = Vector3.ONE * (1.8 if (w.pel > 1 or w.id == "sn") else 1.0)
+
+func gun_mesh(gg: Node3D, w: Dictionary) -> void:
 	for c in gg.get_children():
 		c.queue_free()
-	var w := cur_w()
 	var g: Material = G.gun
 	var wd: Material = G.wood
 	var B := func(a: float, b: float, c: float, x: float, y: float, z: float, m = null) -> MeshInstance3D:
@@ -4007,9 +4357,6 @@ func _build_gun() -> void:
 		_:
 			C.call(0.7, 22, 18, 1, 0); B.call(14, 3.4, 2.4, 2, 0, 0); C.call(1.6, 10, 4, 4.4, 0, fig(0x1d2a30, 0.9))
 			B.call(10, 3.6, 2.4, -9, -0.8, 0, wd); B.call(2.2, 4, 2, -1, -3.4, 0)
-	mf.position = Vector3(w.mz, 0.6, 0)
-	pl.position = Vector3(w.mz + 2, 1, 0)
-	mf.scale = Vector3.ONE * (1.8 if (w.pel > 1 or w.id == "sn") else 1.0)
 
 func _crate_mesh(c: Crate) -> void:
 	var g := Node3D.new()
@@ -4732,7 +5079,7 @@ func _muzzle(e: Ent) -> Vector3:
 
 ## Schaden am Spieler aus Laser, Flamme oder Explosion (ohne Kugel)
 func hurt_p(dmg: float, sx: float, sy: float, src = null, quiet := false) -> void:
-	if over or beam_t > 0.0 or emp_t > 0.0 or dmg <= 0.0:
+	if over or not p.act() or beam_t > 0.0 or emp_t > 0.0 or dmg <= 0.0:
 		return
 	if src is Ent and src.t != "h" and not hu.has(src):
 		dmg *= Data.dmg_mul()
@@ -4777,10 +5124,13 @@ func _ray_node(a: Vector3, b: Vector3, r: float, m: Material, node: MeshInstance
 	return node
 
 ## Laser- und Flammenwerfer-Drohnen
-func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
+## q = verfolgter Spieler. Ob es wehtut, prüft jeder PC nur für den eigenen Spieler (p).
+func _drone_weapon(e: Ent, dt: float, active: bool, d: float, q: Player) -> void:
 	if e.node == null:
 		return
-	var tgt := Vector3(p.x, gh(p.x, p.y) + (22.0 if p.crouch else 34.0) + jz + el, p.y)
+	if q == nobody:
+		active = false
+	var tgt := Vector3(q.x, gh(q.x, q.y) + (22.0 if q.crouch else 34.0) + q.jz + q.el, q.y)
 	var mz := _muzzle(e)
 	if e.wv == "laser":
 		if e.chg > 0.0:
@@ -4799,7 +5149,10 @@ func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
 			e.lz_node = _ray_node(mz, endp, 0.45, lm, e.lz_node)
 			e.lz_node.visible = true
 			if e.chg <= 0.0:
-				_laser_fire(e, mz, dirv)
+				if auth:
+					if co:
+						co.ev("lf", [e.id, mz, dirv])
+					_laser_fire(e, mz, dirv)
 				e.lz_node.visible = false
 				e.cd = rnd(1.5, 2.1)
 			return
@@ -4812,15 +5165,17 @@ func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
 			e.chg = 0.85
 			e.lz = tgt + Vector3(rnd(-40, 40), 0, rnd(-40, 40))
 			Sfx.play_at(self, "laser_charge", mz, 0.9)
+			if co:
+				co.ev("lc", [e.id, e.lz, q.id])
 		return
 	# Flammenwerfer
 	if e.fl_ps == null:
 		_mats_fx()
 		var c := CPUParticles3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2(16, 16)
-		q.material = _fire_m
-		c.mesh = q
+		var qm := QuadMesh.new()
+		qm.size = Vector2(16, 16)
+		qm.material = _fire_m
+		c.mesh = qm
 		c.local_coords = false
 		c.amount = 70 if hi else 40
 		c.lifetime = 0.55
@@ -4852,8 +5207,8 @@ func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
 		e.fl_snd.volume_db = 2.0
 		e.node.add_child(e.fl_snd)
 		e.fl_dir = e.fa
-	var to_p := atan2(p.y - e.y, p.x - e.x)
-	var fire := active and d < 250.0
+	var to_p := atan2(q.y - e.y, q.x - e.x)
+	var fire := (active and d < 250.0) if auth else e.net_fl
 	if fire:
 		# Flamme schwenkt mit begrenzter Geschwindigkeit hinterher: seitlich ausweichen hilft
 		e.fl_dir += clampf(wrapa(to_p - e.fl_dir), -1.7 * dt, 1.7 * dt)
@@ -4871,7 +5226,8 @@ func _drone_weapon(e: Ent, dt: float, active: bool, d: float) -> void:
 	e.fl_ps.global_position = mz
 	e.fl_ps.direction = dirv
 	# Schaden, wenn der Spieler im Flammenkegel steht
-	if d < 240.0 and absf(wrapa(to_p - e.fl_dir)) < 0.3 and los(e.x, e.y, e.h, p.x, p.y, 30):
+	var to_me := atan2(p.y - e.y, p.x - e.x)
+	if p.act() and dist_p(e) < 240.0 and absf(wrapa(to_me - e.fl_dir)) < 0.3 and los(e.x, e.y, e.h, p.x, p.y, 30):
 		burn_snd -= dt
 		var loud := burn_snd <= 0.0
 		if loud:
@@ -4898,11 +5254,11 @@ func _laser_fire(e: Ent, mz: Vector3, dirv: Vector3) -> void:
 	var ab := endp - mz
 	var tt := clampf((chest - mz).dot(ab) / maxf(1.0, ab.length_squared()), 0.0, 1.0)
 	var cp := mz + ab * tt
-	if cp.distance_to(chest) < 17.0:
+	if p.act() and cp.distance_to(chest) < 17.0:
 		endp = cp
 		hurt_p(20.0, e.x, e.y, e)
 		fx(p.x, p.y, "Laser!", "#ff4a3a")
-	else:
+	elif auth:
 		for h in hu:
 			if h.hp > 0:
 				var hc := Vector3(h.x, gh(h.x, h.y) + 34.0, h.y)
@@ -4920,19 +5276,31 @@ func _laser_fire(e: Ent, mz: Vector3, dirv: Vector3) -> void:
 
 ## Rakete abfeuern (Drohne oder Läufer/Koloss)
 func fire_rocket(e: Ent) -> void:
-	_mats_fx()
+	var p := _tq(e)
+	if p == nobody:
+		return
 	var mz := _muzzle(e)
 	if e.t != "d":
 		var side := 1.0 if e.rk_n % 2 == 0 else -1.0
 		mz = Vector3(e.x - sin(e.fa) * e.r * 0.6 * side, gh(e.x, e.y) + e.h + (14.0 if e.t == "w" else 28.0), e.y + cos(e.fa) * e.r * 0.6 * side)
-	var r := Rkt.new()
-	r.x = mz.x; r.y = mz.z; r.h = mz.y - gh(mz.x, mz.z)
-	var tg := Vector3(p.x + pvx * 0.6, gh(p.x, p.y) + 30.0, p.y + pvy * 0.6)
+	var tg := Vector3(p.x + p.vx * 0.6, gh(p.x, p.y) + 30.0, p.y + p.vy * 0.6)
 	var dirv := (tg - mz).normalized()
 	dirv.y += 0.35
-	r.v = dirv.normalized() * 330.0
-	r.dmg = 26.0 if e.t != "d" else 22.0
+	var v := dirv.normalized() * 330.0
+	var dmg := 26.0 if e.t != "d" else 22.0
+	if co:
+		co.ev("rk", [e.id, mz, v, dmg, p.id])
+	rocket(mz, v, dmg, e, p)
+
+## Rakete in die Welt setzen (auf allen PCs gleich)
+func rocket(mz: Vector3, v: Vector3, dmg: float, e: Ent, q: Player) -> void:
+	_mats_fx()
+	var r := Rkt.new()
+	r.x = mz.x; r.y = mz.z; r.h = mz.y - gh(mz.x, mz.z)
+	r.v = v
+	r.dmg = dmg
 	r.src = e
+	r.tq = q
 	var n := Node3D.new()
 	world.add_child(n)
 	n.global_position = mz
@@ -4971,9 +5339,9 @@ func _rockets(dt: float) -> void:
 	for r in rkts:
 		r.life -= dt
 		r.home -= dt
-		if r.home > 0.0:
+		if r.home > 0.0 and r.tq:
 			# leicht nachlenken
-			var tg := Vector3(p.x, gh(p.x, p.y) + 30.0 + jz + el, p.y)
+			var tg := Vector3(r.tq.x, gh(r.tq.x, r.tq.y) + 30.0 + r.tq.jz + r.tq.el, r.tq.y)
 			var cur := Vector3(r.x, gh(r.x, r.y) + r.h, r.y)
 			var want := (tg - cur).normalized() * r.v.length()
 			r.v = r.v.lerp(want, minf(1.0, dt * 1.6))
@@ -4991,8 +5359,10 @@ func _rockets(dt: float) -> void:
 		var hit := r.life <= 0.0 or r.h <= 2.0
 		if not hit and seg_wall(ox, oz, oh, r.x, r.y, r.h) >= 0.0:
 			hit = true
-		if not hit and hyp3(r.x - p.x, r.y - p.y, r.h - 30.0 - jz - el) < 26.0:
-			hit = true
+		if not hit:
+			for q in tgts:
+				if hyp3(r.x - q.x, r.y - q.y, r.h - 30.0 - q.jz - q.el) < 26.0:
+					hit = true
 		if not hit:
 			for h in hu:
 				if h.hp > 0 and hyp3(r.x - h.x, r.y - h.y, r.h - 30.0) < 22.0:
@@ -5053,10 +5423,12 @@ func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null) -
 	shake = maxf(shake, clampf(16.0 - dp * 0.02, 2.0, 16.0))
 	if Sfx.pad_on and dp < 700.0:
 		Sfx.rumble(0.8 * (1.0 - dp / 700.0), 0.9 * (1.0 - dp / 700.0), 320)
-	if dp < rad and los(x, z, h + 6.0, p.x, p.y, 30):
+	if dp < rad and p.act() and los(x, z, h + 6.0, p.x, p.y, 30):
 		hurt_p(dmg * (1.0 - 0.55 * dp / rad), x, z, src)
 		if not over:
 			fx(p.x, p.y, "Explosion!", "#ff8a2a")
+	if not auth:
+		return
 	for hh in hu:
 		var dh := hyp3(x - hh.x, z - hh.y, h - 30.0)
 		if hh.hp > 0 and dh < rad:
@@ -5355,7 +5727,7 @@ func _build_part() -> void:
 	part_core = Node3D.new()
 	part_n.add_child(part_core)
 	part_core.position.y = 34.0
-	match int(Data.S.map):
+	match map_i:
 		0:
 			addm(cy(1.2, 1.6, 34, 8), metal, 0, 6, 0, part_core)
 			var dish := addm(sph(11, 16, 8, true), gold, 0, 20, 0, part_core)
@@ -5404,7 +5776,20 @@ func _build_part() -> void:
 	part_n.add_child(part_light)
 
 func take_part() -> void:
-	carry = true
+	if co and not auth:
+		co.all("pq", [])   # der Gastgeber entscheidet, wer zuerst da war
+		part_prog = 0.0
+		return
+	if co:
+		co.part_by(p.id)
+		co.ev("pt", [p.id])
+	part_taken(p)
+
+## q hat das Senderteil aufgehoben
+func part_taken(q: Player) -> void:
+	carry = q == p
+	q.part = true
+	part_gone = true
 	part_prog = 0.0
 	part_banner = 5.0
 	# Bauteil verschwindet vom Sockel, Säule erlischt, Sockel leuchtet rot
@@ -5415,21 +5800,37 @@ func take_part() -> void:
 	Sfx.play("fanfare")
 	Sfx.rumble(0.6, 0.6, 500)
 	shake = maxf(shake, 4.0)
-	fx(part_p.x, part_p.y - 30, "Senderteil „%s“!" % Data.PARTS[int(Data.S.map)].n, "#5ad8ff")
-	if prun:
+	fx(part_p.x, part_p.y - 30, "Senderteil „%s“!" % Data.PARTS[map_i].n, "#5ad8ff")
+	if prun and q == p:
 		prun.hit()
 	# Alarm: die Wachen und alles in der Nähe jagen jetzt den Läufer
 	for e in en:
-		if e.hp <= 0:
+		if e.hp <= 0 or not auth:
 			continue
-		var d := hyp(e.x - p.x, e.y - p.y)
+		var d := hyp(e.x - q.x, e.y - q.y)
 		if e.gx >= 0.0 or d < 700.0:
 			e.aw = 1.25
-			e.lx = p.x; e.ly = p.y
+			e.lx = q.x; e.ly = q.y
+			e.tq = q
 			e.st = "hunt"
 			e.lost = 0.0
 			e.ot = 0.0
 	Sfx.play("alert")
+
+## Koop: der Träger ist gefallen, das Teil liegt jetzt dort und kann wieder aufgehoben werden
+func part_drop(x: float, y: float) -> void:
+	carry = false
+	part_gone = false
+	part_prog = 0.0
+	part_p = Vector2(x, y)
+	part_n.position = Vector3(x, gh(x, y), y)
+	part_core.visible = true
+	part_pillar.visible = true
+	part_light.light_color = Color("#5ad8ff")
+	for e in en:
+		if e.gx >= 0.0:
+			e.gx = x
+			e.gy = y
 
 ## ---------- Sieg: der Sender schickt den Impuls ----------
 ## Mara zündet in Tiefstadt den Sender. Eine blaue Welle läuft aus der Kartenmitte über das Gebiet,
@@ -5740,6 +6141,9 @@ func _beam_step(dt: float) -> void:
 		Sfx.rumble(0.15 + 0.5 * k, 0.1 + 0.6 * k, 70)
 	if beam_t <= 0.0:
 		pm.visible = false
+		if co:
+			co.me_out(1, "")
+			return
 		if carry and Data.parts_found() >= Data.PARTS.size() - 1:
 			start_emp()
 		else:
@@ -5997,21 +6401,25 @@ func _draw3d(dt: float) -> void:
 	var on := strom().on
 	var ca := cos(p.ang)
 	var sa := sin(p.ang)
+	p.jz = jz
+	p.el = el
+	var vw := view_p()
 	var rc := rig_c()
 	var vs := get_viewport().get_visible_rect().size
 	var gp := gh(p.x, p.y)
-	cam.position = rc.cam + Vector3(0, gp, 0)
+	var gv := gh(vw.x, vw.y)
+	cam.position = rc.cam + Vector3(0, gv, 0)
 	cam.position.y = maxf(cam.position.y, gh(cam.position.x, cam.position.z) + 6.0)
-	var tgt: Vector3 = rc.pv + rc.dir * 200.0 + Vector3(0, gp, 0)
+	var tgt: Vector3 = rc.pv + rc.dir * 200.0 + Vector3(0, gv, 0)
 	if not cam.position.is_equal_approx(tgt):
 		cam.look_at(tgt, Vector3.UP)
 	var fv: float = (78.0 if vs.x < vs.y else 62.0) * (1 - cur_w().zoom * ads) * (1 + 0.08 * sp2)
 	cam.fov = fv
 	if emp_n != null:
 		_emp_cam(dt)
-	elif nuke_n != null:
+	elif nuke_n != null and vw == p:
 		_nuke_cam(dt)
-	elif beam_t > 0.0 or (over and beam_n != null):
+	elif beam_t > 0.0 or (beam_n != null and (over or p.out == 1) and vw == p):
 		# Hochbeamen: Kamera fährt zurück und kreist langsam um die Lichtsäule
 		var kb := clampf(1.0 - beam_t / BEAM_T, 0.0, 1.0)
 		var bc := beam_n.position
@@ -6214,13 +6622,15 @@ func _draw3d(dt: float) -> void:
 		if q.life <= 0:
 			q.node.queue_free()
 	parts = parts.filter(func(q): return q.life > 0)
+	if co:
+		co.draw(dt)
 	_debris(dt)
 	for n in dnum:
 		n.life -= dt
 		n.h += 70.0 * dt
 		n.x += n.vx * dt
 	dnum = dnum.filter(func(n): return n.life > 0)
-	aim_lock = aim_t(rc).lock or aa_t != null
+	aim_lock = (aim_t(rc).lock or aa_t != null) and p.act()
 	hud.queue_redraw()
 
 ## 3D-Punkt auf den Bildschirm (für das HUD)

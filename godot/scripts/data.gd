@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00027"
+const VERSION := "1.00028"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -25,7 +25,7 @@ const AUSR := [
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
 const SAVE_VER := 3
-const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
+const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q", "pname"]
 
 func ausr() -> Dictionary:
 	return AUSR[clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)]
@@ -233,13 +233,19 @@ func cur_map() -> int:
 func rank() -> int:
 	return int(S.get("rank", 0))
 
+## Koop: im Raid gilt der Rang des Gastgebers (-1 = eigener)
+var raid_rank := -1
+
+func mach_rank() -> int:
+	return raid_rank if raid_rank >= 0 else rank()
+
 ## Schaden der Maschinen: +10 % je Rang
 func dmg_mul() -> float:
-	return 1.0 + 0.1 * rank()
+	return 1.0 + 0.1 * mach_rank()
 
 ## Angriffslust der Maschinen: schneller misstrauisch, länger auf der Jagd, schnelleres Feuer
 func aggr() -> float:
-	return 1.0 + 0.15 * rank()
+	return 1.0 + 0.15 * mach_rank()
 
 ## Sieg: neuer Durchgang mit höherem Rang. Fortschritt zurück, Einstellungen und Protokoll bleiben.
 func new_round() -> void:

@@ -21,6 +21,8 @@ var story_next: Button
 var story_close: Button
 var story_i := 0
 var pause_o: Control
+var coop_leave: Button
+var coop_note: Label
 var res_o: Control
 var res_t: Label
 var res_p: Label
@@ -102,6 +104,31 @@ func _ready() -> void:
 			hub.focus_first.call_deferred()
 		hub.refresh())
 	get_tree().root.size_changed.connect(_on_resize)
+	Net.notice.connect(toast)
+	Net.round_start.connect(_coop_start)
+	Net.lost.connect(_coop_lost)
+
+## Der Gastgeber hat den Raid gestartet: alles schließen und los
+func _coop_start(cfg: Dictionary) -> void:
+	if res_o.visible or raid:
+		back_to_hub()
+		await get_tree().process_frame
+	if intro.visible or cutscene.visible:
+		intro.visible = false
+		cutscene.stop_now()
+	credits.visible = false
+	pause_o.visible = false
+	toast("Raid wird geladen …")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	start_raid(cfg)
+
+func _coop_lost(txt: String) -> void:
+	if raid and raid.co and not raid.over:
+		pause_o.visible = false
+		raid.co.lost_host()
+	else:
+		toast(txt)
 
 func _on_resize() -> void:
 	pass
@@ -280,6 +307,15 @@ func _build_pause(ov: Control) -> void:
 		if raid and not raid.over:
 			raid.paused = false
 			raid.end(false, "Aufgegeben")))
+	coop_leave = UI.btn("Koop-Gruppe verlassen", func():
+		pause_o.visible = false
+		if raid and raid.co and not raid.over:
+			Net.leave()
+			raid.co.lost_host())
+	v.add_child(coop_leave)
+	coop_note = UI.lbl("Koop: Das Spiel läuft weiter, während dieses Menü offen ist.", "Note", true)
+	coop_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(coop_note)
 	var n := UI.lbl("Controller: A wählen · B weiter", "Note")
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
@@ -289,6 +325,8 @@ func set_pause(on: bool) -> void:
 		return
 	raid.paused = on
 	pause_o.visible = on
+	coop_leave.visible = raid.co != null
+	coop_note.visible = raid.co != null
 	if on:
 		Sfx.hush()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -323,6 +361,7 @@ func back_to_hub() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hub.visible = true
 	backdrop.set_active(true)
+	Net.update_me()
 	hub.refresh(false)
 	get_tree().create_timer(0.3).timeout.connect(Sfx.music_start)
 	if Sfx.pad_on:
@@ -353,14 +392,23 @@ func toast(t: String) -> void:
 	toast_tw.parallel().tween_property(toast_p, "modulate:a", 0.0, 0.3)
 
 # ---------- Raid ----------
-func start_raid() -> void:
+func start_raid(cfg := {}) -> void:
 	if raid:
+		return
+	if Net.active and cfg.is_empty():
+		if Net.is_host:
+			Net.start_round()
+		else:
+			toast("Den Koop-Raid startet der Gastgeber")
+		return
+	if Net.joining:
 		return
 	story.visible = false
 	Sfx.music_stop()
 	hub.visible = false
 	backdrop.set_active(false)
 	raid = RaidScript.new()
+	raid.cfg = cfg
 	raid.ended.connect(show_result)
 	raid.pause_req.connect(set_pause)
 	add_child(raid)

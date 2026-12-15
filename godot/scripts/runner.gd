@@ -233,6 +233,12 @@ func die() -> void:
 	tree.set("parameters/dseek/seek_request", 0.0)
 	tree.set("parameters/die/blend_amount", 1.0)
 
+## Wieder aufstehen (Koop)
+func revive() -> void:
+	dead = false
+	if tree:
+		tree.set("parameters/die/blend_amount", 0.0)
+
 func set_hit(on: bool) -> void:
 	if on == _hit:
 		return

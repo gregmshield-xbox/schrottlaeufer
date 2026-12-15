@@ -179,7 +179,24 @@ func _process(_dt: float) -> void:
 		_setp("ziel", "[b]Ziel[/b] " + " · ".join(parts))
 	# Ausgang / Generator
 	var L = raid.at
-	if L:
+	if raid.co and raid.co.wait:
+		prompt.visible = true
+		p_txt.text = "Warte auf Mitspieler …"
+		p_bar.size.x = 340 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0))
+	elif raid.p.out > 0:
+		prompt.visible = raid.nuke_t <= 0.0 and raid.emp_t <= 0.0
+		var vw = raid.view_p()
+		p_txt.text = ("Entkommen! " if raid.p.out == 1 else "Ausgeschieden. ") + ("Du siehst %s zu · wechseln: %s" % [vw.name, "A" if Sfx.pad_on else "Leertaste"] if vw != raid.p else "Warte auf das Ende des Raids …")
+		p_bar.size.x = 0
+	elif raid.p.down:
+		prompt.visible = true
+		p_txt.text = "AM BODEN · ein Mitspieler kann dich aufrichten · %d s" % ceili(raid.co.bleed)
+		p_bar.size.x = 340 * raid.co.bleed / raid.co.BLEED
+	elif raid.rev_who != null and raid.rev_prog > 0.0:
+		prompt.visible = true
+		p_txt.text = "Du richtest %s auf …" % raid.rev_who.name
+		p_bar.size.x = 340 * minf(1.0, raid.rev_prog / raid.co.REVIVE)
+	elif L:
 		prompt.visible = true
 		if raid.avail(L):
 			var n: float = raid.need(L)
@@ -188,7 +205,7 @@ func _process(_dt: float) -> void:
 		else:
 			p_txt.text = raid.lock_txt(L)
 			p_bar.size.x = 340 * (minf(1, raid.t / L.at) if L.t == "zeit" else 0.0)
-	elif not raid.carry and raid.part_n != null and raid.part_prog > 0.0:
+	elif not raid.part_gone and raid.part_n != null and raid.part_prog > 0.0:
 		prompt.visible = true
 		p_txt.text = "Senderteil aufnehmen …"
 		p_bar.size.x = 340 * minf(1.0, raid.part_prog / 1.5)
@@ -250,7 +267,7 @@ func _draw() -> void:
 			if s.ok:
 				_ring(s.p, 20, c.prog / 0.7, Color.WHITE, 3)
 	# Senderteil: Fortschrittsring beim Aufnehmen, sonst Markierung mit Entfernung über dem Sockel
-	if not R.carry and R.part_n != null:
+	if not R.part_gone and R.part_n != null:
 		var sp: Dictionary = R.proj(R.part_p.x, 150, R.part_p.y)
 		if sp.ok:
 			var pc := Color("#5ad8ff")
@@ -277,7 +294,7 @@ func _draw() -> void:
 		draw_rect(Rect2(bx, by + bh - 4, bw, 4), Color(0.35, 0.85, 1.0, al))
 		var fl := 0.5 + 0.5 * sin(R.t * 10.0)
 		_txt(Vector2(vs.x / 2, by + 34), "◆ SENDERTEIL GEFUNDEN ◆", 34, Color(Color("#5ad8ff").lerp(Color.WHITE, 0.35 * fl), al))
-		_txt(Vector2(vs.x / 2, by + 72), "%s · Bring es zu einem Ausgang! Die Wachen jagen dich." % Data.PARTS[int(Data.S.map)].n, 17, Color(0.94, 0.91, 0.85, al))
+		_txt(Vector2(vs.x / 2, by + 72), ("%s · Bring es zu einem Ausgang! Die Wachen jagen dich." if R.carry else "%s · Dein Mitspieler trägt es. Gebt ihm Deckung!") % Data.PARTS[R.map_i].n, 17, Color(0.94, 0.91, 0.85, al))
 	if not R.strom().on and R.gen.prog > 0:
 		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
 		if s.ok:
@@ -348,6 +365,8 @@ func _draw() -> void:
 			c.a = minf(1.0, n.life * 2.5)
 			var pop := 1.0 + maxf(0.0, n.life - 0.6) * 3.0
 			_txt(s.p, n.txt, roundi(13.0 * pop), c)
+	if R.co:
+		_draw_mates()
 	# Treffer-Richtung
 	var rr := minf(vs.x, vs.y) * 0.3
 	var keep := []
@@ -393,6 +412,8 @@ func _draw() -> void:
 				var sp: Vector2 = s.p
 				draw_polyline(PackedVector2Array([sp + Vector2(d.x * z, d.y * (z - 7)), sp + d * z, sp + Vector2(d.x * (z - 7), d.y * z)]), col, 2.5, true)
 	# Fadenkreuz
+	if not p.act():
+		return
 	var lock: bool = R.aim_lock
 	var ccol := Color("#ff5a2a") if lock else Color(1, 1, 1, 0.94)
 	var g3: float = 5 - 2 * R.ads
@@ -454,6 +475,34 @@ func _draw() -> void:
 				d = d.normalized() * 55
 			draw_circle(oc + d, 24, Color(1, 0.54, 0.16, 0.53) if o == R.am else Color(1, 1, 1, 0.4))
 
+## Mitspieler: Name und Leben über dem Kopf, dazu eine Liste am linken Rand
+func _draw_mates() -> void:
+	var R = raid
+	var i := 0
+	for q in R.co.mates:
+		var c: Color = R.co.col(q.slot)
+		var y := 190.0 + i * 30.0
+		i += 1
+		draw_rect(Rect2(10, y, 168, 26), Color(0.05, 0.043, 0.035, 0.72))
+		draw_rect(Rect2(10, y, 4, 26), c)
+		var st: String = {1: "entkommen", 2: "ausgeschieden"}.get(q.out, "AM BODEN" if q.down else "")
+		draw_string(font, Vector2(20, y + 13), q.name + (" ◆" if q.part and q.out == 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, 100, 12, Color.WHITE if q.out == 0 else Data.C_MUTE)
+		if st != "":
+			draw_string(font, Vector2(20, y + 23), st, HORIZONTAL_ALIGNMENT_LEFT, 150, 9, Data.C_BAD if q.down else Data.C_MUTE)
+		else:
+			draw_rect(Rect2(20, y + 18, 120, 4), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(20, y + 18, 120 * clampf(q.hp / q.mx, 0, 1), 4), Data.C_BAD if q.hp / q.mx < 0.3 else Data.C_OK)
+		if q.out == 0:
+			draw_string(font, Vector2(130, y + 13), "%d m" % int(R.dist_p(q) / 27.6), HORIZONTAL_ALIGNMENT_RIGHT, 42, 10, Data.C_MUTE)
+		if q.out > 0 or q == R.view_p():
+			continue
+		var s: Dictionary = R.proj(q.x, 70.0 + q.el + q.jz if not q.down else 34.0 + q.el, q.y)
+		if not s.ok:
+			continue
+		_txt(s.p, ("✚ " if q.down else "") + q.name, 14, Data.C_BAD if q.down else c)
+		if q.down:
+			_ring(s.p + Vector2(0, 26), 14, 0.5 + 0.5 * sin(R.t * 5.0), Data.C_BAD, 3)
+
 func _draw_mini() -> void:
 	var R = raid
 	var sz := mini.size.x
@@ -476,7 +525,7 @@ func _draw_mini() -> void:
 	var on: bool = R.strom().on
 	c.draw_rect(Rect2(R.gen.x * m - 6 * k, R.gen.y * m - 6 * k, 12 * k, 12 * k), Data.C_WARN if on else Color("#6b655a"))
 	# Senderteil: pulsierende Raute
-	if not R.carry and R.part_n != null:
+	if not R.part_gone and R.part_n != null:
 		var q := Vector2(R.part_p.x * m, R.part_p.y * m)
 		var rs := (15.0 + 4.0 * sin(R.t * 5.0)) * k
 		c.draw_circle(q, rs * 1.5, Color(0.35, 0.85, 1.0, 0.18))
@@ -489,6 +538,13 @@ func _draw_mini() -> void:
 			continue
 		var col := (Color("#5fe08a") if h.disp == "freund" else Data.C_BAD) if h.rev else Color("#d8d2c4")
 		c.draw_circle(Vector2(h.x * m, h.y * m), 6 * k, col)
+	if R.co:
+		for q in R.co.mates:
+			if q.out == 0:
+				var mp := Vector2(q.x * m, q.y * m)
+				var qc: Color = R.co.col(q.slot)
+				c.draw_line(mp, mp + Vector2(cos(q.ang), sin(q.ang)) * 20 * k, qc, 4 * k)
+				c.draw_circle(mp, (10 if q.down and int(R.t * 4.0) % 2 == 0 else 7) * k, Data.C_BAD if q.down else qc)
 	var pp := Vector2(p.x * m, p.y * m)
 	c.draw_line(pp, pp + Vector2(cos(p.ang), sin(p.ang)) * 22 * k, Color("#ff8a2a"), 4 * k)
 	c.draw_circle(pp, 7 * k, Color("#ff8a2a"))

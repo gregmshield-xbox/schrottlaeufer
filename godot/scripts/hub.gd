@@ -7,8 +7,8 @@ signal play_intro
 var _wipe_ask := false
 signal open_credits
 
-const TABS := ["raid", "werk", "waff", "ausr", "gesch", "log", "opt"]
-const TAB_N := {"raid": "Raid", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "gesch": "Story", "log": "Log", "opt": "Mehr"}
+const TABS := ["raid", "koop", "werk", "waff", "ausr", "gesch", "log", "opt"]
+const TAB_N := {"raid": "Raid", "koop": "Koop", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "gesch": "Story", "log": "Log", "opt": "Mehr"}
 
 var cur_tab := "raid"
 var col: VBoxContainer
@@ -38,6 +38,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	refresh()
+	Net.changed.connect(func():
+		if is_inside_tree() and not (code_in and is_instance_valid(code_in) and code_in.has_focus() and not Net.active):
+			refresh())
 
 func _draw() -> void:
 	# Abdunkeln über dem 3D-Hintergrund, Mitte heller, Ränder dunkel
@@ -279,6 +282,7 @@ func refresh(keep_focus := true) -> void:
 	pad_diag = null
 	match cur_tab:
 		"raid": _raid_tab()
+		"koop": _koop_tab()
 		"werk": _werk_tab()
 		"waff": _waff_tab()
 		"ausr": _ausr_tab()
@@ -291,8 +295,165 @@ func refresh(keep_focus := true) -> void:
 	startbar.visible = cur_tab == "raid"
 	S.map = Data.cur_map()
 	startbar.text = "RAID STARTEN  ·  " + Data.MAPS[S.map].n
+	startbar.disabled = false
+	if Net.active:
+		startbar.visible = cur_tab == "raid" or cur_tab == "koop"
+		if Net.in_round:
+			startbar.text = "RAID DER GRUPPE LÄUFT NOCH …"
+		elif Net.is_host:
+			startbar.text = "KOOP-RAID STARTEN  ·  %s  ·  %d Spieler" % [Data.MAPS[Net.map].n, Net.peers.size()]
+		else:
+			startbar.text = "WARTE AUF DEN GASTGEBER …"
+		startbar.disabled = Net.in_round or not Net.is_host
 	if fk != "":
 		_refocus.call_deferred(fk)
+
+# ---------- Koop ----------
+var name_in: LineEdit
+var code_in: LineEdit
+var _code_txt := ""
+
+func _edit(parent: Control, text: String, ph: String, maxl: int) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = text
+	e.placeholder_text = ph
+	e.max_length = maxl
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.custom_minimum_size.y = 36
+	e.add_theme_font_size_override("font_size", 16)
+	e.add_theme_stylebox_override("normal", UI.box(Color("#0f0d0b"), Data.C_LINE, 1, 4, 8))
+	e.add_theme_stylebox_override("focus", UI.box(Color("#0f0d0b"), Data.C_ACC, 1, 4, 8))
+	parent.add_child(e)
+	return e
+
+func _save_name(t: String) -> void:
+	Data.S.pname = Net.clean_name(t)
+	Data.save()
+	Net.update_me()
+
+func _para(parent: Control, t: String, c := Data.C_MUTE) -> void:
+	var l := UI.lbl(t, "", true)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", c)
+	parent.add_child(l)
+
+func _koop_tab() -> void:
+	name_in = null
+	code_in = null
+	if not Net.active:
+		_koop_start()
+	else:
+		_koop_lobby()
+
+func _koop_start() -> void:
+	var c := _cols(3)
+	var a := _card(c[0], "Dein Name")
+	name_in = _edit(a, Net.my_name() if str(Data.S.get("pname", "")) != "" else "", "Spieler", 14)
+	name_in.text_changed.connect(func(t): Data.S.pname = Net.clean_name(t))
+	name_in.focus_exited.connect(func(): Data.save())
+	_para(a, "So sehen dich deine Mitspieler.")
+	_para(a, "Koop ist für 2 bis 4 Spieler, gemeinsam gegen die Ernter. Jeder bringt seine eigene Ausrüstung mit und behält seinen eigenen Fortschritt und seine eigene Beute.")
+	_para(a, "Wer zu Boden geht, kann von Mitspielern aufgerichtet werden: einfach 3,5 Sekunden danebenstehen.")
+	var b := _card(c[1], "Gruppe eröffnen")
+	_para(b, "Du bist der Gastgeber. Du bekommst einen Code, den du deinen Freunden schickst.")
+	b.add_child(UI.btn("GRUPPE ERÖFFNEN", func():
+		Data.save()
+		Net.host(), "Pri", "hostBtn"))
+	_para(b, "Beim ersten Mal fragt Windows, ob das Spiel ins Netzwerk darf. Bitte zulassen.")
+	var d := _card(c[2], "Beitreten")
+	_para(d, "Gib den Code ein, den du bekommen hast.")
+	code_in = _edit(d, _code_txt, "ABCDE-FGHJK", 24)
+	code_in.text_changed.connect(func(t): _code_txt = t)
+	code_in.text_submitted.connect(func(_t): _do_join())
+	var j := UI.btn("VERBINDE …" if Net.joining else "BEITRETEN", _do_join, "Pri", "joinBtn")
+	j.disabled = Net.joining
+	d.add_child(j)
+	d.add_child(UI.btn("Code aus der Zwischenablage", func():
+		_code_txt = DisplayServer.clipboard_get().strip_edges().left(24)
+		_do_join(), "", "pasteBtn"))
+	if Net.last_err != "":
+		_para(d, Net.last_err, Data.C_BAD)
+
+func _do_join() -> void:
+	if Net.joining:
+		return
+	if code_in and is_instance_valid(code_in):
+		code_in.release_focus()
+	Data.save()
+	Net.join(_code_txt)
+
+func _code_row(parent: Control, title: String, code: String, key: String) -> void:
+	var hb := UI.hbox(8)
+	var v := UI.vbox(-2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UI.lbl(title, "Note"))
+	var l := UI.lbl(code, "Big")
+	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_color_override("font_color", Data.C_ACC)
+	v.add_child(l)
+	hb.add_child(v)
+	hb.add_child(_sbtn("Kopieren", func():
+		DisplayServer.clipboard_set(code)
+		toast_req.emit("Code kopiert"), "", key))
+	parent.add_child(hb)
+
+func _koop_lobby() -> void:
+	var c := _cols(2)
+	var a := _card(c[0], "Gruppe  ·  %d von %d" % [Net.peers.size(), Net.MAX_PL])
+	var ids := Net.peers.keys()
+	ids.sort_custom(func(x, y): return Net.peers[x].slot < Net.peers[y].slot)
+	for id in ids:
+		var q: Dictionary = Net.peers[id]
+		var hb := UI.hbox(10)
+		hb.custom_minimum_size.y = 38
+		var dot := ColorRect.new()
+		dot.color = Data.hexcol(Net.COLORS[q.slot])
+		dot.custom_minimum_size = Vector2(8, 30)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(dot)
+		var n := UI.lbl(q.name, "H3")
+		n.add_theme_font_size_override("font_size", 18)
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(n)
+		hb.add_child(UI.lbl("%sStufe %d · braucht Teil aus %s" % ["Gastgeber · " if id == 1 else "", q.lvl, Data.MAPS[q.cur].n], "Note"))
+		a.add_child(hb)
+	for i in Net.MAX_PL - Net.peers.size():
+		_para(a, "freier Platz")
+	a.add_child(UI.btn("Gruppe verlassen" if not Net.is_host else "Gruppe auflösen", func(): Net.leave(), "", "leaveBtn"))
+	var b := _card(c[1], "Einsatz")
+	var hb2 := UI.hbox(8)
+	if Net.is_host and not Net.in_round:
+		var pv := _sbtn("◀", func(): Net.set_map(Net.map - 1), "", "mapL")
+		pv.disabled = Net.map <= 0
+		hb2.add_child(pv)
+	var ml := UI.lbl(Data.MAPS[Net.map].n, "H2")
+	ml.add_theme_font_size_override("font_size", 22)
+	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb2.add_child(ml)
+	if Net.is_host and not Net.in_round:
+		var nx := _sbtn("▶", func(): Net.set_map(Net.map + 1), "", "mapR")
+		nx.disabled = Net.map >= Data.cur_map()
+		hb2.add_child(nx)
+	b.add_child(hb2)
+	_para(b, "Das Senderteil zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer.")
+	if not Net.is_host:
+		_para(b, "Der Gastgeber wählt das Gebiet und startet den Raid.")
+		return
+	b.add_child(UI.sep())
+	match Net.upnp_state:
+		"such":
+			_para(b, "Internet-Code wird vorbereitet …", Data.C_WARN)
+		"ok":
+			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
+			_para(b, "Der Code enthält deine IP-Adresse. Gib ihn nur Freunden.")
+		"privat":
+			_para(b, "Dein Anschluss hat keine eigene öffentliche IPv4-Adresse. Über das Internet kann dir deshalb niemand beitreten. Lass einen Freund die Gruppe eröffnen.", Data.C_BAD)
+		_:
+			_para(b, "Der Router hat den Port nicht automatisch geöffnet. Gib im Router UDP %d für diesen PC frei. Deine Freunde treten dann mit deiner öffentlichen IP-Adresse bei." % Net.PORT, Data.C_WARN)
+	var lan := Net.lan_ip()
+	if lan != "":
+		_code_row(b, "Code im selben Heimnetz", Net.encode(lan), "cpLan")
 
 ## kleine Lager-Anzeige: Zahl und Name in einer Zeile
 func _mini_chip(parent: Control, big: String, small: String) -> void:

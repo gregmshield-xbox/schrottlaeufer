@@ -77,6 +77,13 @@ func _input(e: InputEvent) -> void:
 		return
 	_close()
 
+## sofort beenden, ohne Überblendung (ein Koop-Raid beginnt)
+func stop_now() -> void:
+	closing = true
+	player.stop()
+	player.stream = null
+	visible = false
+
 func _close() -> void:
 	if closing:
 		return

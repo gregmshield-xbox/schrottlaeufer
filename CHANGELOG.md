@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 1.00028 – Koop (Zweig „koop“)
+- Online-Koop für 2 bis 4 Spieler gegen die Ernter (kein PvP), neuer Reiter „Koop“: Gruppe eröffnen, Code verschicken, beitreten
+- Direkte Verbindung zum PC des Gastgebers (UDP 24571), ohne Dienst, Konto oder Kosten; Portfreigabe im Router per UPnP, sonst von Hand
+- Alle spielen auf derselben Karte, auch mit unterschiedlicher Grafikstufe; Prüfung auf gleiche Spielversion
+- Ernter haben je weiterem Spieler 50 % mehr Leben und suchen sich ihr Ziel unter allen Spielern
+- Wer fällt, liegt 40 Sekunden am Boden und kann aufgerichtet werden; danach schaut man den anderen zu
+- Jeder bekommt eigene Beute aus Kisten, Glutkerne und Elektronik von Erntern gehen an alle im Raid
+- Das Senderteil trägt einer; fällt er, bleibt es dort liegen. Es zählt für alle, die entkommen und das Gebiet gerade brauchen
+- Im Koop hält die Pause den Raid nicht an
+- Behoben: Die Stoßwelle des Kolosses konnte das Leben auf null bringen, ohne dass der Raid endete
+
 ## 1.00027
 - Büsche sind fest; versteckt ist man jetzt, wenn man sich direkt an einen Busch duckt. Kugeln und Blicke gehen weiter durch das Laub
 

@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00027** · ein Spiel von **Nebelwand**
+Version **1.00028** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -122,3 +122,14 @@ Figuren und Animationen: Quaternius, Universal Base Characters und Universal Ani
 Schriften: Inter, Barlow Condensed, Big Shoulders Stencil, Chakra Petch (SIL Open Font License, siehe `assets/fonts/OFL.txt`).
 
 Der Spielstand der Web-Fassung (Browser) wird nicht übernommen; die App beginnt mit einem neuen Spielstand.
+
+## Koop
+
+Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen geben ihn ein (höchstens 4 Spieler, alle mit derselben Spielversion).
+
+- Technik: ENet über UDP, Port 24571, direkt zum PC des Gastgebers. Der Gastgeber braucht eine eigene öffentliche IPv4-Adresse und eine Portfreigabe (UPnP oder von Hand im Router).
+- `scripts/net.gd` (Autoload `Net`): Lobby, Code, Versand. `scripts/raid_coop.gd`: Mitspieler und Abgleich im Raid.
+- Der Gastgeber rechnet Ernter, andere Läufer, Senderteil und Ende (`auth` in `raid.gd`). Jeder PC rechnet seinen eigenen Spieler und ob ihn etwas trifft.
+- Die Karte entsteht aus einem Startwert. Wer in `_build3d` neue Hindernisse mit Zufall setzt, stellt `_rs(Nummer)` davor, sonst weichen die Karten je nach Grafikstufe ab. Prüfen mit `tests/koop_map.tscn`.
+- Neue Angriffe oder Gegenstände im Raid brauchen eine Meldung an die Gäste (`co.ev(...)`, Liste `SHAPE` in `raid_coop.gd`).
+- Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
