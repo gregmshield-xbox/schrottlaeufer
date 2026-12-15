@@ -837,7 +837,10 @@ func draw(dt: float) -> void:
 		q.node.rotation.y = -q.ang
 		if not q.down and q.out == 0:
 			q.run.update(q.spd_a, sp.dot(Vector2(cos(q.ang), sin(q.ang))), q.spr, q.cr, 0.0 if q.spr else 1.0, dt)
-			q.run.set_air(1.0 if q.get_meta("air", false) else 0.0)
+			var aa: float = q.get_meta("air_a", 0.0)
+			aa += ((1.0 if q.get_meta("air", false) else 0.0) - aa) * minf(1.0, dt * 14.0)
+			q.set_meta("air_a", aa)
+			q.run.set_air(aa)
 		q.run.body.set_shader_parameter("emission", Color(0.3, 1.0, 0.5))
 		q.run.body.set_shader_parameter("emission_energy", 0.25 if q.get_meta("heal", false) else 0.0)
 		if q.gun_id != q.cur_id:

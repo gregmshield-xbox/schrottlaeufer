@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00036** · ein Spiel von **Nebelwand**
+Version **1.00037** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -74,7 +74,7 @@ Neu in Godot:
 - Kugeln und Sichtlinien werden entlang der Strecke gegen Wände geprüft (auch dünne Hauswände)
 - Neue Klänge: voller und bedrohlicher, ohne Kratzen – saubere Oszillatoren, tiefer Bass mit Obertönen (auch auf Handy-Lautsprechern hörbar), dunkler Ruinen-Hall; wuchtige Waffen, schwere Ernter-Kanonen, Maschinenalarm als tiefes Horn, Explosion mit Grollen und Trümmern, dunkle Menümusik in d-Moll (erzeugt mit `tests/render_audio2.py`)
 - Startbildschirm und Menüs im Look des Spiels: lebender 3D-Hintergrund (zerbombte Straße im Abendlicht, Wracks, tote Bäume, Staub, Aufzugs-Lichtstrahl, langsame Kamerafahrt), warme Kohle-Braun-Farben statt Blaugrün, kantigere Tafeln, Titel „SCHROTTLÄUFER“ einzeilig
-- Springen: A am Controller, Leertaste am PC, ⤒-Knopf am Handy (ca. 60 cm, kostet etwas Ausdauer, die Landung ist hörbar); Feuer am Controller jetzt nur noch mit RT oder RB
+- Springen: A am Controller, Leertaste am PC, ⤒-Knopf am Handy (ca. 70 cm, kostet etwas Ausdauer, die Landung ist hörbar; ein Druck kurz vor der Landung oder direkt nach einer Kante zählt noch); Feuer am Controller jetzt nur noch mit RT oder RB
 - Waffen haben im Basis-Menü einen eigenen Bereich neben der Werkstatt
 - Feindliche Läufer lassen sich zuverlässig erschießen: Treffer werden entlang der ganzen Flugbahn geprüft (keine durchfliegenden Kugeln mehr), besiegte Läufer stürzen und bleiben liegen, die Zielhilfe erfasst auch angreifende Feinde
 - Natürlichere Gegenstände in echter Größe: Autowracks als Limousinen der 1940er (4,2 m, teils ausgebrannt, Räder fehlen, Motorhaube offen), Güterwaggons (7,2 m) auf den Gleisen oder umgekippt daneben, Normalspur 1,435 m, Holz-Nachschubkisten und Metallkoffer, Ölfässer mit Reifen (teils umgefallen, in Gruppen), kantige Felsen mit Geröll, Büsche aus mehreren Laubballen, Grasbüschel, Kiefern, Laubbäume und tote Bäume (6-10 m)

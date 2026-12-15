@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00037 – Springen fühlt sich flüssiger an
+- Sprung-Puffer: Wer die Sprungtaste kurz vor der Landung drückt, springt direkt wieder ab – der Tastendruck geht nicht mehr verloren. Die Pause nach der Landung ist kürzer (0,06 statt 0,18 s)
+- Kanten-Gnade: Wer gerade über eine Kante gelaufen ist, kann noch gut eine Zehntelsekunde lang abspringen. Mitten im tiefen Fall gibt es dafür keinen Sprung mehr
+- Neuer Sprungbogen: steigt weich, schwebt oben kurz, fällt zügig. Etwas höher (ca. 0,69 statt 0,59 m) und kaum länger
+- Die Kamera federt bei der Landung kurz nach (stärker nach einem Sturz), und die Sprunghaltung der Figur geht weich über statt zu springen – auch bei den Mitspielern im Koop
+- `tests/jump.tscn` prüft zusätzlich Sprung-Puffer, Kanten-Gnade und Landewippen
+
 ## 1.00036 – Drohnen greifen der Reihe nach an
 - Pro Spieler greifen höchstens 2 Drohnen gleichzeitig an (Laser, Raketen, Flammenwerfer). Die übrigen jagenden Drohnen kreisen weiter weg und höher und warten, bis ein Platz frei wird
 - Nach 5 bis 7 Sekunden gibt eine angreifende Drohne ihren Platz ab, wenn eine andere wartet, und macht 2 bis 3 Sekunden Pause; ein laufender Laser oder eine Raketensalve wird vorher noch zu Ende gebracht

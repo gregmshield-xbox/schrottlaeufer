@@ -47,4 +47,48 @@ func _ready() -> void:
 		if r.jz <= 0.0 and r.jv == 0.0 and t > 0.1:
 			break
 	print("Sprung: höchster Punkt ", snappedf(mx, 0.1), " Einheiten (", snappedf(mx / 27.6, 0.01), " m), Dauer ", snappedf(t, 0.01), " s")
+	# Sprung-Puffer: kurz vor der Landung drücken, dann springt die Figur direkt wieder ab
+	for i in 10:
+		await get_tree().process_frame
+	Input.action_press("jump")
+	await get_tree().process_frame
+	Input.action_release("jump")
+	var pressed := false
+	var again := false
+	var dip := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		dip = maxf(dip, r.land_off())
+		if not pressed and r.jv < 0.0 and r.jz < 8.0:
+			pressed = true
+			Input.action_press("jump")
+			await get_tree().process_frame
+			Input.action_release("jump")
+		elif pressed and r.jv > 0.0:
+			again = true
+			break
+	print("Sprung-Puffer: ", "OK" if again else "FEHLER", ", Landewippen ", snappedf(dip, 0.1))
+	for i in 40:
+		await get_tree().process_frame
+	# Kanten-Gnade: gerade über eine Kante gelaufen, Sprung zählt noch
+	r.pa += 40.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fell: bool = r.falling
+	Input.action_press("jump")
+	await get_tree().process_frame
+	Input.action_release("jump")
+	await get_tree().process_frame
+	print("Kanten-Gnade: ", "OK" if fell and r.jv > 0.0 else "FEHLER (fällt %s, jv %s)" % [fell, r.jv])
+	for i in 60:
+		await get_tree().process_frame
+	# im tiefen Fall dagegen kein Sprung mehr
+	r.pa += 300.0
+	for i in 12:
+		await get_tree().process_frame
+	Input.action_press("jump")
+	await get_tree().process_frame
+	Input.action_release("jump")
+	await get_tree().process_frame
+	print("Kein Sprung im Fall: ", "OK" if r.falling and r.jv <= 0.0 else "FEHLER")
 	get_tree().quit()

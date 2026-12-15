@@ -441,13 +441,26 @@ var jz := 0.0
 var jv := 0.0
 var jump_cd := 0.0
 var t_jump := false
+## Sprung-Puffer (kurz vor der Landung gedrückt zählt), Kanten-Gnade beim Herunterlaufen,
+## Landewippen der Kamera und weicher Übergang der Sprunghaltung
+var jump_buf := 0.0
+var coyote_t := 0.0
+var land_t := 0.0
+var land_amp := 0.0
+var air_a := 0.0
 ## Markieren: Infotafel zum anvisierten Ziel
 var scan_info := {}
 var scan_t := 0.0
 var scan_cd := 0.0
 var rb_prev := false
-const JUMP_V := 165.0
+const JUMP_V := 160.0
 const GRAV := 720.0
+## Sprung: steigt weich, schwebt kurz oben, fällt zügig
+const JUMP_G_UP := 600.0
+const JUMP_G_DOWN := 1000.0
+const JUMP_BUF := 0.15
+const COYOTE := 0.12
+const LAND_T := 0.24
 
 # Eingabe
 var mouse_d := Vector2.ZERO
@@ -1255,6 +1268,18 @@ func _land(at: float) -> void:
 			end(false, "Abgestürzt")
 	elif drop > 20.0:
 		Sfx.rumble(0.25, 0.1, 70)
+	if drop > 8.0:
+		_land_dip(clampf(drop * 0.06, 1.5, 7.0))
+
+## Kamera federt bei der Landung kurz nach unten und wieder hoch
+func _land_dip(amp: float) -> void:
+	land_amp = maxf(amp, land_amp if land_t > 0.0 else 0.0)
+	land_t = LAND_T
+
+func land_off() -> float:
+	if land_t <= 0.0:
+		return 0.0
+	return land_amp * sin(PI * (1.0 - land_t / LAND_T))
 
 ## Nächstes Fenster, durch das der Läufer springen kann (direkt davor oder dahinter)
 func _find_window() -> int:
@@ -1977,7 +2002,7 @@ func rig_c() -> Dictionary:
 	var cr := self.cr if me else p.cr
 	if p.down:
 		cr = 1.6
-	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr + jz * 0.85 + el, p.y + ca * (30 + 12 * A))
+	var pv := Vector3(p.x - sa * (30 + 12 * A), 52 + 2 * A - 14 * cr + jz * 0.85 + el - (land_off() if me else 0.0), p.y + ca * (30 + 12 * A))
 	var mb := 120.0 - 48 * A
 	var bd := mb
 	var d := 14.0
@@ -2470,10 +2495,15 @@ func _player_step(dt: float) -> void:
 	jump_cd = maxf(0.0, jump_cd - dt)
 	scan_t = maxf(0.0, scan_t - dt)
 	scan_cd = maxf(0.0, scan_cd - dt)
-	var want_jump := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pad_jump") or t_jump
+	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pad_jump") or t_jump:
+		jump_buf = JUMP_BUF
 	t_jump = false
+	jump_buf = maxf(0.0, jump_buf - dt)
+	coyote_t = COYOTE if not falling else maxf(0.0, coyote_t - dt)
+	land_t = maxf(0.0, land_t - dt)
 	if paused:
-		want_jump = false
+		jump_buf = 0.0
+	var want_jump := jump_buf > 0.0
 	# Fenster in der Nähe? Dann springt man hindurch statt hoch
 	var vaulting := vault_t > 0.0
 	win_near = -1 if vaulting else _find_window()
@@ -2498,27 +2528,40 @@ func _player_step(dt: float) -> void:
 		vault_a = Vector2(p.x, p.y)
 		vault_b = wn.c + wn.u * off - wn.n * side * 48.0
 		vault_t = VAULT_T
+		jump_buf = 0.0
 		p.crouch = false
 		sta -= 8
 		sta_d = 0.6
 		Sfx.play("mech_bolt", 0.6, 0.8)
 		vaulting = true
-	elif want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6:
+	elif want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6 and (not falling or coyote_t > 0.0):
 		jv = JUMP_V
+		jump_buf = 0.0
+		coyote_t = 0.0
+		if falling:
+			# gerade über die Kante gelaufen: Fall neu ansetzen, damit der Sprung voll zählt
+			fall_v = 0.0
 		p.crouch = false
 		sta -= 6
 		sta_d = 0.6
 		Sfx.play("swap")
 	if not vaulting and (jz > 0.0 or jv > 0.0):
-		jv -= GRAV * dt
+		# oben kurz schweben, beim Fallen etwas schneller: fühlt sich weicher und satter an
+		var g := JUMP_G_UP if jv > 0.0 else JUMP_G_DOWN
+		if absf(jv) < 40.0:
+			g *= 0.6
+		jv -= g * dt
 		jz += jv * dt
 		if jz <= 0.0:
-			# Landung: Geräusch lockt Gegner in der Nähe an
+			var hard := -jv
 			jz = 0.0
 			jv = 0.0
-			jump_cd = 0.18
-			Sfx.rumble(0.25, 0.1, 70)
-			noise_at(130.0)
+			jump_cd = 0.06
+			if not falling:
+				# Landung: Geräusch lockt Gegner in der Nähe an
+				_land_dip(clampf(hard * 0.018, 1.5, 3.5))
+				Sfx.rumble(0.25, 0.1, 70)
+				noise_at(130.0)
 	if sprint and Sfx.pad_on:
 		step_t -= dt
 		if step_t <= 0:
@@ -6624,7 +6667,9 @@ func _draw3d(dt: float) -> void:
 	pv_speed += ((mvd / maxf(dt, 0.001)) - pv_speed) * minf(1, dt * 12)
 	prun.update(pv_speed, fx2, spr, cr, 0.0 if spr else 1.0, dt)
 	pm.position = Vector3(p.x, gp + jz + el, p.y)
-	prun.set_air((jz + (fall_top - pa if falling else 0.0)) / 5.0 if jv != 0.0 or jz > 0.0 or falling else 0.0)
+	var air_goal := (jz + (fall_top - pa if falling else 0.0)) / 5.0 if jv != 0.0 or jz > 0.0 or falling else 0.0
+	air_a += (clampf(air_goal, 0.0, 1.0) - air_a) * minf(1.0, dt * 14.0)
+	prun.set_air(air_a)
 	pm.rotation.y = -p.ang
 	prun.set_hit(p.hit > 0)
 	# Heilen: grüner Schimmer am Bildrand, grünes Leuchten der Figur, aufsteigende Funken
