@@ -55,6 +55,7 @@ Neu in Godot:
 - Ausrüstung (Werkstatt): Stufe 1 = 100 Patronen + 1 Verband, Stufe 2 = 200 + 2 (20 Schrott, 8 Elektronik, 2 Glutkerne), Stufe 3 = 300 + 3 (40 Schrott, 16 Elektronik, 5 Glutkerne); Patronen gelten für alle Waffen, Nachschub aus Kisten nur bis zur Grenze
 - Realistische Gegnerschüsse: Gewehrkugeln mit dünner Leuchtspur und Mündungsfeuer, Staub beim Einschlag, Knall und Pfeifen bei knappen Vorbeischüssen
 - Drohnen mit drei Waffen: Laser (blinkender Zielstrahl, dann greller Schuss – rechtzeitig zur Seite gehen), Raketen (zwei pro Salve, lenken kurz nach, Explosion mit Flächenschaden) und Flammenwerfer (kommt nah heran, die Flamme schwenkt langsam hinterher); erkennbar an Laserlauf, Raketenwerfern oder Düse mit blauer Zündflamme
+- Angriff der Reihe nach: je Spieler greifen höchstens 2 Drohnen gleichzeitig an, die anderen kreisen auf Abstand und warten (`_slots_step` in `raid.gd`, Test `tests/drohnen_reihe.tscn`)
 - Ernter-Läufer und Koloss: MG-Feuerstöße und Raketensalven vom Rücken, aggressiver (laufen schneller heran, verfolgen länger, rufen weiter entfernte Ernter zu Hilfe)
 - neue wuchtige Klänge: Laser aufladen und feuern, Raketenstart, Raketeneinschlag, MG, Flammenwerfer
 - Ernter schwerer: Drohnen (55 Leben, schneller, Doppelschuss), Läufer (200 Leben, Salve alle 1,6 s), Geschütztürme (170 Leben, Fünfersalve), Koloss (1000 Leben); alle zielen etwas voraus, wenn man läuft

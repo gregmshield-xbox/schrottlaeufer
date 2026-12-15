@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00036 – Drohnen greifen der Reihe nach an
+- Pro Spieler greifen höchstens 2 Drohnen gleichzeitig an (Laser, Raketen, Flammenwerfer). Die übrigen jagenden Drohnen kreisen weiter weg und höher und warten, bis ein Platz frei wird
+- Nach 5 bis 7 Sekunden gibt eine angreifende Drohne ihren Platz ab, wenn eine andere wartet, und macht 2 bis 3 Sekunden Pause; ein laufender Laser oder eine Raketensalve wird vorher noch zu Ende gebracht
+- Wer einen Platz bekommt, feuert mit einem kurzen, zufälligen Verzug, damit nicht alle im selben Moment schießen
+- Gilt im Solo-Raid und im Koop (je Mitspieler 2 Plätze); vierbeinige Ernter, Geschütztürme und Koloss sind unverändert
+- Neuer Test `tests/drohnen_reihe.tscn` (ohne Umgebung = Solo, sonst ROLE/NR/N wie beim Koop-Test)
+
 ## 1.00035 – Spieler heißt nicht mehr „Läufer“
 - Oben in der Leiste steht jetzt „Stufe“ statt „Läuferstufe“, ebenso im Story-Hinweis und in der Raid-Auswertung („Stufe 2 erreicht“)
 - Beim Sieg und in der Hilfe heißt es jetzt „Du erreichst Rang …“ bzw. „du steigst einen Rang auf“ statt „Dein Läufer …“
