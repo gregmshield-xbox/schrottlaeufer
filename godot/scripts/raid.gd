@@ -144,6 +144,11 @@ class Ent:
 	var rk_t := 0.0
 	var rk_n := 0
 	var mg_n := 0
+	# Angriff der Reihe nach (nur Drohnen): hat einen Angriffsplatz, wie lange noch, für wen, Pause danach
+	var slot := false
+	var slot_t := 0.0
+	var slot_q: Player = null
+	var rest := 0.0
 	var gx := -1.0   # Wachposten (Senderteil): >= 0 = Drohne bleibt in der Nähe
 	var gy := 0.0
 	var mg_snd: AudioStreamPlayer3D
@@ -2890,7 +2895,61 @@ func hit_h(h: Ent, dmg: float, q: Player, tm: String) -> void:
 		h.set_meta("by", q.id if q else 0)
 		human_die(h, q == p)
 
+## Angriff der Reihe nach: je Spieler greifen höchstens so viele Drohnen gleichzeitig an,
+## die anderen kreisen auf Abstand und warten. Nach einigen Sekunden wechselt der Platz.
+const DRONE_SLOTS := 2
+
+func _slots_step(dt: float) -> void:
+	var wait := {}
+	var hold: Array = []
+	for e in en:
+		if e.t != "d":
+			continue
+		e.rest = maxf(0.0, e.rest - dt)
+		var ok: bool = e.hp > 0 and e.st == "hunt" and e.tq != null and e.tq.act()
+		if e.slot and (not ok or e.tq != e.slot_q):
+			e.slot = false
+		if not ok:
+			continue
+		if e.slot:
+			hold.append(e)
+		elif e.rest <= 0.0:
+			if not wait.has(e.tq):
+				wait[e.tq] = []
+			wait[e.tq].append(e)
+	var cnt := {}
+	for e in hold:
+		e.slot_t -= dt
+		if e.slot_t <= 0.0 and e.chg <= 0.0 and e.rk_n <= 0:
+			if wait.get(e.tq, []).size() > 0:
+				# Platz freigeben, damit eine andere Drohne drankommt
+				e.slot = false
+				e.rest = rnd(2.0, 3.0)
+				e.ot = 0.0
+				continue
+			e.slot_t = 1.0
+		cnt[e.tq] = cnt.get(e.tq, 0) + 1
+	for q in wait:
+		var free: int = DRONE_SLOTS - cnt.get(q, 0)
+		if free <= 0:
+			continue
+		var l: Array = wait[q]
+		l.sort_custom(func(a, b):
+			if (a.vis > 0) != (b.vis > 0):
+				return a.vis > 0
+			return hyp(a.x - q.x, a.y - q.y) < hyp(b.x - q.x, b.y - q.y))
+		for i in mini(free, l.size()):
+			var e: Ent = l[i]
+			e.slot = true
+			e.slot_q = q
+			e.slot_t = rnd(5.0, 7.0)
+			e.ot = 0.0
+			# kurzer, zufälliger Verzug, damit nicht alle im selben Moment feuern
+			e.cd = maxf(e.cd, rnd(0.4, 1.2))
+			e.rk_t = maxf(e.rk_t, rnd(0.4, 1.2))
+
 func _ai_step(dt: float) -> void:
+	_slots_step(dt)
 	# Leistung: weit entfernte, ahnungslose Ernter auf Streife nur jedes 3. Bild berechnen (mit 3-facher Zeit)
 	var fi := Engine.get_process_frames()
 	var ei := 0
@@ -2972,10 +3031,18 @@ func _ai_enemy(e: Ent, dt: float) -> void:
 	var P0 := Vector2(p.x, p.y) if e.vis > 0 else Vector2(e.lx, e.ly)
 	var to_p := atan2(P0.y - e.y, P0.x - e.x)
 	var fa_t := e.fa
+	# Drohnen ohne Angriffsplatz warten auf Abstand (siehe _slots_step)
+	var att: bool = e.t != "d" or (e.slot and e.slot_q == p)
 	if e.t == "d":
 		e.ot -= dt
 		var near := hyp(e.tx - e.x, e.ty - e.y) < 25
-		if hunt and e.wv == "flamme" and (e.ot <= 0 or near):
+		if hunt and not att and (e.ot <= 0 or near):
+			# Warten: weiter weg und höher kreisen, bis ein Platz frei wird
+			e.ot = rnd(2.5, 4.0)
+			var bb := rnd(0, TAU)
+			var r := rnd(300, 420)
+			e.tx = P0.x + cos(bb) * r; e.ty = P0.y + sin(bb) * r; e.th = rnd(110, 170)
+		elif hunt and e.wv == "flamme" and (e.ot <= 0 or near):
 			# Flammenwerfer: dicht heran, tief anfliegen
 			e.ot = rnd(1.0, 1.8)
 			var bb := to_p + PI + rnd(-0.9, 0.9)
@@ -3102,7 +3169,7 @@ func _ai_enemy(e: Ent, dt: float) -> void:
 	e.fa += clampf(wrapa(fa_t - e.fa), -turn * dt, turn * dt)
 	# Sonderwaffen der Drohnen (Laser, Flamme) und Raketen
 	if e.wv == "laser" or e.wv == "flamme":
-		_drone_weapon(e, dt, hunt and e.vis > 0, d, p)
+		_drone_weapon(e, dt, hunt and e.vis > 0 and att, d, p)
 	if e.mg_snd and e.mg_snd.playing and e.mg_snd.stream == Sfx.streams.get("mg_loop"):
 		e.mg_idle += dt
 		if e.mg_idle > 0.2:
@@ -3114,7 +3181,7 @@ func _ai_enemy(e: Ent, dt: float) -> void:
 			fire_rocket(e)
 			e.rk_n -= 1
 			e.rk_t = 0.28 if e.rk_n > 0 else (rnd(2.4, 3.2) if e.t == "d" else rnd(4.0, 5.5))
-		elif e.vis > 0 and e.rk_t <= 0 and d < 820.0:
+		elif e.vis > 0 and e.rk_t <= 0 and d < 820.0 and att:
 			e.rk_n = {"d": 2, "w": 2, "b": 4}.get(e.t, 2)
 	if hunt and e.vis > 0 and e.wv != "laser" and e.wv != "flamme" and e.wv != "rakete":
 		e.cd -= dt * Data.aggr()
