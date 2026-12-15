@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00034"
+const VERSION := "1.00035"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -137,7 +137,7 @@ const SAY_F := ["Don't shoot!"]
 const SAY_X := ["Stirb!"]
 const LINES := {
 	"fArc": ["Ernter gesichtet!", "Ich geb dir Deckung!", "Achtung, Drohne!", "Feuer frei!", "Pass auf, da kommt noch eine!"],
-	"xHunt": ["Stirb!", "Da bist du ja!", "Gib auf, Läufer!", "Lauf ruhig, ich krieg dich!", "Stirb endlich!"],
+	"xHunt": ["Stirb!", "Da bist du ja!", "Gib endlich auf!", "Lauf ruhig, ich krieg dich!", "Stirb endlich!"],
 	"xSearch": ["Wo steckst du?", "Ich weiß, dass du hier bist.", "Komm raus!", "Versteck dich nur."],
 	"xHit": ["Argh! Das wirst du bereuen!", "Verdammt!", "Du kleiner Mistkerl!"],
 	"fHurt": ["Ich bin getroffen!", "Die erwischen mich!", "Hilf mir!"],
