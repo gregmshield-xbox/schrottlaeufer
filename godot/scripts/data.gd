@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00021"
+const VERSION := "1.00022"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -380,13 +380,22 @@ func res_size() -> Vector2i:
 		return Vector2i(int(p[0]), int(p[1]))
 	return screen_size()
 
+## meldet geänderte Grafik-Einstellungen (Menü-Hintergrund zieht sofort nach)
+signal gfx_changed
+
+## läuft das Spiel eingebettet im Godot-Editor? Dann lassen sich Fenstergröße und Vollbild nicht ändern
+func embedded() -> bool:
+	return Engine.has_method("is_embedded_in_editor") and Engine.call("is_embedded_in_editor")
+
 ## Fenster, Auflösung, VSync und Bildrate nach Einstellung
 func apply_window() -> void:
 	var fs: bool = S.get("fs", false)
 	var w := get_window()
 	var sc := screen_size()
 	var rs := res_size()
-	if fs:
+	if embedded():
+		pass  # im Editor eingebettet: Fenster gehört dem Editor
+	elif fs:
 		w.mode = Window.MODE_FULLSCREEN
 		# im Vollbild: 3D-Bild in der gewählten Auflösung berechnen, mit FSR auf den Bildschirm hochrechnen;
 		# Menüs und Schrift bleiben gestochen scharf
@@ -406,6 +415,7 @@ func apply_window() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if S.get("vs", true) else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(S.get("fpsc", 0))
 	_fps_show(S.get("fpsv", false))
+	gfx_changed.emit()
 
 # ---------- FPS-Anzeige (oben rechts, über allem) ----------
 var _fps_l: Label

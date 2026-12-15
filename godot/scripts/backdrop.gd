@@ -2,13 +2,14 @@ extends SubViewportContainer
 ## Lebender Hintergrund für Startbildschirm und Menüs: zerbombte Straße im
 ## Abendlicht, Wracks, tote Bäume, treibender Staub und in der Ferne der
 ## Lichtstrahl eines Aufzugs. Die Kamera fährt langsam die Straße entlang.
-## Wird mit halber Auflösung gerendert und während eines Raids angehalten.
+## Auflösung und Schatten richten sich nach der Grafikstufe; während eines Raids angehalten.
 
 var vp: SubViewport
 var cam: Camera3D
 var world: Node3D
 var t := 0.0
 var beam_m: StandardMaterial3D
+var sun: DirectionalLight3D
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -33,6 +34,21 @@ func _ready() -> void:
 	cam.current = true
 	_dust()
 	randomize()
+	Data.gfx_changed.connect(apply_gfx)
+	apply_gfx()
+
+## Grafikstufe und Auflösung sofort übernehmen (auch im Menü sichtbar)
+func apply_gfx() -> void:
+	var ql := Data.qlvl()
+	stretch_shrink = [3, 2, 1, 1][ql]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][ql]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if ql <= 1 else Viewport.SCREEN_SPACE_AA_SMAA
+	if sun:
+		sun.shadow_enabled = ql > 0
+		sun.directional_shadow_max_distance = [600.0, 900.0, 1400.0, 2200.0][ql]
+	var w := get_window()
+	vp.scaling_3d_scale = w.scaling_3d_scale
+	vp.scaling_3d_mode = w.scaling_3d_mode
 
 ## anhalten (Raid läuft) oder weiterlaufen
 func set_active(on: bool) -> void:
@@ -95,7 +111,7 @@ func _env() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.7, 0.45)
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true

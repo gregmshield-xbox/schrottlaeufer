@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 1.00022
+- Grafikstufe wirkt sofort auch im Menü: Hintergrund-Auflösung (Niedrig ⅓, Mittel ½, Hoch/Ultra voll), Schatten und Kantenglättung
+- Hinweis, wenn das Spiel eingebettet im Godot-Editor läuft: Auflösung und Vollbild wirken dort nicht, nur in der exe
+
 ## 1.00021
 - Vier Grafikstufen: Niedrig (ohne Schatten, wenig Pflanzen), Mittel, Hoch, Ultra (weitere und feinere Schatten, dichtere Natur, 8× Kantenglättung, feinere Umgebungsverdeckung und Nebel)
 - Auflösung wählbar (1280×720 bis 3840×2160, je nach Bildschirm): im Fenster die Fenstergröße, im Vollbild die Berechnungsauflösung der 3D-Welt mit FSR-Hochrechnung

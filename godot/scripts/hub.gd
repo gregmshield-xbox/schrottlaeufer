@@ -871,6 +871,12 @@ func _opt_tab() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = it[2]
 		gr.add_child(b)
+	if Data.embedded():
+		var en := UI.lbl("Läuft eingebettet im Godot-Editor: Auflösung und Vollbild wirken hier nicht – nur in der exe.", "Note")
+		en.add_theme_font_size_override("font_size", 10)
+		en.add_theme_color_override("font_color", Data.C_ACC)
+		en.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gr.add_child(en)
 	var v := _card(cs[1], "Spiel")
 	var items := [
 		["sndBtn", "Ton: " + ("An" if S.snd else "Aus"), ""],
@@ -934,7 +940,9 @@ func _opt_tab() -> void:
 func _opt(id: String) -> void:
 	var S := Data.S
 	match id:
-		"qBtn": S.q = Data.QN[(Data.qlvl() + 1) % 4]
+		"qBtn":
+			S.q = Data.QN[(Data.qlvl() + 1) % 4]
+			Data.apply_window()
 		"resBtn":
 			var rl := Data.res_list()
 			var cur: String = S.get("res", "")
