@@ -793,6 +793,15 @@ var vault_t := 0.0
 var vault_a := Vector2.ZERO
 var vault_b := Vector2.ZERO
 const VAULT_T := 0.5
+## Dauer und Höhe des laufenden Sprungs (Fenster oder kleines Hindernis); j0 = Sprunghöhe beim Start
+var vault_dur := VAULT_T
+var vault_h := 46.0
+var vault_j0 := 0.0
+## Bewegung des Spielers: Radius gegen Hindernisse, niedriges Zeug wird überstiegen,
+## mit einem Sprung kommt man über Hindernisse bis HOP_MAX
+const PR := 11.0
+const STEP_OVER := 12.0
+const HOP_MAX := 30.0
 
 ## Gebäude anlegen: massiv (alte Art), begehbares Haus oder Bunker.
 func _add_building(w: Wall, B: Dictionary) -> void:
@@ -1524,6 +1533,132 @@ func push_o(o, r: float, h := -1.0) -> void:
 			o.y += dy / d * (r - d)
 	o.x = clampf(o.x, r, W - r)
 	o.y = clampf(o.y, r, W - r)
+
+## Spieler bewegen: in kleinen Schritten (kein Durchrutschen bei wenig Bildern pro Sekunde),
+## an runden Hindernissen vorbeigleiten, niedriges Zeug übersteigen, im Sprung drüberhüpfen.
+func _move_player(mx: float, my: float) -> void:
+	var l := hyp(mx, my)
+	var n := clampi(ceili(l / 6.0), 1, 10)
+	var u := Vector2(mx, my) / l if l > 1e-4 else Vector2.ZERO
+	for i in n:
+		p.x += mx / n
+		p.y += my / n
+		if jz > 2.0 and u != Vector2.ZERO and _try_hop(u):
+			return
+		# zweimal: zwischen zwei nahen Hindernissen schiebt das eine nicht ins andere
+		_push_player(u)
+		_push_player(u)
+
+## Steht diese Wand dem Spieler auf seiner Höhe im Weg?
+func _pl_wall(w: Wall) -> bool:
+	if w.flr:
+		return false
+	if el > w.hgt + 21.0 or el + 15.0 < w.y0:
+		return false
+	# niedriger Schutt und flache Steine: einfach drübersteigen (Büsche bleiben fest, zum Verstecken)
+	if w.prop and not w.soft and w.hgt <= el + STEP_OVER:
+		return false
+	return true
+
+## Kleine, fast quadratische Hindernisse (Fass, Baum, Busch, Fels, Kiste) zählen als Kreis
+func _pl_round(w: Wall) -> bool:
+	return w.prop and maxf(w.w, w.h) <= 60.0 and maxf(w.w, w.h) <= minf(w.w, w.h) * 1.3
+
+func _push_player(u: Vector2) -> void:
+	for w in walls:
+		if not _pl_wall(w):
+			continue
+		if _pl_round(w):
+			var c := Vector2(w.x + w.w / 2.0, w.y + w.h / 2.0)
+			var rr := maxf(w.w, w.h) * 0.56 + PR
+			var dv := Vector2(p.x, p.y) - c
+			var d := dv.length()
+			if d >= rr:
+				continue
+			var nv := dv / d if d > 1e-4 else -u if u != Vector2.ZERO else Vector2.RIGHT
+			var pos := c + nv * rr
+			# fast frontal dagegen: seitlich vorbeiführen statt stehen bleiben
+			if u != Vector2.ZERO and nv.dot(-u) > 0.9:
+				var lat := nv - u * nv.dot(u)
+				lat = lat.normalized() if lat.length() > 1e-3 else Vector2(-u.y, u.x)
+				pos += lat * (rr - d) * 0.7
+			p.x = pos.x
+			p.y = pos.y
+			continue
+		var qx: float = clampf(p.x, w.x, w.x + w.w)
+		var qy: float = clampf(p.y, w.y, w.y + w.h)
+		var dx: float = p.x - qx
+		var dy: float = p.y - qy
+		var d := hyp(dx, dy)
+		if d >= PR:
+			continue
+		if d == 0:
+			var l: float = p.x - w.x
+			var rr: float = w.x + w.w - p.x
+			var t0: float = p.y - w.y
+			var b: float = w.y + w.h - p.y
+			var m := minf(minf(l, rr), minf(t0, b))
+			if m == l:
+				p.x = w.x - PR
+			elif m == rr:
+				p.x = w.x + w.w + PR
+			elif m == t0:
+				p.y = w.y - PR
+			else:
+				p.y = w.y + w.h + PR
+			continue
+		p.x += dx / d * (PR - d)
+		p.y += dy / d * (PR - d)
+	p.x = clampf(p.x, PR, W - PR)
+	p.y = clampf(p.y, PR, W - PR)
+
+## Ist der Platz für den Spieler frei (auf seiner jetzigen Höhe)?
+func _pl_free(x: float, y: float) -> bool:
+	if x < PR or y < PR or x > W - PR or y > W - PR:
+		return false
+	for w in walls:
+		if not _pl_wall(w):
+			continue
+		if _pl_round(w):
+			if hyp(x - (w.x + w.w / 2.0), y - (w.y + w.h / 2.0)) < maxf(w.w, w.h) * 0.56 + PR:
+				return false
+		elif x > w.x - PR and x < w.x + w.w + PR and y > w.y - PR and y < w.y + w.h + PR:
+			return false
+	return true
+
+## Im Sprung gegen ein niedriges Hindernis: kurzer Satz darüber (wie beim Fenster, nur schneller)
+func _try_hop(u: Vector2) -> bool:
+	for w in walls:
+		if not w.prop or not _pl_wall(w):
+			continue
+		var top: float = w.hgt - el
+		if top > HOP_MAX or w.y0 > el + 2.0:
+			continue
+		var mg := PR + 1.0 + (maxf(w.w, w.h) * 0.06 if _pl_round(w) else 0.0)
+		var lo := Vector2(w.x - mg, w.y - mg)
+		var hi := Vector2(w.x + w.w + mg, w.y + w.h + mg)
+		if p.x <= lo.x or p.x >= hi.x or p.y <= lo.y or p.y >= hi.y:
+			continue
+		if u.dot(Vector2(w.x + w.w / 2.0, w.y + w.h / 2.0) - Vector2(p.x, p.y)) <= 0.0:
+			continue
+		# Austritt auf der anderen Seite, in Laufrichtung
+		var tx := ((hi.x if u.x > 0 else lo.x) - p.x) / u.x if absf(u.x) > 1e-4 else 1e9
+		var ty := ((hi.y if u.y > 0 else lo.y) - p.y) / u.y if absf(u.y) > 1e-4 else 1e9
+		var te := minf(tx, ty) + 3.0
+		if te > 80.0:
+			return false
+		var tgt := Vector2(p.x, p.y) + u * te
+		if not _pl_free(tgt.x, tgt.y):
+			return false
+		vault_a = Vector2(p.x, p.y) - u * 2.0
+		vault_b = tgt
+		vault_dur = clampf(te / 260.0, 0.14, 0.32)
+		vault_t = vault_dur
+		vault_h = top + 6.0
+		vault_j0 = jz
+		jv = 0.0
+		return true
+	return false
 
 ## Höchste Wandoberkante im Umkreis r um (x, y), die auf Flughöhe h oder darüber
 ## im Weg ist (0 = frei). Für das Ausweichen der Drohnen.
@@ -2509,11 +2644,11 @@ func _player_step(dt: float) -> void:
 	win_near = -1 if vaulting else _find_window()
 	if vaulting:
 		vault_t -= dt
-		var k := clampf(1.0 - vault_t / VAULT_T, 0.0, 1.0)
+		var k := clampf(1.0 - vault_t / vault_dur, 0.0, 1.0)
 		var e := k * k * (3.0 - 2.0 * k)
 		p.x = lerpf(vault_a.x, vault_b.x, e)
 		p.y = lerpf(vault_a.y, vault_b.y, e)
-		jz = sin(k * PI) * 46.0
+		jz = maxf(sin(k * PI) * vault_h, vault_j0 * (1.0 - k))
 		jv = 0.0
 		if vault_t <= 0.0:
 			jz = 0.0
@@ -2529,6 +2664,9 @@ func _player_step(dt: float) -> void:
 		vault_b = wn.c + wn.u * off - wn.n * side * 48.0
 		vault_t = VAULT_T
 		jump_buf = 0.0
+		vault_dur = VAULT_T
+		vault_h = 46.0
+		vault_j0 = 0.0
 		p.crouch = false
 		sta -= 8
 		sta_d = 0.6
@@ -2569,9 +2707,7 @@ func _player_step(dt: float) -> void:
 			Sfx.rumble(0.08, 0.12, 40)
 	var spd := p.spd * (1 - 0.45 * ads) * (0.6 if heal_t > 0 else 1.0) * (0.55 if p.crouch else 1.0) * (1.6 if sprint else 1.0)
 	if not vaulting:
-		p.x += (-ca * iy - sa * ix) * spd * dt
-		p.y += (-sa * iy + ca * ix) * spd * dt
-		push_o(p, 15, el)
+		_move_player((-ca * iy - sa * ix) * spd * dt, (-sa * iy + ca * ix) * spd * dt)
 	_floor_step(dt)
 	if heal_t > 0:
 		heal_t -= dt
