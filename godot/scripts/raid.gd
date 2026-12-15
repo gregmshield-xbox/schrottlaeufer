@@ -386,6 +386,10 @@ var hum: AudioStreamPlayer3D
 var hud: Control
 var post: ColorRect
 var hi := true
+## Grafikstufe: 0 Niedrig · 1 Mittel · 2 Hoch · 3 Ultra
+var ql := 2
+var lo := false
+var ultra := false
 var _mats := {}
 var _bm_tr: BoxMesh
 var _bm_eb: BoxMesh
@@ -435,7 +439,10 @@ func _ready() -> void:
 	RAILS = [0.19 * W, 0.345 * W, 0.655 * W, 0.81 * W]
 	gen.x = W / 2
 	gen.y = W / 2
-	hi = Data.quality() == "hoch"
+	ql = Data.qlvl()
+	hi = ql >= 2
+	lo = ql == 0
+	ultra = ql == 3
 	_setup()
 	_finish_lvls()
 	_build3d()
@@ -3015,8 +3022,8 @@ func _build_terrain() -> void:
 	terrain.vertex_spacing = 8.0
 	terrain.collision_mode = 0
 	terrain.cast_shadows = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	terrain.mesh_lods = 7 if hi else 5
-	terrain.mesh_size = 64 if hi else 32
+	terrain.mesh_lods = [4, 5, 7, 8][ql]
+	terrain.mesh_size = [32, 32, 64, 64][ql]
 	world.add_child(terrain)
 	var mt = terrain.material
 	mt.world_background = 1
@@ -3489,8 +3496,8 @@ func _build3d() -> void:
 	sun.light_color = Data.hexcol(M.sun.col)
 	sun.light_energy = M.sun.i * 0.52
 	sun.light_angular_distance = 0.8
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 1300.0 if hi else 450.0
+	sun.shadow_enabled = not lo
+	sun.directional_shadow_max_distance = [300.0, 450.0, 1300.0, 2000.0][ql]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if hi else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_split_1 = 0.06
 	sun.directional_shadow_split_2 = 0.18
@@ -3501,14 +3508,24 @@ func _build3d() -> void:
 	add_child(sun)
 	sun.look_at_from_position(SUN * 1000.0, Vector3.ZERO, Vector3.UP)
 	RenderingServer.directional_shadow_atlas_set_size(8192 if hi else 2048, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if hi else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if hi else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][ql])
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][ql])
+	# Ultra: feinere Umgebungsverdeckung, indirektes Licht und Nebel; sonst Standard
+	if ultra:
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_ULTRA, false, 0.5, 2, 50.0, 300.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 50.0, 300.0)
+		RenderingServer.environment_set_volumetric_fog_volume_size(128, 128)
+	else:
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
+		RenderingServer.environment_set_volumetric_fog_volume_size(64, 64)
 	# Kantenglättung und Detailstufe: am PC volle Qualität
 	var vp := get_viewport()
-	vp.msaa_3d = Viewport.MSAA_4X if hi else Viewport.MSAA_2X
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if hi else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.mesh_lod_threshold = 0.4 if hi else 1.0
-	vp.positional_shadow_atlas_size = 4096
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][ql]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if hi else (Viewport.SCREEN_SPACE_AA_FXAA if lo else Viewport.SCREEN_SPACE_AA_DISABLED)
+	vp.mesh_lod_threshold = [2.0, 1.0, 0.4, 0.15][ql]
+	vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][ql]
+	vp.positional_shadow_atlas_size = [1024, 2048, 4096, 8192][ql]
 	var pl_layer := CanvasLayer.new()
 	pl_layer.layer = 1
 	add_child(pl_layer)
@@ -3646,7 +3663,7 @@ func _build3d() -> void:
 		inst(bx(7, 2.4, 70), mat(0xffffff), sl, false)
 	# Pflanzen, Felsen, Fässer – je nach Klima
 	var biome: String = M.get("biome", "temperate")
-	var hiN := 1.6 if hi else 0.5
+	var hiN: float = [0.3, 0.5, 1.6, 2.2][ql]
 	var af := (W * W) / (2200.0 * 2200.0)
 	var pm := _prop_mat()
 	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
@@ -3710,7 +3727,7 @@ func _build3d() -> void:
 	if terrain:
 		var ot := []
 		var orc := []
-		var n_out := 420 if hi else 110
+		var n_out: int = [60, 110, 420, 640][ql]
 		for i in n_out * 4:
 			if ot.size() >= n_out:
 				break

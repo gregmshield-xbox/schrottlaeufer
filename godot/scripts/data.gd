@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00020"
+const VERSION := "1.00021"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -25,7 +25,7 @@ const AUSR := [
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
 const SAVE_VER := 3
-const KEEP_ON_RESET := ["fs", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
+const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q"]
 
 func ausr() -> Dictionary:
 	return AUSR[clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)]
@@ -255,10 +255,17 @@ func new_round() -> void:
 ## Zeitlimit eines Raids in Sekunden (danach fällt die Bombe)
 const RAID_T := 600.0
 
+const QN := ["niedrig", "mittel", "hoch", "ultra"]
+const QL := ["Niedrig", "Mittel", "Hoch", "Ultra"]
+
 func quality() -> String:
-	if S.get("q", "") != "":
+	if S.get("q", "") in QN:
 		return S.q
 	return "hoch"
+
+## Grafikstufe als Zahl: 0 Niedrig · 1 Mittel · 2 Hoch · 3 Ultra
+func qlvl() -> int:
+	return QN.find(quality())
 
 func aim_assist() -> String:
 	if S.get("aa", "") != "":
@@ -341,14 +348,96 @@ func wipe_progress() -> void:
 	S.map = cur_map()
 	save()
 
-## Vollbild oder Fenster nach Einstellung
+## Auflösungen zur Auswahl (Breite × Höhe); "" = Bildschirm-Auflösung
+const RES := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440], [3840, 2160]]
+const FPS_CAP := [30, 60, 120, 144, 0]
+
+func screen_size() -> Vector2i:
+	var sc := DisplayServer.screen_get_size(get_window().current_screen)
+	return sc if sc.x > 0 else Vector2i(1920, 1080)
+
+## Auflösungen, die auf diesen Bildschirm passen ("" = nativ immer dabei)
+func res_list() -> Array:
+	var sc := screen_size()
+	var out := []
+	for r in RES:
+		if r[0] <= sc.x and r[1] <= sc.y and not (r[0] == sc.x and r[1] == sc.y):
+			out.append("%dx%d" % r)
+	out.append("")
+	return out
+
+func res_name(r: String) -> String:
+	if r == "":
+		var sc := screen_size()
+		return "%d × %d (Bildschirm)" % [sc.x, sc.y]
+	return r.replace("x", " × ")
+
+## gewählte Auflösung als Größe
+func res_size() -> Vector2i:
+	var r: String = S.get("res", "")
+	if r != "" and r in res_list():
+		var p := r.split("x")
+		return Vector2i(int(p[0]), int(p[1]))
+	return screen_size()
+
+## Fenster, Auflösung, VSync und Bildrate nach Einstellung
 func apply_window() -> void:
 	var fs: bool = S.get("fs", false)
 	var w := get_window()
+	var sc := screen_size()
+	var rs := res_size()
 	if fs:
 		w.mode = Window.MODE_FULLSCREEN
-	elif w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
-		w.mode = Window.MODE_WINDOWED
+		# im Vollbild: 3D-Bild in der gewählten Auflösung berechnen, mit FSR auf den Bildschirm hochrechnen;
+		# Menüs und Schrift bleiben gestochen scharf
+		var k := clampf(float(rs.y) / float(sc.y), 0.25, 1.0) if sc.y > 0 else 1.0
+		w.scaling_3d_scale = k
+		w.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if k >= 0.999 else Viewport.SCALING_3D_MODE_FSR
+	else:
+		if w.mode != Window.MODE_WINDOWED:
+			w.mode = Window.MODE_WINDOWED
+		w.scaling_3d_scale = 1.0
+		w.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		if rs == sc:
+			w.mode = Window.MODE_MAXIMIZED
+		else:
+			w.size = rs
+			w.position = DisplayServer.screen_get_position(w.current_screen) + (sc - rs) / 2
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if S.get("vs", true) else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = int(S.get("fpsc", 0))
+	_fps_show(S.get("fpsv", false))
+
+# ---------- FPS-Anzeige (oben rechts, über allem) ----------
+var _fps_l: Label
+var _fps_t := 0.0
+
+func _fps_show(on: bool) -> void:
+	if on and _fps_l == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 120
+		add_child(cl)
+		_fps_l = Label.new()
+		_fps_l.add_theme_font_size_override("font_size", 12)
+		_fps_l.add_theme_color_override("font_color", Color("#9be37a"))
+		_fps_l.add_theme_color_override("font_outline_color", Color.BLACK)
+		_fps_l.add_theme_constant_override("outline_size", 4)
+		_fps_l.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_fps_l.position = Vector2(-74, 0)
+		_fps_l.size = Vector2(70, 18)
+		_fps_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_fps_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cl.add_child(_fps_l)
+	if _fps_l:
+		_fps_l.get_parent().visible = on
+		set_process(on)
+
+func _process(dt: float) -> void:
+	if _fps_l == null:
+		return
+	_fps_t -= dt
+	if _fps_t <= 0.0:
+		_fps_t = 0.4
+		_fps_l.text = "%d FPS" % Engine.get_frames_per_second()
 
 func toggle_fullscreen() -> void:
 	S.fs = not S.get("fs", false)

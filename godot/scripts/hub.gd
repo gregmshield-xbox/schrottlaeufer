@@ -854,11 +854,25 @@ func _del_log() -> void:
 # ---------- Reiter: Mehr ----------
 func _opt_tab() -> void:
 	var S := Data.S
-	var cs := _cols(3)
-	var v := _card(cs[0], "Einstellungen")
-	var items := [
-		["qBtn", "Grafik: %s" % ("Hoch" if Data.quality() == "hoch" else "Mittel"), "Hoch = schöner, Mittel = flüssiger."],
+	var cs := _cols(4)
+	var gr := _card(cs[0], "Grafik")
+	var rn := Data.res_name(S.get("res", "") if S.get("res", "") in Data.res_list() else "")
+	var fc := int(S.get("fpsc", 0))
+	var gitems := [
+		["qBtn", "Qualität: " + Data.QL[Data.qlvl()], "Niedrig = am flüssigsten, ohne Schatten · Mittel · Hoch = weiche Schatten und Nebel · Ultra = maximale Details. Gilt ab dem nächsten Raid."],
+		["resBtn", "Auflösung: " + rn, "Im Fenster: Fenstergröße. Im Vollbild: Auflösung der 3D-Welt – kleiner = flüssiger, Menüs bleiben scharf."],
 		["fsBtn", "Vollbild: " + ("An" if S.get("fs", false) else "Aus"), "Spiel bildschirmfüllend oder im Fenster. Schneller Wechsel: F11 oder Alt+Enter."],
+		["vsBtn", "VSync: " + ("An" if S.get("vs", true) else "Aus"), "An = kein Bildzerreißen, Bildrate wie der Monitor · Aus = so viele Bilder wie möglich, evtl. Streifen."],
+		["fpscBtn", "Bildrate: " + ("Unbegrenzt" if fc == 0 else "max. %d" % fc), "Obergrenze für Bilder pro Sekunde. Niedriger = leiser und kühler, spart Akku."],
+		["fpsvBtn", "FPS-Anzeige: " + ("An" if S.get("fpsv", false) else "Aus"), "Zeigt oben rechts, wie viele Bilder pro Sekunde gerade berechnet werden."],
+	]
+	for it in gitems:
+		var b := _sbtn(it[1], _opt.bind(it[0]), "", it[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = it[2]
+		gr.add_child(b)
+	var v := _card(cs[1], "Spiel")
+	var items := [
 		["sndBtn", "Ton: " + ("An" if S.snd else "Aus"), ""],
 		["musBtn", "Menümusik: " + ("Aus" if S.mus == false else "An"), ""],
 		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An"), "" if Sfx.tts_ok() else "Auf diesem Gerät nicht unterstützt."],
@@ -871,18 +885,18 @@ func _opt_tab() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = it[2]
 		v.add_child(b)
-	var wb := _sbtn("Spielstand zurücksetzen…" if not _wipe_ask else "Wirklich? Alles weg – nochmal klicken", _opt.bind("wipeBtn"), "", "wipeBtn")
+	var wb := _sbtn("Spielstand zurücksetzen…" if not _wipe_ask else "Wirklich? Nochmal klicken", _opt.bind("wipeBtn"), "", "wipeBtn")
 	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wb.tooltip_text = "Fängt ganz von vorn an: Material, Ausbauten, Waffen, Senderteile und Rang werden gelöscht. Einstellungen bleiben."
 	if _wipe_ask:
 		wb.add_theme_color_override("font_color", Data.C_BAD)
 		wb.add_theme_color_override("font_hover_color", Data.C_BAD)
 	v.add_child(wb)
-	var c := _card(cs[1], "Controller")
+	var c := _card(cs[2], "Controller")
 	c.get_parent().tooltip_text = "Bei mehreren Controllern wird automatisch der genommen, an dem du gerade drückst."
 	pad_diag = UI.rich(_diag_text(), 11)
 	c.add_child(pad_diag)
-	var a := _card(cs[1], "Über das Spiel")
+	var a := _card(cs[2], "Über das Spiel")
 	a.add_child(UI.lbl("Schrottläufer · Nebelwand", "Note"))
 	var vl := UI.lbl("Version " + Data.VERSION, "Big")
 	vl.add_theme_color_override("font_color", Data.C_S3)
@@ -897,7 +911,7 @@ func _opt_tab() -> void:
 	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cb.tooltip_text = "Wer das Spiel gemacht hat und welche Bausteine darin stecken."
 	a.add_child(cb)
-	var r := _card(cs[2], "Hilfe")
+	var r := _card(cs[3], "Hilfe")
 	var rules := [
 		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – dein Läufer steigt einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
 		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
@@ -920,7 +934,22 @@ func _opt_tab() -> void:
 func _opt(id: String) -> void:
 	var S := Data.S
 	match id:
-		"qBtn": S.q = "mittel" if Data.quality() == "hoch" else "hoch"
+		"qBtn": S.q = Data.QN[(Data.qlvl() + 1) % 4]
+		"resBtn":
+			var rl := Data.res_list()
+			var cur: String = S.get("res", "")
+			S.res = rl[(rl.find(cur) + 1) % rl.size()] if cur in rl else rl[0]
+			Data.apply_window()
+		"vsBtn":
+			S.vs = not S.get("vs", true)
+			Data.apply_window()
+		"fpscBtn":
+			var fl: Array = Data.FPS_CAP
+			S.fpsc = fl[(fl.find(int(S.get("fpsc", 0))) + 1) % fl.size()]
+			Data.apply_window()
+		"fpsvBtn":
+			S.fpsv = not S.get("fpsv", false)
+			Data.apply_window()
 		"fsBtn":
 			S.fs = not S.get("fs", false)
 			Data.apply_window()

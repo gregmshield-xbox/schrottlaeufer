@@ -13,7 +13,9 @@ func _ready() -> void:
 	main.hub.visible = true
 	main.hub.modulate.a = 1.0
 	main.hub._tab("opt", false)
-	main.hub._opt("wipeBtn")
+	Data.S.q = "ultra"
+	main.hub._opt("fpsvBtn")
+	main.hub.refresh()
 	for i in 6: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/shots/mehr.png")

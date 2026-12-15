@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00020** · ein Spiel von **Nebelwand**
+Version **1.00021** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -46,7 +46,7 @@ Alles aus der Web-Fassung 0.90006:
 
 Neu in Godot:
 
-- Credits (ab 1.00020): im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Credits“ (unter „Briefing“); Studio Nebelwand, Entwickler Claude.ai (Anthropic), alle verwendeten Bestandteile (Godot, Terrain3D, Quaternius, Kenney, Schriften, Sprachausgabe, Formate, Werkzeuge) und die vollständigen Lizenztexte; laufen automatisch durch, Mausrad/Pfeiltasten/rechter Stick scrollen, B/Esc schließt (`scripts/credits.gd`)
+- Credits (ab 1.00021): im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Credits“ (unter „Briefing“); Studio Nebelwand, Entwickler Claude.ai (Anthropic), alle verwendeten Bestandteile (Godot, Terrain3D, Quaternius, Kenney, Schriften, Sprachausgabe, Formate, Werkzeuge) und die vollständigen Lizenztexte; laufen automatisch durch, Mausrad/Pfeiltasten/rechter Stick scrollen, B/Esc schließt (`scripts/credits.gd`)
 - Zwischensequenz „Briefing“ (ab 1.00015, ab 1.00016 mit sechs Senderteilen, ab 1.00017 mit korrigierter Tonspur): läuft nach dem Startbildschirm, ein alter Mann im Schutzraum erteilt den Auftrag, die 6 Senderteile zu bergen (Ich-Perspektive, vertont); abbrechbar mit jeder Taste, Mausklick oder A/B/Start; im Reiter „Mehr“ unter „Über das Spiel“ über den Knopf „Briefing“ jederzeit erneut abspielbar (`scripts/cutscene.gd`, Video `assets/video/intro_cutscene.ogv`)
 
 - Einsatzgebiet nach Läuferstufe (kein Hochleveln im leichtesten Gebiet); Raid-Zeitlimit 10 Minuten, danach Atombomben-Zwischensequenz und Raid verloren
@@ -83,6 +83,7 @@ Neu in Godot:
 - Echtes Gelände mit Terrain3D: sanfte Wellen im Spielfeld, Hügel und Berge rund um jedes Gebiet (je Gebiet eigene Form und Farben), Fels an steilen Hängen, Bäume und Felsen auf den Hügeln, der Zaun folgt dem Boden
 - Echte Menschen statt Klötzchen-Figuren: Spielfigur und andere Läufer aus den Quaternius-Paketen (Universal Base Characters, Universal Animation Library) mit Kleidung, Helm, Rucksack und Animationen fürs Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
+- Grafik-Einstellungen im Reiter „Mehr“: vier Qualitätsstufen (Niedrig, Mittel, Hoch, Ultra), Auflösung (im Fenster Fenstergröße, im Vollbild Berechnungsauflösung mit FSR), Vollbild (auch F11/Alt+Enter), VSync, Bildrate-Begrenzung und FPS-Anzeige
 
 - Echte App statt Webseite: läuft ohne Internet, schneller auf dem Handy
 - Android-Zurück-Taste: im Raid Pause, im Menü schließen

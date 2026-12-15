@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00021
+- Vier Grafikstufen: Niedrig (ohne Schatten, wenig Pflanzen), Mittel, Hoch, Ultra (weitere und feinere Schatten, dichtere Natur, 8× Kantenglättung, feinere Umgebungsverdeckung und Nebel)
+- Auflösung wählbar (1280×720 bis 3840×2160, je nach Bildschirm): im Fenster die Fenstergröße, im Vollbild die Berechnungsauflösung der 3D-Welt mit FSR-Hochrechnung
+- VSync an/aus, Bildrate-Begrenzung (30/60/120/144/unbegrenzt), FPS-Anzeige
+- Reiter „Mehr“ neu aufgeteilt: Grafik · Spiel · Controller/Über · Hilfe
+
 ## 1.00020
 - „Spielstand zurücksetzen“ im Reiter „Mehr“: löscht den Fortschritt (z. B. nach dem Testpaket), Einstellungen bleiben; Sicherheitsabfrage per zweitem Klick
 
