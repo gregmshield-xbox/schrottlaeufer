@@ -10,7 +10,7 @@ signal lost(txt: String)
 const PORT := 24571
 const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
-const COMPAT := ["1.00028", "1.00029"]
+const COMPAT := ["1.00028", "1.00029", "1.00030"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -101,9 +101,22 @@ func klog(t: String) -> void:
 		var v := Engine.get_version_info()
 		_log.store_line("Schrottläufer %s · Godot %s · %s · %s · %s · %s · RAM %d MB" % [Data.VERSION, v.string, OS.get_name() + " " + OS.get_version(),
 			RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), " ".join(OS.get_video_adapter_driver_info()), OS.get_memory_info().get("physical", 0) / 1048576])
+		_log.store_line("Treiber %s · %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_current_rendering_method()])
 		_log.store_line("Grafik %s · Auflösung %s · Vollbild %s" % [Data.quality(), get_window().size, Data.S.get("fs", false)])
 	_log.store_line("%8.2f  %s" % [Time.get_ticks_msec() / 1000.0, t])
 	_log.flush()
+
+## Lebenszeichen während eines Raids: am Anfang dicht, dann alle 2 Sekunden
+var _hb := 0.0
+var _slow := 0.0
+func beat(R, dt: float) -> void:
+	_hb -= dt
+	_slow = maxf(_slow, dt)
+	if _hb > 0.0:
+		return
+	_hb = 0.5 if R.t < 15.0 else 2.0
+	klog("t=%.1f fps=%d längstes Bild=%.2fs Ernter=%d Kugeln=%d Raketen=%d Knoten=%d RAM=%dMB Grafikspeicher=%dMB Leben=%d down=%s out=%d" % [R.t, Engine.get_frames_per_second(), _slow, R.en.size(), R.bul.size(), R.rkts.size(), get_tree().get_node_count(), OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576, R.p.hp, R.p.down, R.p.out])
+	_slow = 0.0
 
 func klog_end() -> void:
 	if _log:

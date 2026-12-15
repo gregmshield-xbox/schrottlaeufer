@@ -42,8 +42,6 @@ var _carrier := 0
 var _view := 0
 var _in_recv := false
 var _fp := 0
-var _hb := 0.0
-var _slow := 0.0
 
 static func hp_scale(n: int) -> float:
 	return 1.0 + 0.5 * (n - 1)
@@ -125,12 +123,7 @@ func _process(dt: float) -> void:
 		return
 	if fin or lost_net:
 		return
-	_hb -= dt
-	_slow = maxf(_slow, dt)
-	if _hb <= 0.0:
-		_hb = 2.0
-		Net.klog("t=%.0f fps=%d längstes Bild=%.2fs Ernter=%d Kugeln=%d Raketen=%d Knoten=%d RAM=%dMB Grafikspeicher=%dMB Leben=%d down=%s out=%d" % [R.t, Engine.get_frames_per_second(), _slow, R.en.size(), R.bul.size(), R.rkts.size(), get_tree().get_node_count(), OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576, R.p.hp, R.p.down, R.p.out])
-		_slow = 0.0
+	Net.beat(R, dt)
 	_flush(dt)
 	if Net.is_host:
 		if _fin_t < 0.0:

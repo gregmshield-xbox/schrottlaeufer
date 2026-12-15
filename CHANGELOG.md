@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00031 – DirectX 12 statt Vulkan
+- Unter Windows läuft die Grafik jetzt über DirectX 12 (bisher Vulkan), weil Vulkan auf manchen PCs abstürzt. Klappt das nicht, nimmt das Spiel weiterhin Vulkan
+- Ausweich-Starter für Vulkan und OpenGL liegen der exe bei
+- Das Absturzprotokoll läuft auch im Einzelspieler-Raid mit
+
 ## 1.00030 – Koop: Absturzprotokoll
 - Koop-Protokoll (user://koop_log.txt), das einen Absturz übersteht; nach einem Absturz im Reiter „Koop“ der Knopf „Absturzprotokoll kopieren“
 - Verbindung hält längere Aussetzer aus (20 bis 40 statt 10 bis 20 Sekunden)

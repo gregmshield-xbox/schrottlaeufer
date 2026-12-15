@@ -531,6 +531,8 @@ func _ready() -> void:
 		auth = Net.is_host
 		hp_k = co.hp_scale(cfg.ids.size())
 		add_child(co)
+	else:
+		Net.klog("Solo-Raid lädt: Gebiet %d, Startwert %d" % [map_i, map_seed])
 	M = Data.MAPS[map_i]
 	W = float(M.get("W", 2200.0))
 	RAILS = [0.19 * W, 0.345 * W, 0.655 * W, 0.81 * W]
@@ -543,8 +545,10 @@ func _ready() -> void:
 	_rs(1)
 	_setup()
 	_finish_lvls()
+	Net.klog("Grundriss fertig")
 	_rs(2)
 	_build3d()
+	Net.klog("3D-Welt fertig")
 	_build_part()
 	_tower_mesh()
 	_lod(world)
@@ -2173,6 +2177,8 @@ func _process(dt: float) -> void:
 	if co and co.wait:
 		_draw3d(dt)
 		return
+	if co == null:
+		Net.beat(self, dt)
 	if not paused or co:
 		step(dt)
 	else:
@@ -3212,6 +3218,8 @@ func end(ok: bool, why := "") -> void:
 		co.on_end(ok, why)
 		return
 	over = true
+	if not Net.active:
+		Net.klog_end()
 	if not ok and why == "Ausgeschaltet" and prun:
 		prun.die()
 	Sfx.hush()
