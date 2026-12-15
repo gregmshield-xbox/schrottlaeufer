@@ -1032,6 +1032,7 @@ func _opt_tab() -> void:
 	var fc := int(S.get("fpsc", 0))
 	var gitems := [
 		["qBtn", "Qualität: " + Data.QL[Data.qlvl()], "Niedrig = am flüssigsten, ohne Schatten · Mittel · Hoch = weiche Schatten und Nebel · Ultra = maximale Details. Gilt ab dem nächsten Raid."],
+		["apiBtn", "Grafikschnittstelle: " + Gfx.MODE_N[Gfx.st.mode], "Läuft gerade mit %s. Automatisch = DirectX 12, auf Laptop-Grafik und nach Abstürzen OpenGL. Gilt nach dem Neustart des Spiels." % Gfx.api_name()],
 		["resBtn", "Auflösung: " + rn, "Im Fenster: Fenstergröße. Im Vollbild: Auflösung der 3D-Welt – kleiner = flüssiger, Menüs bleiben scharf."],
 		["fsBtn", "Vollbild: " + ("An" if S.get("fs", false) else "Aus"), "Spiel bildschirmfüllend oder im Fenster. Schneller Wechsel: F11 oder Alt+Enter."],
 		["vsBtn", "VSync: " + ("An" if S.get("vs", true) else "Aus"), "An = kein Bildzerreißen, Bildrate wie der Monitor · Aus = so viele Bilder wie möglich, evtl. Streifen."],
@@ -1119,6 +1120,9 @@ func _opt(id: String) -> void:
 		"qBtn":
 			S.q = Data.QN[(Data.qlvl() + 1) % 4]
 			Data.apply_window()
+		"apiBtn":
+			Gfx.set_mode(Gfx.MODES[(Gfx.MODES.find(Gfx.st.mode) + 1) % Gfx.MODES.size()])
+			toast_req.emit("Gilt nach dem Neustart des Spiels")
 		"resBtn":
 			var rl := Data.res_list()
 			var cur: String = S.get("res", "")

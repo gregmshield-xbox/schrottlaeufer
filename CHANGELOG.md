@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00032 – Grafikschnittstelle automatisch
+- Das Spiel wählt selbst: DirectX 12 auf PCs mit Grafikkarte, OpenGL auf eingebauter Laptop-Grafik (z. B. Intel Iris Xe)
+- Stürzt DirectX 12 beim Start ab, läuft das Spiel sofort mit OpenGL weiter; nach einem Grafikabsturz im Spiel nimmt es beim nächsten Start OpenGL
+- Neue Einstellung „Grafikschnittstelle“ im Reiter „Mehr“ (Automatisch, DirectX 12, Vulkan, OpenGL); die bat-Dateien entfallen
+- Auf eingebauter Laptop-Grafik startet die Qualität auf „Niedrig“, solange nichts anderes gewählt ist
+
 ## 1.00031 – DirectX 12 statt Vulkan
 - Unter Windows läuft die Grafik jetzt über DirectX 12 (bisher Vulkan), weil Vulkan auf manchen PCs abstürzt. Klappt das nicht, nimmt das Spiel weiterhin Vulkan
 - Ausweich-Starter für Vulkan und OpenGL liegen der exe bei

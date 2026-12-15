@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00031** · ein Spiel von **Nebelwand**
+Version **1.00032** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -133,3 +133,7 @@ Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen 
 - Die Karte entsteht aus einem Startwert. Wer in `_build3d` neue Hindernisse mit Zufall setzt, stellt `_rs(Nummer)` davor, sonst weichen die Karten je nach Grafikstufe ab. Prüfen mit `tests/koop_map.tscn`.
 - Neue Angriffe oder Gegenstände im Raid brauchen eine Meldung an die Gäste (`co.ev(...)`, Liste `SHAPE` in `raid_coop.gd`).
 - Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
+
+## Grafikschnittstelle
+
+Die exe startet über `scenes/boot.tscn` immer zuerst mit OpenGL und öffnet auf PCs mit Grafikkarte ein zweites Fenster mit DirectX 12 (`scripts/gfx.gd`, `scripts/boot.gd`). Im Godot-Editor wird direkt mit DirectX 12 gespielt. Protokoll des zweiten Fensters: `user://logs/spiel.log`.

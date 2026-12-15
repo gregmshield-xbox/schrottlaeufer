@@ -10,7 +10,7 @@ signal lost(txt: String)
 const PORT := 24571
 const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
-const COMPAT := ["1.00028", "1.00029", "1.00030"]
+const COMPAT := ["1.00028", "1.00029", "1.00030", "1.00031"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -83,6 +83,9 @@ func _log_check() -> void:
 			if f != "godot.log" and FileAccess.get_modified_time("user://logs/" + f) >= best:
 				best = FileAccess.get_modified_time("user://logs/" + f)
 				gl = f
+		# spielte das zweite Fenster (DirectX 12/Vulkan), steht der Fehler in seinem Protokoll
+		if FileAccess.file_exists(Gfx.LOGF) and not Gfx.st.kind in ["", "opengl"]:
+			gl = "spiel.log"
 		if gl != "":
 			t += "\n--- " + gl + " ---\n" + FileAccess.get_file_as_string("user://logs/" + gl).right(6000)
 		var o := FileAccess.open(LOG_OLD, FileAccess.WRITE)

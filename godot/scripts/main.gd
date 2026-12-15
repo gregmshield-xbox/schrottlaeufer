@@ -204,6 +204,9 @@ func _enter_hub() -> void:
 	if raid:
 		return
 	hub.visible = true
+	if Gfx.note != "":
+		toast(Gfx.note)
+		Gfx.note = ""
 	if Data.S.seen.is_empty() and not Data.S.raids:
 		hub._tab("gesch", false)
 		open_story(0)

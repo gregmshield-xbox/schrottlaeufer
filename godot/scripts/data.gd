@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00031"
+const VERSION := "1.00032"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -267,7 +267,7 @@ const QL := ["Niedrig", "Mittel", "Hoch", "Ultra"]
 func quality() -> String:
 	if S.get("q", "") in QN:
 		return S.q
-	return "hoch"
+	return "niedrig" if Gfx.is_weak() else "hoch"
 
 ## Grafikstufe als Zahl: 0 Niedrig · 1 Mittel · 2 Hoch · 3 Ultra
 func qlvl() -> int:
