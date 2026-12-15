@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00038 – Man bleibt nicht mehr an jedem kleinen Objekt hängen
+- Runde Hindernisse (Fässer, Bäume, Büsche, Felsen, Schutthaufen, Kisten) halten den Spieler nicht mehr eckig auf: Man gleitet an ihnen vorbei, und wer fast frontal dagegenläuft, wird sanft seitlich daran vorbeigeführt
+- Niedriger Schutt und flache Steine (bis ca. 40 cm) werden einfach überstiegen. Büsche bleiben fest, damit man sich weiter daran verstecken kann
+- Im Sprung kommt man mit einem kurzen Satz über Hindernisse bis ca. 1 m (Kisten, Fässer, Schutt, Felsen), wenn auf der anderen Seite Platz ist
+- Die Figur ist für Hindernisse schmaler (ca. 0,7 statt 1 m) und passt besser durch enge Stellen
+- Die Bewegung wird in kleinen Schritten gerechnet: auch bei wenigen Bildern pro Sekunde rutscht man nicht durch dünne Wände
+- Neuer Test `tests/bewegung.tscn`
 ## 1.00037 – Springen fühlt sich flüssiger an
 - Sprung-Puffer: Wer die Sprungtaste kurz vor der Landung drückt, springt direkt wieder ab – der Tastendruck geht nicht mehr verloren. Die Pause nach der Landung ist kürzer (0,06 statt 0,18 s)
 - Kanten-Gnade: Wer gerade über eine Kante gelaufen ist, kann noch gut eine Zehntelsekunde lang abspringen. Mitten im tiefen Fall gibt es dafür keinen Sprung mehr

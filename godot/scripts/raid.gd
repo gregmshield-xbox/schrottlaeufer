@@ -1540,14 +1540,20 @@ func _move_player(mx: float, my: float) -> void:
 	var l := hyp(mx, my)
 	var n := clampi(ceili(l / 6.0), 1, 10)
 	var u := Vector2(mx, my) / l if l > 1e-4 else Vector2.ZERO
+	# nur Wände in der Nähe prüfen (spart Rechenzeit bei vielen Hindernissen)
+	var rr := l + PR + 100.0
+	var near: Array = []
+	for w in walls:
+		if w.x - rr < p.x and w.x + w.w + rr > p.x and w.y - rr < p.y and w.y + w.h + rr > p.y:
+			near.append(w)
 	for i in n:
 		p.x += mx / n
 		p.y += my / n
-		if jz > 2.0 and u != Vector2.ZERO and _try_hop(u):
+		if jz > 2.0 and u != Vector2.ZERO and _try_hop(u, near):
 			return
 		# zweimal: zwischen zwei nahen Hindernissen schiebt das eine nicht ins andere
-		_push_player(u)
-		_push_player(u)
+		_push_player(u, near)
+		_push_player(u, near)
 
 ## Steht diese Wand dem Spieler auf seiner Höhe im Weg?
 func _pl_wall(w: Wall) -> bool:
@@ -1564,8 +1570,8 @@ func _pl_wall(w: Wall) -> bool:
 func _pl_round(w: Wall) -> bool:
 	return w.prop and maxf(w.w, w.h) <= 60.0 and maxf(w.w, w.h) <= minf(w.w, w.h) * 1.3
 
-func _push_player(u: Vector2) -> void:
-	for w in walls:
+func _push_player(u: Vector2, near = null) -> void:
+	for w in (walls if near == null else near):
 		if not _pl_wall(w):
 			continue
 		if _pl_round(w):
@@ -1613,10 +1619,10 @@ func _push_player(u: Vector2) -> void:
 	p.y = clampf(p.y, PR, W - PR)
 
 ## Ist der Platz für den Spieler frei (auf seiner jetzigen Höhe)?
-func _pl_free(x: float, y: float) -> bool:
+func _pl_free(x: float, y: float, near = null) -> bool:
 	if x < PR or y < PR or x > W - PR or y > W - PR:
 		return false
-	for w in walls:
+	for w in (walls if near == null else near):
 		if not _pl_wall(w):
 			continue
 		if _pl_round(w):
@@ -1627,8 +1633,8 @@ func _pl_free(x: float, y: float) -> bool:
 	return true
 
 ## Im Sprung gegen ein niedriges Hindernis: kurzer Satz darüber (wie beim Fenster, nur schneller)
-func _try_hop(u: Vector2) -> bool:
-	for w in walls:
+func _try_hop(u: Vector2, near = null) -> bool:
+	for w in (walls if near == null else near):
 		if not w.prop or not _pl_wall(w):
 			continue
 		var top: float = w.hgt - el
@@ -1648,7 +1654,7 @@ func _try_hop(u: Vector2) -> bool:
 		if te > 80.0:
 			return false
 		var tgt := Vector2(p.x, p.y) + u * te
-		if not _pl_free(tgt.x, tgt.y):
+		if not _pl_free(tgt.x, tgt.y, near):
 			return false
 		vault_a = Vector2(p.x, p.y) - u * 2.0
 		vault_b = tgt
@@ -1657,6 +1663,7 @@ func _try_hop(u: Vector2) -> bool:
 		vault_h = top + 6.0
 		vault_j0 = jz
 		jv = 0.0
+		jump_buf = 0.0
 		return true
 	return false
 

@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00037** · ein Spiel von **Nebelwand**
+Version **1.00038** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -28,6 +28,8 @@ Die Story hat sechs Kapitel, eines je Gebiet (Akt 1 bis 4). Ein Kapitel wird fre
 ## Höhen
 
 Ab Frostheim gibt es mehrstöckige Häuser mit Treppen, und in jedem Gebiet steht ein hoher begehbarer Turm (fünf Plattformen). Durch Fenster und über Brüstungen kann man springen – wer dabei tiefer als etwa 2 m fällt, verliert 80 % seiner gesamten Gesundheit.
+
+Kleine Hindernisse (Fässer, Bäume, Büsche, Felsen, Kisten) sind für den Spieler rund: Man gleitet daran vorbei. Niedriges Zeug bis ca. 40 cm wird überstiegen, im Sprung geht es mit einem kurzen Satz über Hindernisse bis ca. 1 m (`_move_player`, `_try_hop` in `raid.gd`, Test `tests/bewegung.tscn`). Gegner und andere Läufer nutzen weiter `push_o`.
 
 ## Was drin ist
 
