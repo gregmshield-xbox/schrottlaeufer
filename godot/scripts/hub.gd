@@ -261,7 +261,7 @@ func refresh(keep_focus := true) -> void:
 	for k in Data.MAT:
 		_mini_chip(stash, str(S.mat[k]), Data.MN[k])
 	_mini_chip(stash, str(S.cr), "Credits")
-	stash.get_child(stash.get_child_count() - 1).tooltip_text = "Credits bekommst du für die Beute, die du aus einem Raid rausbringst.\nAusgeben kannst du sie beim Händler in der Werkstatt."
+	stash.get_child(stash.get_child_count() - 1).tooltip_text = "Credits bekommst du für die Beute, die du aus einem Raid rausbringst.\nAusgeben kannst du sie beim Händler (Werkstatt, Waffen, Ausrüstung)."
 	meta_l.visible = false
 	(lvl_big.get_parent().get_parent() as Control).tooltip_text = "%d Leben · %d Ausdauer\n%s" % [hp, st, ("%d von %d Raids überlebt" % [S.ok, S.raids]) if S.raids else "Noch kein Raid gelaufen"]
 	for c in tabs_box.get_children():
@@ -713,7 +713,13 @@ func _werk_tab() -> void:
 			bb.disabled = not Data.can_pay(c)
 			btns.append(bb)
 		_row(v, u.n, UI.pips(Data.MAX, l, Data.C_ACC, 10, 5), _mute("Maximal") if mx else _cost_txt(c), btns, u.d)
-	var h := _card(cs[1], "Händler")
+	_haendler(cs[1])
+
+## Händler: Material tauschen (3 : 1) oder mit Credits kaufen.
+## Steht in Werkstatt, Waffen und Ausrüstung.
+func _haendler(parent: Control) -> void:
+	var S := Data.S
+	var h := _card(parent, "Händler")
 	h.get_parent().tooltip_text = "Tauschen 3 : 1 oder Material mit Credits kaufen.\nCredits bekommst du für die Beute, die du aus einem Raid rausbringst."
 	h.add_child(_sub("Tauschen · 3 : 1"))
 	var g := _grid(h, 2)
@@ -752,9 +758,10 @@ func _buy(k: String) -> void:
 
 func _waff_tab() -> void:
 	var S := Data.S
-	var v := _card(content, "Waffen")
+	var cs := _cols(2)
+	var v := _card(cs[0], "Waffen")
 	v.get_parent().tooltip_text = "Zwei Waffen mitnehmen, im Raid mit Y wechseln."
-	var g := _grid(v, 1)
+	var g := v
 	for id in Data.WP_ORDER:
 		# Startgewehr nur, solange man es hat; das Sturmgewehr ersetzt es
 		if id == "rf" and not S.own.has(id):
@@ -775,6 +782,7 @@ func _waff_tab() -> void:
 			b.disabled = not Data.can_pay(wp.cost)
 			btns.append(b)
 		_row(g, wp.n, null, _mute(am) if own else _cost_txt(wp.cost), btns, wp.d + "\n" + stats)
+	_haendler(cs[1])
 
 func _ziel(id: String) -> void:
 	Data.S.ziel = id
@@ -852,7 +860,7 @@ func _ausr_tab() -> void:
 		_row(v, "Nächste: Stufe %d" % (lv + 1), null, _cost_txt(nx.cost), [ab], "Stufe %d: %d Patronen · %d Sondermunition · %d %s%s" % [lv + 1, nx.ammo, nx.sp, nx.med, "Verband" if nx.med == 1 else "Verbände", " · Notluken-Schlüssel" if int(nx.get("key", 0)) > 0 else ""])
 	else:
 		_row(v, "Maximal ausgebaut", null, "", [], "")
-	var t := _card(cs[1], "Alle Stufen")
+	var t := _card(cs[0], "Alle Stufen")
 	var g := GridContainer.new()
 	g.columns = 5
 	g.add_theme_constant_override("h_separation", 22)
@@ -873,6 +881,7 @@ func _ausr_tab() -> void:
 				l.add_theme_color_override("font_color", Data.C_INK)
 			g.add_child(l)
 	t.add_child(g)
+	_haendler(cs[1])
 
 func _build_ausr() -> void:
 	var S := Data.S

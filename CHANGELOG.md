@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00033 – Händler bei Waffen und Ausrüstung
+- Der Händler (Tauschen 3 : 1 und Kaufen mit Credits) steht jetzt auch in den Reitern „Waffen“ und „Ausrüstung“, rechts neben den Waffen bzw. der Ausrüstung; fehlendes Material lässt sich so direkt dort besorgen
+- Im Reiter „Ausrüstung“ steht die Stufentabelle jetzt unter der Ausrüstung
+- Neuer Test `tests/haendler.tscn`: alle drei Reiter passen bei 1600 × 900 auf eine Seite, Tausch und Kauf funktionieren überall
+
 ## 1.00032 – Grafikschnittstelle automatisch
 - Das Spiel wählt selbst: DirectX 12 auf PCs mit Grafikkarte, OpenGL auf eingebauter Laptop-Grafik (z. B. Intel Iris Xe)
 - Stürzt DirectX 12 beim Start ab, läuft das Spiel sofort mit OpenGL weiter; nach einem Grafikabsturz im Spiel nimmt es beim nächsten Start OpenGL
