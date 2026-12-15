@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00024 – Leistung
+- Kleine Bauteile (an Drohnen, Läufern, Kisten, Ausgängen) werfen keinen Schatten mehr und werden in der Ferne nicht gezeichnet; leuchtende Markierungen bleiben sichtbar. Gleichzeitig gezeichnete Teile: ca. 2.900 → 1.100, Schattenwerfer: ca. 1.600 → 780
+- Weit entfernte Ernter auf Streife werden nur jedes 3. Bild berechnet; Zielerfassung ohne Zwischenlisten – Spiellogik pro Bild etwa halbiert
+- Grafik „Hoch“ leichter: 2× statt 4× Kantenglättung, indirektes Licht (SSIL) und Gelände-Schatten nur noch auf „Ultra“, Schattenweite 1000, 2 statt 4 Suchscheinwerfer mit Schatten
+- „Ultra“: 4× statt 8× Kantenglättung, Schattenweite 1600
+
 ## 1.00023
 - „Spiel beenden“ im Reiter „Mehr“ (speichert und schließt das Spiel)
 

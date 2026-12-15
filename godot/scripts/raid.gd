@@ -59,6 +59,7 @@ class Lift:
 	var bc: StandardMaterial3D
 
 class Ent:
+	var acc := 0.0
 	var x := 0.0
 	var y := 0.0
 	var h := 0.0
@@ -448,6 +449,7 @@ func _ready() -> void:
 	_build3d()
 	_build_part()
 	_tower_mesh()
+	_lod(world)
 	hud = preload("res://scripts/raid_hud.gd").new()
 	hud.raid = self
 	var cl := CanvasLayer.new()
@@ -1816,20 +1818,34 @@ func aim_targets() -> Array:
 func aim_t(rc: Dictionary) -> Dictionary:
 	var c: Vector3 = rc.cam
 	var d: Vector3 = rc.dir
-	var best = null
+	# direkt über die Listen (ohne Zwischenliste) – wird mehrmals pro Bild gebraucht
 	var bt := 1e9
-	for e in aim_targets():
-		var vx: float = e.x - c.x
-		var vy: float = e.h - c.y
-		var vz: float = e.y - c.z
-		var tt := vx * d.x + vy * d.y + vz * d.z
-		if tt < 30 or tt > 780:
+	var bp := Vector3.ZERO
+	var k := 1.0 - 0.5 * ads
+	for e in en:
+		if e.hp <= 0:
 			continue
-		if hyp3(vx - d.x * tt, vy - d.y * tt, vz - d.z * tt) < (e.r + 8 + tt * 0.045) * (1 - 0.5 * ads) and tt < bt:
+		var tt := (e.x - c.x) * d.x + (e.h - c.y) * d.y + (e.y - c.z) * d.z
+		if tt < 30 or tt > 780 or tt >= bt:
+			continue
+		var q := Vector3(e.x - c.x - d.x * tt, e.h - c.y - d.y * tt, e.y - c.z - d.z * tt)
+		var lim := (e.r + 8 + tt * 0.045) * k
+		if q.length_squared() < lim * lim:
 			bt = tt
-			best = e
-	if best:
-		return {"p": Vector3(best.x, best.h, best.y), "lock": true}
+			bp = Vector3(e.x, e.h, e.y)
+	for h in hu:
+		if h.hp <= 0 or not (h.rev or h.st == "hunt") or h.disp == "freund":
+			continue
+		var tt := (h.x - c.x) * d.x + (34.0 - c.y) * d.y + (h.y - c.z) * d.z
+		if tt < 30 or tt > 780 or tt >= bt:
+			continue
+		var q := Vector3(h.x - c.x - d.x * tt, 34.0 - c.y - d.y * tt, h.y - c.z - d.z * tt)
+		var lim := (13.0 + 8 + tt * 0.045) * k
+		if q.length_squared() < lim * lim:
+			bt = tt
+			bp = Vector3(h.x, 34.0, h.y)
+	if bt < 1e8:
+		return {"p": bp, "lock": true}
 	var tt := 780.0
 	if d.y < -0.01:
 		tt = minf(tt, -c.y / d.y)
@@ -2322,8 +2338,17 @@ func step(dt: float) -> void:
 	var PH := (22.0 if p.crouch else 42.0) + jz + el
 	var moving := il > 0.1
 	var bush := in_bush(p.x, p.y)
+	# Leistung: weit entfernte, ahnungslose Ernter auf Streife nur jedes 3. Bild berechnen (mit 3-facher Zeit)
+	var fi := Engine.get_process_frames()
+	var ei := 0
 	for e in en:
-		_ai_enemy(e, dt, PH, moving, bush)
+		ei += 1
+		var edt := dt + e.acc
+		if e.hp > 0 and e.st == "patrol" and e.aw <= 0.0 and e.alert <= 0 and (fi + ei) % 3 != 0 and hyp(e.x - p.x, e.y - p.y) > 900.0:
+			e.acc = edt
+			continue
+		e.acc = 0.0
+		_ai_enemy(e, edt, PH, moving, bush)
 		if over:
 			return
 	for h in hu:
@@ -3021,7 +3046,7 @@ func _build_terrain() -> void:
 	terrain.region_size = 512
 	terrain.vertex_spacing = 8.0
 	terrain.collision_mode = 0
-	terrain.cast_shadows = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	terrain.cast_shadows = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ultra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	terrain.mesh_lods = [4, 5, 7, 8][ql]
 	terrain.mesh_size = [32, 32, 64, 64][ql]
 	world.add_child(terrain)
@@ -3124,6 +3149,23 @@ func addm(mesh: Mesh, m: Material, x: float, y: float, z: float, parent: Node3D 
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast and hi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(parent if parent else world).add_child(mi)
 	return mi
+
+## Leistung: kleine Teile werfen keinen Schatten und werden in der Ferne nicht gezeichnet
+## (sie wären dort nur wenige Pixel groß). Große Teile bleiben immer sichtbar.
+func _lod(root: Node) -> void:
+	var f: float = [0.6, 0.75, 1.0, 1.6][ql]
+	var cut: float = [99.0, 99.0, 12.0, 6.0][ql]
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.skin != null or mi.get_parent() is Skeleton3D or mi.visibility_range_end > 0.0:
+			continue
+		var sz: Vector3 = mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
+		var d := maxf(sz.x, maxf(sz.y, sz.z))
+		if d < cut:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# leuchtende Markierungen (Kistenlampe, Warnlichter) bleiben aus der Ferne sichtbar
+		var m = mi.material_override
+		if d < 25.0 and not (m is BaseMaterial3D and (m.emission_enabled or m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)):
+			mi.visibility_range_end = clampf(d * 90.0 * f, 220.0, 1600.0)
 
 static func bx(w: float, h: float, d: float) -> BoxMesh:
 	var b := BoxMesh.new()
@@ -3465,7 +3507,7 @@ func _build3d() -> void:
 		env.ssao_sharpness = 0.98
 		env.ssao_light_affect = 0.25
 		# Indirektes Licht: Farben strahlen auf benachbarte Flächen ab (warmes Licht von Mauern, Gras färbt Boden)
-		env.ssil_enabled = true
+		env.ssil_enabled = ultra
 		env.ssil_radius = 16.0
 		env.ssil_intensity = 0.9
 		env.ssil_sharpness = 0.98
@@ -3497,7 +3539,7 @@ func _build3d() -> void:
 	sun.light_energy = M.sun.i * 0.52
 	sun.light_angular_distance = 0.8
 	sun.shadow_enabled = not lo
-	sun.directional_shadow_max_distance = [300.0, 450.0, 1300.0, 2000.0][ql]
+	sun.directional_shadow_max_distance = [300.0, 450.0, 1000.0, 1600.0][ql]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if hi else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_split_1 = 0.06
 	sun.directional_shadow_split_2 = 0.18
@@ -3521,7 +3563,7 @@ func _build3d() -> void:
 		RenderingServer.environment_set_volumetric_fog_volume_size(64, 64)
 	# Kantenglättung und Detailstufe: am PC volle Qualität
 	var vp := get_viewport()
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][ql]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][ql]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if hi else (Viewport.SCREEN_SPACE_AA_FXAA if lo else Viewport.SCREEN_SPACE_AA_DISABLED)
 	vp.mesh_lod_threshold = [2.0, 1.0, 0.4, 0.15][ql]
 	vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][ql]
@@ -5803,7 +5845,7 @@ func _lift_mesh(L: Lift, gn: Node3D, metal: Material, dark: Material) -> void:
 
 ## Echte Lichtflecken am Boden für die nächsten Suchscheinwerfer (wenige, wegen der Leistung)
 func _spots() -> void:
-	var n := 4 if hi else 2
+	var n := 4 if ultra else 2
 	if spots.is_empty():
 		for i in n:
 			var s := SpotLight3D.new()
@@ -5978,6 +6020,7 @@ func _draw3d(dt: float) -> void:
 	for c in crates:
 		if c.node == null:
 			_crate_mesh(c)
+			_lod(c.node)
 		if c.open and not c.done:
 			c.done = true
 			if c.lid:
@@ -6004,6 +6047,7 @@ func _draw3d(dt: float) -> void:
 	for e in en:
 		if e.node == null:
 			_enemy_mesh(e)
+			_lod(e.node)
 		var hunt := e.st == "hunt"
 		var mv := clampf(hyp(e.vx, e.vy) / (60.0 if e.t == "d" else maxf(e.spd * 0.9, 1.0)), 0.0, 1.0)
 		if e.t == "t":
