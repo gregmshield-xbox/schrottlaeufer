@@ -930,7 +930,7 @@ func _opt_tab() -> void:
 		["Treffer", "Roter Bogen am Bildrand zeigt, woher geschossen wird. Der Schütze wird markiert."],
 		["Läufer", "Grün ✓ hilft dir, Rot ✖ greift an. Besiegte lassen einen Beutesack fallen."],
 		["Controller", "L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT/RB Feuer · LT+RB Markieren · X Laden · Y Waffe · B Verband · Start Pause · LB/RB Menü"],
-		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause · F11 Vollbild"],
+		["PC", "WASD · Maus · Shift Sprint · Leertaste Springen · F/Mausrad Markieren · C Ducken · R Laden · 1/2 Waffe · H Verband · P Pause · F11 Vollbild · F12 Screenshot"],
 	]
 	var g := _grid(r, 1)
 	g.add_theme_constant_override("h_separation", 8)

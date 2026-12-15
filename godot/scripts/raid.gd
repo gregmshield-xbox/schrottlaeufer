@@ -452,6 +452,10 @@ func _ready() -> void:
 	_build_part()
 	_tower_mesh()
 	_lod(world)
+	# Kisten sind fest (auch in oberen Stockwerken; Beutel nicht)
+	for c in crates:
+		if not c.sack:
+			_prop_wall(c.x, c.y, 13.0, 13.0, c.h + 21.0, c.h)
 	hud = preload("res://scripts/raid_hud.gd").new()
 	hud.raid = self
 	var cl := CanvasLayer.new()
@@ -3170,8 +3174,11 @@ func _lod(root: Node) -> void:
 			mi.visibility_range_end = clampf(d * 90.0 * f, 220.0, 1600.0)
 
 ## unsichtbares Hindernis für Fässer, Felsen, Panzersperren: Mitte (x, z), halbe Breite/Tiefe, Höhe
-func _prop_wall(x: float, z: float, hw: float, hd: float, hgt: float) -> void:
+func _prop_wall(x: float, z: float, hw: float, hd: float, hgt: float, y0 := 0.0) -> void:
+	if x < -hw or z < -hd or x > W + hw or z > W + hd:
+		return  # außerhalb des Spielfelds (Hügelkranz): unerreichbar
 	var w := Wall.new()
+	w.y0 = y0
 	w.x = x - hw
 	w.y = z - hd
 	w.w = hw * 2.0
@@ -3348,6 +3355,8 @@ func _trees(list: Array, cast: bool) -> void:
 		elif biome == "desert" and k == 1:
 			sc = rnd(0.45, 0.8)
 		lists[k].append({"x": q.x, "z": q.z, "y": 0.0, "s": sc, "ry": rnd(0, 6.28), "c": Color(minf(1.0, g * rnd(0.95, 1.05)), minf(1.0, g), minf(1.0, g * rnd(0.92, 1.02)))})
+		# Stamm ist fest
+		_prop_wall(q.x, q.z, 6.0 * sc, 6.0 * sc, 220.0 * sc)
 	var tm := _prop_mat().duplicate()
 	tm.set_shader_parameter("grime", 0.0)
 	var tm2 := toon(Color.WHITE, 0.3, 0.0, true)
@@ -3460,6 +3469,10 @@ func _furniture() -> void:
 
 func _ruin_emit(rub: Dictionary) -> void:
 	inst(flat(sph(11, 7, 4)), mat(0xffffff, 0.95), rub.get("r", []), true)
+	# größere Schutthaufen am Boden sind fest
+	for q in rub.get("r", []):
+		if q.s >= 1.3 and q.y <= 1.0:
+			_prop_wall(q.x, q.z, 7.0 * q.s, 7.0 * q.s, maxf(8.0, 11.0 * q.sy))
 	inst(bx(26, 3, 16), mat(0xffffff, 0.9), rub.get("s", []), true)
 
 func _build3d() -> void:

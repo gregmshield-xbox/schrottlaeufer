@@ -13,7 +13,10 @@ func _ready() -> void:
 		for i in 10: await get_tree().process_frame
 		var r = main.raid
 		var pw: Array = r.walls.filter(func(w): return w.prop)
-		print("Karte ", m, ": Hindernisse=", pw.size(), " (Fässer/Felsen/Sperren)")
+		var nk := 0
+		for c in r.crates:
+			if not c.sack: nk += 1
+		print("Karte ", m, ": Hindernisse=", pw.size(), " (Fässer/Felsen/Sperren/Bäume/Schutt/Kisten), Kisten=", nk)
 		var ok := 0
 		var tried := 0
 		for w in pw:
@@ -23,6 +26,7 @@ func _ready() -> void:
 			r.p.x = cx - w.w / 2 - 40
 			r.p.y = cz
 			var inside := false
+			r.el = w.y0
 			for i in 25:
 				r.p.hp = 9999
 				r.p.x += 4.0

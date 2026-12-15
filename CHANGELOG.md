@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 1.00026
+- Auch Kisten, Baumstämme und größere Schutthaufen sind jetzt feste Hindernisse (vorher nur Fässer, Felsen, Panzersperren, Möbel)
+- F12: Screenshot als PNG nach C:\\Godot\\Schrottlaeufer\\Screens (Ordner wird angelegt), mit kurzer Meldung
+
 ## 1.00025
 - Fässer (stehend und liegend), größere Felsen und Panzersperren sind feste Hindernisse – man läuft nicht mehr hindurch; sie halten auch Kugeln und Sicht auf (Deckung). Kleine Steinchen bleiben überschreitbar
 

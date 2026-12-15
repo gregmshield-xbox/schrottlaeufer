@@ -386,11 +386,35 @@ func _process(_dt: float) -> void:
 ## F11 oder Alt+Enter: Vollbild an/aus – überall im Spiel
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_F12:
+			_screenshot()
+			get_viewport().set_input_as_handled()
+			return
 		if e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed):
 			Data.toggle_fullscreen()
 			if hub and hub.visible:
 				hub.refresh()
 			get_viewport().set_input_as_handled()
+
+## F12: Bildschirmfoto als PNG nach C:\Godot\Schrottlaeufer\Screens
+## (geht das nicht, landet es im Spielordner unter user://Screens)
+const SHOT_DIR := "C:/Godot/Schrottlaeufer/Screens"
+
+func _screenshot() -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var dir := SHOT_DIR
+	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
+		dir = "user://Screens"
+		DirAccess.make_dir_recursive_absolute(dir)
+	var d := Time.get_datetime_dict_from_system()
+	var name := "Schrottlaeufer_%04d-%02d-%02d_%02d-%02d-%02d.png" % [d.year, d.month, d.day, d.hour, d.minute, d.second]
+	var path := dir.path_join(name)
+	if img.save_png(path) == OK:
+		Sfx.play("beep")
+		toast("📷 Screenshot gespeichert: " + name)
+	else:
+		toast("Screenshot konnte nicht gespeichert werden")
 
 func _unhandled_input(e: InputEvent) -> void:
 	if intro.visible or cutscene.visible or credits.visible:
