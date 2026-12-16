@@ -162,7 +162,10 @@ func _process(_dt: float) -> void:
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
 	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
-	_setp("pouch", "[b]Tasche[/b] %d Wert%s%s" % [raid.value(), " · 🔑" if raid.has_key else "", (" · [b][color=#5ad8ff]◆ Senderteil[/color][/b]" if int(raid.t * 2.0) % 2 == 0 else " · [b][color=#a8ecff]◆ Senderteil[/color][/b]") if raid.carry else ""])
+	var pp := []
+	for k in Data.MAT:
+		pp.append("%s [b]%d[/b]" % [Data.MN[k], raid.pouch[k]])
+	_setp("pouch", "[b]Tasche[/b] %s · [color=#a89f8c]%d Wert[/color]%s%s" % [" · ".join(pp), raid.value(), " · 🔑" if raid.has_key else "", (" · [b][color=#5ad8ff]◆ Senderteil[/color][/b]" if int(raid.t * 2.0) % 2 == 0 else " · [b][color=#a8ecff]◆ Senderteil[/color][/b]") if raid.carry else ""])
 	var S := Data.S
 	var l: int = S.lv[S.ziel]
 	var zp: Control = pills.ziel.get_parent()

@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00041 – Tasche im Raid aufgeschlüsselt
+- Die Tasche oben links zeigt jetzt einzeln, was du im Raid gesammelt hast: Schrott, Elektronik und Glutkern, dahinter in Grau der Gesamtwert wie bisher
+- Gilt für jeden Spieler selbst, auch für Gäste im Koop
+- Koop: Gäste mit 1.00038, 1.00039 und 1.00040 können weiter mitspielen (bei ihnen bleibt die alte Anzeige)
+
 ## 1.00040 – MG der Ernter verstummt nach dem Abschuss
 - Wurde ein Ernter mit Maschinengewehr (Wächter oder Koloss) mitten in einer Salve zerstört, lief das MG-Geräusch am Wrack endlos weiter. Jetzt bricht es beim Abschuss sofort ab, beim Gastgeber und bei den Gästen
 - Koop: Gäste mit 1.00038 und 1.00039 können weiter mitspielen (bei ihnen selbst bleibt der alte Fehler, bis sie die neue exe haben)
