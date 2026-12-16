@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00046** · ein Spiel von **Nebelwand**
+Version **1.00047** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -145,6 +145,16 @@ Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen 
 - Eigene Schüsse: Treffer wird sofort beim Abdrücken entschieden (`_trace_shot` in `raid.gd`), die Kugel ist danach nur Leuchtspur (`tr`). Der Gast meldet Treffer mit `co.hit`.
 - Neue Angriffe oder Gegenstände im Raid brauchen eine Meldung an die Gäste (`co.ev(...)`, Liste `SHAPE` in `raid_coop.gd`).
 - Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
+
+## Schwierigkeit
+
+Normal, Schwer, Albtraum (`STUFEN` in `data.gd`, gespeichert als `S.stufe`). Gewählt im Raid-Reiter, im Koop vom Gastgeber (`Net.stufe`, geht mit `_lobby` und im Raid-Start `cfg.stufe` an alle; `Data.raid_stufe` wie `raid_rank`).
+
+- `_stufe_map` in `raid.gd`: Kantenlänge × `w`, Häuser, Autos, Waggons und Kisten mit der Fläche (`sa`), Ernter und andere Läufer × `en`, Beute × `loot`. Bewuchs, Felsen, Fässer über `_af()`.
+- Leben der Ernter × `hp` (in `mk`), Schaden × `dmg` und Angriffslust × `ag` (in `dmg_mul`/`aggr`, zum Rang dazu).
+- Das Gelände wächst mit (Regionen zu 4096).
+- Wände stehen in einem Raster (`_wq`, Zelle 128): Kollision, Sichtlinien und Schüsse prüfen nur die Wände in der Nähe. Neue Wandabfragen bitte über `_wq` statt `for w in walls`.
+- Tests: `tests/stufen.tscn` (Größen und gleiche Karte je Grafikstufe), `tests/stufen_perf.tscn` (Rechenzeit), `tests/stufe_solo.tscn` (Runde bis zur Extraktion, STUFE/MAP), `tests/stufe_menu.tscn` (Menüs auf einer Seite), `tests/koop_bot.tscn` mit STUFE beim Gastgeber.
 
 ## Grafikschnittstelle
 

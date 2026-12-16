@@ -302,14 +302,14 @@ func refresh(keep_focus := true) -> void:
 	_tip_for = null
 	startbar.visible = cur_tab == "raid"
 	S.map = Data.cur_map()
-	startbar.text = "RAID STARTEN  ·  " + Data.MAPS[S.map].n
+	startbar.text = "RAID STARTEN  ·  " + Data.MAPS[S.map].n + _stufe_txt(Data.stufe())
 	startbar.disabled = false
 	if Net.active:
 		startbar.visible = cur_tab == "raid" or cur_tab == "koop"
 		if Net.in_round:
 			startbar.text = "RAID DER GRUPPE LÄUFT NOCH …"
 		elif Net.is_host:
-			startbar.text = "KOOP-RAID STARTEN  ·  %s  ·  %d Spieler" % [Data.MAPS[Net.map].n, Net.peers.size()]
+			startbar.text = "KOOP-RAID STARTEN  ·  %s%s  ·  %d Spieler" % [Data.MAPS[Net.map].n, _stufe_txt(Net.stufe), Net.peers.size()]
 		else:
 			startbar.text = "WARTE AUF DEN GASTGEBER …"
 		startbar.disabled = Net.in_round or not Net.is_host
@@ -457,9 +457,26 @@ func _koop_lobby() -> void:
 		nx.disabled = Net.map >= Data.cur_map()
 		hb2.add_child(nx)
 	b.add_child(hb2)
+	# Schwierigkeit: wählt der Gastgeber, gilt für alle
+	var hb3 := UI.hbox(8)
+	if Net.is_host and not Net.in_round:
+		var sl := _sbtn("◀", func(): Net.set_stufe(Net.stufe - 1), "", "stL")
+		sl.disabled = Net.stufe <= 0
+		hb3.add_child(sl)
+	var stl := UI.lbl("Schwierigkeit: " + Data.STUFEN[Net.stufe].n, "H3")
+	stl.add_theme_font_size_override("font_size", 17)
+	stl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb3.add_child(stl)
+	if Net.is_host and not Net.in_round:
+		var sr := _sbtn("▶", func(): Net.set_stufe(Net.stufe + 1), "", "stR")
+		sr.disabled = Net.stufe >= Data.STUFEN.size() - 1
+		hb3.add_child(sr)
+	b.add_child(hb3)
+	_para(b, Data.STUFEN[Net.stufe].d)
 	_para(b, "Das Senderteil zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer.")
 	if not Net.is_host:
-		_para(b, "Der Gastgeber wählt das Gebiet und startet den Raid.")
+		_para(b, "Der Gastgeber wählt Gebiet und Schwierigkeit und startet den Raid.")
 		return
 	b.add_child(UI.sep())
 	match Net.upnp_state:
@@ -927,7 +944,9 @@ func _raid_tab() -> void:
 	sp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ph.add_child(sp)
 	sv.add_child(ph)
-	var sg := sv
+	# Teile in zwei Spalten, damit darunter die Schwierigkeit Platz hat
+	var sg := _grid(sv, 2)
+	sg.add_theme_constant_override("v_separation", 4)
 	for i in Data.PARTS.size():
 		var pt: Dictionary = Data.PARTS[i]
 		var st: String
@@ -940,10 +959,46 @@ func _raid_tab() -> void:
 		var ic := UI.lbl("◆" if Data.part_done(i) else "◇", "Big")
 		ic.add_theme_font_size_override("font_size", 14)
 		ic.add_theme_color_override("font_color", Data.C_OK if Data.part_done(i) else (Data.C_S3 if i == cur else Data.C_MUTE))
-		_small_row(_row(sg, pt.n, ic, st, [], pt.d))
+		var pr := _row(sg, pt.n, ic, st, [], pt.d)
+		pr.custom_minimum_size.x = 0
+		_small_row(pr)
+	_stufe_card(cs[1])
 	var rl := UI.rich("[color=#a89f8c]Rang [/color][b][color=#e8a33a]%d[/color][/b]%s" % [rk, ("[color=#a89f8c] · Maschinen +%d %% Schaden, angriffslustiger[/color]" % (rk * 10)) if rk > 0 else "[color=#a89f8c] · gewinne, um aufzusteigen[/color]"], 11)
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ph.add_child(rl)
+
+## Schwierigkeit für den nächsten Raid (Normal, Schwer, Albtraum)
+func _stufe_card(parent: Control) -> void:
+	var v := UI.card(parent, "Schwierigkeit", "CardS")
+	v.add_theme_constant_override("separation", 6)
+	v.get_parent().tooltip_text = "Gilt für den nächsten Raid und kommt zum Rang dazu. Größere Karte, mehr und stärkere Maschinen, dafür mehr Beute. Im Koop wählt der Gastgeber für alle."
+	var hb := UI.hbox(8)
+	var cur := Data.stufe()
+	for i in Data.STUFEN.size():
+		var b := UI.btn(Data.STUFEN[i].n, _pick_stufe.bind(i), "Ziel" if i == cur else "", "stufe%d" % i)
+		b.custom_minimum_size = Vector2(0, 34)
+		b.add_theme_font_size_override("font_size", 14)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if i == cur:
+			b.text += " ✓"
+		b.disabled = Net.active and not Net.is_host
+		hb.add_child(b)
+	v.add_child(hb)
+	var d := UI.rich(_mute(Data.STUFEN[cur].d), 11)
+	v.add_child(d)
+
+func _pick_stufe(i: int) -> void:
+	if Net.active and not Net.is_host:
+		return
+	Data.S.stufe = i
+	Data.save()
+	if Net.active and Net.is_host:
+		Net.set_stufe(i)
+	refresh()
+
+## Zusatz für die Startleiste, nur wenn nicht „Normal“
+func _stufe_txt(i: int) -> String:
+	return "" if i <= 0 else "  ·  " + String(Data.STUFEN[i].n).to_upper()
 
 func _pick_map(i: int) -> void:
 	if Data.map_open(i):

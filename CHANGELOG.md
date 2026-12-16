@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 1.00047 – Schwierigkeit: Normal, Schwer, Albtraum
+- Neue Auswahl „Schwierigkeit“ im Raid-Reiter (rechts unten). Sie gilt für den nächsten Raid und kommt zum Rang dazu
+- Normal: wie bisher
+- Schwer: Karte etwa doppelt so groß, mit mehr Häusern, Autos und Kisten. Mehr Maschinen und andere Läufer. Die Maschinen halten 30 % mehr aus, treffen 30 % härter und sind angriffslustiger. Jede Kiste gibt 30 % mehr Beute
+- Albtraum: Karte etwa dreimal so groß, noch mehr Maschinen. Sie halten 60 % mehr aus und treffen 60 % härter. 60 % mehr Beute
+- Das Senderteil liegt weiter in der Kartenmitte, die Ausgänge in den Ecken. Der Weg wird also länger
+- Koop: Der Gastgeber wählt die Schwierigkeit in der Gruppe (Reiter „Koop“, unter dem Gebiet). Sie gilt für alle, die Karte ist bei allen gleich
+- Koop: Alle brauchen 1.00047. Ältere Versionen können nicht mehr mitspielen, weil sich die Karte geändert hat
+- Schneller: Das Spiel prüft Wände und Hindernisse nur noch in der Nähe. Die Spiellogik braucht dadurch auch bei Normal deutlich weniger Rechenzeit
+- Bahnhof Tiefstadt-Nord: Die Gleise liegen jetzt dort, wo auch die Waggons stehen
+
 ## 1.00046 – Ziel in der Tasche richtig
 - Unten links steht hinter dem Schrägstrich jetzt der volle Bedarf des Ziels, das du in der Werkstatt gewählt hast (zum Beispiel Waffenmodifikation: 52 Schrott, 23 Elektronik, 12 Glutkern). Vorne steht weiter, was du in diesem Raid gefunden hast
 - Türkis heißt: zusammen mit deinem Lager hast du genug davon

@@ -11,7 +11,8 @@ const PORT := 24571
 const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
 ## 1.00038: gleiche Karte und Nachrichten, kennt nur keine Outfits (Gast erscheint im Standard-Outfit)
-const COMPAT := ["1.00038", "1.00039", "1.00040", "1.00041", "1.00042", "1.00043", "1.00044", "1.00045"]
+## 1.00047: Schwierigkeit ändert die Karte, ältere Versionen passen nicht mehr dazu
+const COMPAT := []
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -23,6 +24,7 @@ var me := 1
 ## {id: {name, slot, lvl, cur}} – auch der eigene Eintrag
 var peers := {}
 var map := 0              ## Gebiet, das der Gastgeber gewählt hat
+var stufe := 0            ## Schwierigkeit, die der Gastgeber gewählt hat (Data.STUFEN)
 var in_round := false
 var ext_ip := ""          ## öffentliche Adresse laut Router
 var upnp_state := ""      ## "", "such", "ok" (offen), "unklar", "zu" (Adresse unbekannt), "privat"
@@ -210,6 +212,7 @@ func host() -> bool:
 	is_host = true
 	me = 1
 	map = Data.cur_map()
+	stufe = Data.stufe()
 	peers = {1: _info(0)}
 	klog("Gruppe eröffnet")
 	last_err = ""
@@ -442,17 +445,26 @@ func _reject(why: String) -> void:
 	_fail(why)
 
 func _send_lobby() -> void:
-	_lobby.rpc(peers, map, in_round)
+	_lobby.rpc(peers, map, in_round, stufe)
 	changed.emit()
 
 @rpc("authority", "reliable")
-func _lobby(pp: Dictionary, m: int, ir: bool) -> void:
+func _lobby(pp: Dictionary, m: int, ir: bool, st := 0) -> void:
 	peers = pp
 	map = clampi(m, 0, Data.MAPS.size() - 1)
+	stufe = clampi(st, 0, Data.STUFEN.size() - 1)
 	in_round = ir
 	joining = false
 	active = true
 	changed.emit()
+
+## Gastgeber wählt die Schwierigkeit; sie gilt auch als eigene Wahl im Raid-Reiter
+func set_stufe(st: int) -> void:
+	if is_host and not in_round:
+		stufe = clampi(st, 0, Data.STUFEN.size() - 1)
+		Data.S.stufe = stufe
+		Data.save()
+		_send_lobby()
 
 func set_map(m: int) -> void:
 	if is_host and not in_round and Data.map_open(m):
@@ -503,7 +515,7 @@ func start_round() -> void:
 	var ids := peers.keys()
 	ids.sort()
 	_send_lobby()
-	var cfg := {"map": map, "seed": randi(), "rank": Data.rank(), "ids": ids}
+	var cfg := {"map": map, "seed": randi(), "rank": Data.rank(), "stufe": stufe, "ids": ids}
 	_start.rpc(cfg)
 	round_start.emit(cfg)
 

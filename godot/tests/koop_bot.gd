@@ -23,12 +23,14 @@ func until(c: Callable, s: float, what: String) -> bool:
 
 func _ready() -> void:
 	Data.S = Data.default_state()
-	Data.S.q = ["hoch", "niedrig", "mittel", "ultra"][nr]
+	Data.S.q = "niedrig" if OS.get_environment("LOWQ") != "" else ["hoch", "niedrig", "mittel", "ultra"][nr]
 	Data.S.pname = ["Gregor", "Alex", "Sam", "Kim"][nr]
 	Data.S.load = ["ar", null]
 	Data.S.own = ["rf", "ar"]
 	Data.S.ausr = 5
 	Data.S.fpsc = 60
+	# Schwierigkeit: nur der Gastgeber wählt (STUFE), Gäste haben absichtlich eine andere eigene Wahl
+	Data.S.stufe = int(OS.get_environment("STUFE")) if role == "host" and OS.get_environment("STUFE") != "" else 0
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	run.call_deferred()
@@ -64,7 +66,7 @@ func run() -> void:
 		say("Lobby: %s" % [Net.peers.values().map(func(q): return "%s/%d" % [q.name, q.slot])])
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): return
 	r = main.raid
-	say("los: Karte %d, Prüfsumme gleich=%s, Spieler %d, Ernter %d mit Leben %d" % [r.map_i, not r.co.map_bad, r.co.all_p.size(), r.en.size(), r.en[0].hp])
+	say("los: Karte %d, Stufe %s, W %d, Prüfsumme gleich=%s, Spieler %d, Ernter %d mit Leben %d, Schaden× %.2f" % [r.map_i, Data.mach_stufe().n, int(r.W), not r.co.map_bad, r.co.all_p.size(), r.en.size(), r.en[0].hp, Data.dmg_mul()])
 	await wait(1.0)
 	# 1. Bewegung: alle laufen, Positionen vergleichen
 	Input.action_press("fwd")

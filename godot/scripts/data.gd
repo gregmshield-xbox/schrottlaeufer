@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00046"
+const VERSION := "1.00047"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -25,7 +25,7 @@ const AUSR := [
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
 const SAVE_VER := 3
-const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q", "pname"]
+const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q", "pname", "stufe"]
 
 func ausr() -> Dictionary:
 	return AUSR[clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)]
@@ -246,13 +246,32 @@ var raid_rank := -1
 func mach_rank() -> int:
 	return raid_rank if raid_rank >= 0 else rank()
 
-## Schaden der Maschinen: +10 % je Rang
+## Schwierigkeit: wählt der Gastgeber vor dem Raid. w = Kantenlänge der Karte (Fläche w²),
+## en = Anzahl der Maschinen und anderen Läufer, hp/dmg = Leben und Schaden der Maschinen,
+## loot = Beute je Kiste, ag = Angriffslust. Kommt zum Rang dazu.
+const STUFEN := [
+	{"n": "Normal", "d": "Wie bisher.", "w": 1.0, "en": 1.0, "hp": 1.0, "dmg": 1.0, "loot": 1.0, "ag": 1.0},
+	{"n": "Schwer", "d": "Karte doppelt so groß, mehr Maschinen. Sie halten 30 % mehr aus und treffen 30 % härter. 30 % mehr Beute.", "w": 1.4, "en": 1.6, "hp": 1.3, "dmg": 1.3, "loot": 1.3, "ag": 1.15},
+	{"n": "Albtraum", "d": "Karte dreimal so groß, viele Maschinen. Sie halten 60 % mehr aus und treffen 60 % härter. 60 % mehr Beute.", "w": 1.75, "en": 2.2, "hp": 1.6, "dmg": 1.6, "loot": 1.6, "ag": 1.3},
+]
+
+## eigene Wahl (Menü)
+func stufe() -> int:
+	return clampi(int(S.get("stufe", 0)), 0, STUFEN.size() - 1)
+
+## Koop: im Raid gilt die Stufe des Gastgebers (-1 = eigene)
+var raid_stufe := -1
+
+func mach_stufe() -> Dictionary:
+	return STUFEN[clampi(raid_stufe if raid_stufe >= 0 else stufe(), 0, STUFEN.size() - 1)]
+
+## Schaden der Maschinen: +10 % je Rang, mal Schwierigkeit
 func dmg_mul() -> float:
-	return 1.0 + 0.1 * mach_rank()
+	return (1.0 + 0.1 * mach_rank()) * float(mach_stufe().dmg)
 
 ## Angriffslust der Maschinen: schneller misstrauisch, länger auf der Jagd, schnelleres Feuer
 func aggr() -> float:
-	return 1.0 + 0.15 * mach_rank()
+	return (1.0 + 0.15 * mach_rank()) * float(mach_stufe().ag)
 
 ## Sieg: neuer Durchgang mit höherem Rang. Fortschritt zurück, Einstellungen, Protokoll,
 ## Medaillen und Outfit bleiben.
@@ -376,7 +395,7 @@ func pay(c: Dictionary) -> void:
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
 		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
-		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": ""}
+		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": "", "stufe": 0}
 
 func load_state() -> void:
 	var d := default_state()

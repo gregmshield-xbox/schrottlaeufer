@@ -32,6 +32,8 @@ class Wall:
 	var soft := false
 	## Geschossdecke: hält Sicht und Kugeln auf, schiebt aber niemanden zur Seite
 	var flr := false
+	## Abfragemarke für das Wandraster (jede Wand nur einmal je Abfrage)
+	var qs := 0
 
 class Crate:
 	var x := 0.0
@@ -293,6 +295,8 @@ class Player:
 
 # ---------- Zustand ----------
 var M: Dictionary
+var sa := 1.0    ## Fläche der Karte im Verhältnis zu „Normal“
+var af0 := 1.0   ## Fläche bei „Normal“ im Verhältnis zu 2200²
 var p := Player.new()
 ## Koop: Helfer mit Mitspielern und Abgleich (null = Einzelspieler)
 var co: Node = null
@@ -545,6 +549,7 @@ func _ready() -> void:
 	map_i = int(cfg.get("map", Data.S.map))
 	map_seed = int(cfg.get("seed", randi()))
 	Data.raid_rank = int(cfg.get("rank", -1))
+	Data.raid_stufe = int(cfg.get("stufe", -1))
 	if cfg.has("ids"):
 		co = preload("res://scripts/raid_coop.gd").new()
 		co.R = self
@@ -553,8 +558,9 @@ func _ready() -> void:
 		add_child(co)
 	else:
 		Net.klog("Solo-Raid lädt: Gebiet %d, Startwert %d" % [map_i, map_seed])
-	M = Data.MAPS[map_i]
+	M = _stufe_map(Data.MAPS[map_i], Data.mach_stufe())
 	W = float(M.get("W", 2200.0))
+	Net.klog("Schwierigkeit: %s, Kantenlänge %d" % [Data.mach_stufe().n, int(W)])
 	RAILS = [0.19 * W, 0.345 * W, 0.655 * W, 0.81 * W]
 	gen.x = W / 2
 	gen.y = W / 2
@@ -610,6 +616,29 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Data.raid_rank = -1
+	Data.raid_stufe = -1
+
+## Gebiet für die gewählte Schwierigkeit: größere Karte, dazu mit der Fläche mehr Häuser,
+## Autos und Kisten; Maschinen nach ST.en, Beute nach ST.loot. Bewuchs und Felsen: sa in _build3d.
+func _stufe_map(base: Dictionary, ST: Dictionary) -> Dictionary:
+	var m := base.duplicate(true)
+	var w: float = ST.w
+	sa = w * w
+	af0 = pow(float(base.get("W", 2200.0)) / 2200.0, 2.0)
+	m.W = float(base.get("W", 2200.0)) * w
+	m.b.n = roundi(base.b.n * sa)
+	for k in ["cars", "wagons", "crates", "rare"]:
+		if base.has(k):
+			m[k] = roundi(base[k] * sa)
+	for k in ["dr", "wk", "tu"]:
+		if base.has(k):
+			m[k] = roundi(base[k] * ST.en)
+	m.loot = base.loot * ST.loot
+	return m
+
+## Anzahl für Bewuchs, Felsen, Fässer: wie bisher nach Fläche (gedeckelt), mal Schwierigkeitsfläche
+func _af(cap: float) -> float:
+	return minf(af0, cap) * sa
 
 func _setup() -> void:
 	var S := Data.S
@@ -676,7 +705,7 @@ func _setup() -> void:
 			cw.x = W / 2 + c.x - 7; cw.y = RAILS[1] + c.y - 7; cw.w = 14; cw.h = 14; cw.hgt = 230
 			walls.append(cw)
 	var nb := 0
-	for i in 2500:
+	for i in int(2500 * sa):
 		if nb >= B.n:
 			break
 		var w := Wall.new()
@@ -1403,7 +1432,7 @@ func mk(q: Vector2, ty: String) -> Ent:
 	elif ty == "w" or ty == "b":
 		e.wv = "mg"
 		e.rk_t = rnd(2.0, 4.0)
-	e.hp *= hp_k   # Koop: mehr Leben je Mitspieler
+	e.hp *= hp_k * float(Data.mach_stufe().hp)   # Koop: mehr Leben je Mitspieler; Schwierigkeit
 	e.mx = e.hp
 	_eid += 1
 	e.id = _eid
@@ -1414,7 +1443,7 @@ static func top_h(e) -> float:
 	return {"w": 40.0, "t": 34.0, "b": 78.0}.get(e.t, 30.0)
 
 func _spawn_humans(sp: Vector2) -> void:
-	var n: int = [3, 4, 4, 5, 5, 6][map_i]
+	var n: int = roundi([3, 4, 4, 5, 5, 6][map_i] * float(Data.mach_stufe().en))
 	var names := Data.NAMES.duplicate()
 	names.shuffle()
 	for i in n:
@@ -1435,8 +1464,54 @@ func _spawn_humans(sp: Vector2) -> void:
 		hu.append(h)
 
 # ---------- Kollision ----------
-func in_wall(x: float, y: float, r: float) -> bool:
+## Wandraster: Wände nach Zellen (WG_C Einheiten), damit Abfragen nur die Wände in der Nähe
+## prüfen. Wird neu aufgebaut, sobald Wände dazukommen. Wichtig auf großen Karten (Schwierigkeit).
+const WG_C := 128.0
+var _wg: Array = []
+var _wg_n := -1
+var _wg_k := 1
+var _wg_stamp := 0
+
+func _wg_build() -> void:
+	_wg_k = int(ceilf(W / WG_C)) + 1
+	_wg = []
+	_wg.resize(_wg_k * _wg_k)
+	for i in _wg.size():
+		_wg[i] = []
 	for w in walls:
+		var i0 := clampi(int(floorf(w.x / WG_C)), 0, _wg_k - 1)
+		var i1 := clampi(int(floorf((w.x + w.w) / WG_C)), 0, _wg_k - 1)
+		var j0 := clampi(int(floorf(w.y / WG_C)), 0, _wg_k - 1)
+		var j1 := clampi(int(floorf((w.y + w.h) / WG_C)), 0, _wg_k - 1)
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				_wg[j * _wg_k + i].append(w)
+	_wg_n = walls.size()
+
+## Wände, deren Zellen das Rechteck berühren (Obermenge; genaue Prüfung macht der Aufrufer)
+func _wq(x0: float, z0: float, x1: float, z1: float) -> Array:
+	if _wg_n != walls.size():
+		_wg_build()
+	var i0 := clampi(int(floorf(x0 / WG_C)), 0, _wg_k - 1)
+	var i1 := clampi(int(floorf(x1 / WG_C)), 0, _wg_k - 1)
+	var j0 := clampi(int(floorf(z0 / WG_C)), 0, _wg_k - 1)
+	var j1 := clampi(int(floorf(z1 / WG_C)), 0, _wg_k - 1)
+	if (i1 - i0 + 1) * (j1 - j0 + 1) > 120:
+		return walls
+	if i0 == i1 and j0 == j1:
+		return _wg[j0 * _wg_k + i0]
+	_wg_stamp += 1
+	var out := []
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			for w in _wg[j * _wg_k + i]:
+				if w.qs != _wg_stamp:
+					w.qs = _wg_stamp
+					out.append(w)
+	return out
+
+func in_wall(x: float, y: float, r: float) -> bool:
+	for w in _wq(x - r, y - r, x + r, y + r):
 		if w.y0 > 0.0:
 			continue
 		if x > w.x - r and x < w.x + w.w + r and y > w.y - r and y < w.y + w.h + r:
@@ -1451,7 +1526,7 @@ func in_house(x: float, y: float, r := 0.0) -> bool:
 	return false
 
 func blocked(x: float, z: float, h: float, r: float) -> bool:
-	for w in walls:
+	for w in _wq(x - r, z - r, x + r, z + r):
 		if w.soft:
 			continue
 		if x > w.x - r and x < w.x + w.w + r and z > w.y - r and z < w.y + w.h + r and h < w.hgt + r and h > w.y0 - r:
@@ -1469,7 +1544,7 @@ func seg_wall(ax: float, az: float, ah: float, bx: float, bz: float, bh: float) 
 	var maxx := maxf(ax, bx)
 	var minz := minf(az, bz)
 	var maxz := maxf(az, bz)
-	for w in walls:
+	for w in _wq(minx, minz, maxx, maxz):
 		if w.soft or w.x > maxx or w.x + w.w < minx or w.y > maxz or w.y + w.h < minz:
 			continue
 		var tr := Vector2(0.0, 1.0)
@@ -1500,7 +1575,7 @@ static func _slab(tr: Vector2, o: float, d: float, lo: float, hi2: float) -> Vec
 	return Vector2(maxf(tr.x, ta), minf(tr.y, tb))
 
 func push_o(o, r: float, h := -1.0) -> void:
-	for w in walls:
+	for w in _wq(o.x - r, o.y - r, o.x + r, o.y + r):
 		if w.flr:
 			continue
 		if h >= 0 and (h > w.hgt + r + 6 or h + r < w.y0):
@@ -1543,7 +1618,7 @@ func _move_player(mx: float, my: float) -> void:
 	# nur Wände in der Nähe prüfen (spart Rechenzeit bei vielen Hindernissen)
 	var rr := l + PR + 100.0
 	var near: Array = []
-	for w in walls:
+	for w in _wq(p.x - rr, p.y - rr, p.x + rr, p.y + rr):
 		if w.x - rr < p.x and w.x + w.w + rr > p.x and w.y - rr < p.y and w.y + w.h + rr > p.y:
 			near.append(w)
 	for i in n:
@@ -1671,7 +1746,7 @@ func _try_hop(u: Vector2, near = null) -> bool:
 ## im Weg ist (0 = frei). Für das Ausweichen der Drohnen.
 func _obst_top(x: float, y: float, r: float, h: float) -> float:
 	var top := 0.0
-	for w in walls:
+	for w in _wq(x - r, y - r, x + r, y + r):
 		if w.hgt + r < h or w.y0 > h + r:
 			continue
 		if x + r < w.x or x - r > w.x + w.w or y + r < w.y or y - r > w.y + w.h:
@@ -3725,9 +3800,12 @@ func _build_terrain() -> void:
 	n3.seed = randi()
 	n3.noise_type = FastNoiseLite.TYPE_CELLULAR
 	n3.frequency = 0.0016
-	# Gelände deckt -4096 .. 8192 ab (Spielfeld bis 4200 plus Hügelkranz)
-	var N := 384
-	var step := 12288.0 / N
+	# Gelände deckt -4096 .. 8192 ab (Spielfeld bis 4200 plus Hügelkranz);
+	# größere Karten (Schwierigkeit) bekommen weitere Regionen zu je 4096
+	var ext := ceilf((W + 8192.0) / 4096.0) * 4096.0
+	var N := int(ext / 32.0)
+	var step := ext / N
+	var px := int(ext / 8.0)
 	var hs := PackedFloat32Array()
 	hs.resize(N * N)
 	var cols := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
@@ -3755,9 +3833,9 @@ func _build_terrain() -> void:
 			c = c.lerp(crk, clampf(rise * (0.35 + ridge * 0.5) + (0.25 if h > mtn * 0.7 else 0.0), 0, 0.9))
 			cols.set_pixel(i, j, c)
 	var him := Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array())
-	him.resize(1536, 1536, Image.INTERPOLATE_CUBIC)
-	cols.resize(1536, 1536, Image.INTERPOLATE_BILINEAR)
-	var ctl := Image.create_empty(1536, 1536, false, Image.FORMAT_RF)
+	him.resize(px, px, Image.INTERPOLATE_CUBIC)
+	cols.resize(px, px, Image.INTERPOLATE_BILINEAR)
+	var ctl := Image.create_empty(px, px, false, Image.FORMAT_RF)
 	var auto_bits: int = ClassDB.class_call_static("Terrain3DUtil", "enc_auto", true)
 	ctl.fill(Color(ClassDB.class_call_static("Terrain3DUtil", "as_float", auto_bits), 0, 0, 1))
 	terrain = ClassDB.instantiate("Terrain3D")
@@ -4431,7 +4509,7 @@ func _build3d() -> void:
 	if M.get("rails", false):
 		var rm := mat(0x5a5550, 0.4, 0.7)
 		var sl := []
-		for z in [420.0, 760.0, 1440.0, 1780.0]:
+		for z in RAILS:
 			var segs := []
 			for o in [-20.0, 20.0]:
 				var sx := 22.0
@@ -4447,15 +4525,14 @@ func _build3d() -> void:
 	# Pflanzen, Felsen, Fässer – je nach Klima
 	var biome: String = M.get("biome", "temperate")
 	var hiN: float = [0.3, 0.5, 1.6, 2.2][ql]
-	var af := (W * W) / (2200.0 * 2200.0)
 	var pm := _prop_mat()
 	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
 	var grs := [Props.grass(0.3), Props.grass(1.7), Props.grass(4.1)]
-	var ng := int(1500 * hiN * M.veg * minf(af, 2.6))
+	var ng := int(1500 * hiN * M.veg * _af(2.6))
 	_inst_var(grs, gm2, free_spots(ng, 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4) * (1.5 if biome == "jungle" else 1.0), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
 	var bush_cols: Array = {"desert": [0x8a7a4a, 0x7a6a40, 0x9a8a5a], "snow": [0xc8ccc8, 0xb4bab4, 0x9aa49a], "jungle": [0x3a6a2a, 0x2f5a24, 0x467a30, 0x2a4a20]}.get(biome, [0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])
 	_rs(3)
-	var nb := int((90 * M.veg + 30) * minf(af, 2.6) * (0.4 if biome == "desert" else 1.0))
+	var nb := int((90 * M.veg + 30) * _af(2.6) * (0.4 if biome == "desert" else 1.0))
 	var bl := free_spots(nb, 26).map(func(q):
 		var sc := rnd(1.1, 1.9) * (0.7 if biome == "desert" else 1.0)
 		return {"x": q.x, "z": q.z, "y": -1.0, "s": sc, "sy": sc * rnd(0.8, 1.05) * (0.6 if biome == "desert" else 1.0), "ry": rnd(0, 6.28), "c": pick(bush_cols)})
@@ -4466,14 +4543,14 @@ func _build3d() -> void:
 	_inst_var([Props.bush(0.0), Props.bush(2.2), Props.bush(4.4)], pm, bl, true)
 	if biome == "jungle":
 		var gm3 := toon(Color.WHITE, 0.3, 0.0, true)
-		_inst_var([Props.fern(0.0), Props.fern(1.3)], gm3, free_spots(int(700 * hiN * minf(af, 2.6)), 10).map(func(q): return {"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.9, 1.8), "ry": rnd(0, 6.28), "c": pick([0xffffff, 0xd8e8c8, 0xc0d8b0])}), false)
+		_inst_var([Props.fern(0.0), Props.fern(1.3)], gm3, free_spots(int(700 * hiN * _af(2.6)), 10).map(func(q): return {"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.9, 1.8), "ry": rnd(0, 6.28), "c": pick([0xffffff, 0xd8e8c8, 0xc0d8b0])}), false)
 	_rs(4)
-	_trees(free_spots(int(M.trees * minf(af, 2.0)), 48), true)
+	_trees(free_spots(int(M.trees * _af(2.0)), 48), true)
 	_rs(5)
 	var rocks := [Props.rock(1.0), Props.rock(7.3), Props.rock(13.9)]
 	var rock_cols: Array = {"desert": [0xb89a72, 0xa88a62, 0xc8aa80, 0x9a7e5c], "snow": [0x8a8e96, 0x9aa0a8, 0xe0e4ea], "jungle": [0x5a6450, 0x6a7060, 0x4a5444]}.get(biome, [0x8a8578, 0x9b9484, 0x777168, 0x86806f])
 	var rl := []
-	for q in free_spots(int(M.rocks * minf(af, 2.0)), 14):
+	for q in free_spots(int(M.rocks * _af(2.0)), 14):
 		var s := rnd(0.5, 1.8)
 		rl.append({"x": q.x, "z": q.z, "y": -s * 2.5, "s": s, "sy": s * rnd(0.6, 1.0), "ry": rnd(0, 6.28), "rx": rnd(-0.2, 0.2), "c": pick(rock_cols)})
 		for k in ri(0, 3):
@@ -4489,7 +4566,7 @@ func _build3d() -> void:
 	_rs(6)
 	if biome == "desert" or biome == "snow":
 		var hh := []
-		for q in free_spots(int(18 * minf(af, 2.0)), 30):
+		for q in free_spots(int(18 * _af(2.0)), 30):
 			for k in ri(1, 4):
 				hh.append({"x": q.x + k * rnd(40, 60), "z": q.z + rnd(-10, 10), "y": -2.0, "ry": rnd(0, 6.28), "c": 0xffffff})
 		inst(Props.hedgehog(), pm, hh, true)
@@ -4502,7 +4579,7 @@ func _build3d() -> void:
 	var stand := []
 	var lie := []
 	var bcol := [0x7a3a24, 0x3d5a66, 0x5a5a38, 0x8a6a2a, 0x4a4a46, 0x6a2e22]
-	for q in free_spots(int(M.barrels * minf((W * W) / (2200.0 * 2200.0), 2.0)), 12):
+	for q in free_spots(int(M.barrels * _af(2.0)), 12):
 		var col: int = pick(bcol)
 		var n := ri(1, 3)
 		for k in n:
