@@ -38,9 +38,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
+	kbd = preload("res://scripts/vkbd.gd").new()
+	add_child(kbd)
 	refresh()
 	Net.changed.connect(func():
-		if is_inside_tree() and not (code_in and is_instance_valid(code_in) and code_in.has_focus() and not Net.active):
+		if is_inside_tree() and not (kbd and kbd.visible) and not (code_in and is_instance_valid(code_in) and code_in.has_focus() and not Net.active):
 			refresh())
 
 func _draw() -> void:
@@ -320,9 +322,23 @@ func refresh(keep_focus := true) -> void:
 var name_in: LineEdit
 var code_in: LineEdit
 var _code_txt := ""
+var kbd   ## Bildschirmtastatur (scripts/vkbd.gd)
 
-func _edit(parent: Control, text: String, ph: String, maxl: int) -> LineEdit:
+func _edit(parent: Control, text: String, ph: String, maxl: int, caps := false, done := Callable()) -> LineEdit:
 	var e := LineEdit.new()
+	# Controller (A) oder Antippen auf dem Steam Deck: eigene Bildschirmtastatur.
+	# Das Feld kann beim Tippen neu gebaut werden, darum nur über done/refresh zurückschreiben.
+	e.gui_input.connect(func(ev: InputEvent):
+		var tap: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
+		var pad: bool = ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_A
+		if pad or (tap and kbd.on_deck()):
+			e.accept_event()
+			var code := e == code_in
+			kbd.open(e.text, maxl, caps, func(t: String):
+				if done.is_valid():
+					done.call(t)
+				refresh()
+				_focus_field.call_deferred(code)))
 	e.text = text
 	e.placeholder_text = ph
 	e.max_length = maxl
@@ -333,6 +349,11 @@ func _edit(parent: Control, text: String, ph: String, maxl: int) -> LineEdit:
 	e.add_theme_stylebox_override("focus", UI.box(Color("#0f0d0b"), Data.C_ACC, 1, 4, 8))
 	parent.add_child(e)
 	return e
+
+func _focus_field(code: bool) -> void:
+	var f: LineEdit = code_in if code else name_in
+	if f and is_instance_valid(f) and f.is_inside_tree():
+		f.grab_focus()
 
 func _save_name(t: String) -> void:
 	Data.S.pname = Net.clean_name(t)
@@ -356,7 +377,7 @@ func _koop_tab() -> void:
 func _koop_start() -> void:
 	var c := _cols(3)
 	var a := _card(c[0], "Dein Name")
-	name_in = _edit(a, Net.my_name() if str(Data.S.get("pname", "")) != "" else "", "Spieler", 14)
+	name_in = _edit(a, Net.my_name() if str(Data.S.get("pname", "")) != "" else "", "Spieler", 14, false, func(t: String): _save_name(t))
 	name_in.text_changed.connect(func(t): Data.S.pname = Net.clean_name(t))
 	name_in.focus_exited.connect(func(): Data.save())
 	_para(a, "So sehen dich deine Mitspieler.")
@@ -370,7 +391,7 @@ func _koop_start() -> void:
 	_para(b, "Beim ersten Mal fragt Windows, ob das Spiel ins Netzwerk darf. Bitte zulassen.")
 	var d := _card(c[2], "Beitreten")
 	_para(d, "Gib den Code ein, den du bekommen hast.")
-	code_in = _edit(d, _code_txt, "ABCDE-FGHJK", 24)
+	code_in = _edit(d, _code_txt, "ABCDE-FGHJK", 24, true, func(t: String): _code_txt = t)
 	code_in.text_changed.connect(func(t): _code_txt = t)
 	code_in.text_submitted.connect(func(_t): _do_join())
 	var j := UI.btn("VERBINDE …" if Net.joining else "BEITRETEN", _do_join, "Pri", "joinBtn")

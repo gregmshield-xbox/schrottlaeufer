@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00048 – Bildschirmtastatur für Controller und Steam Deck
+- Im Reiter „Koop“ öffnet A im Feld „Dein Name“ oder im Code-Feld eine Tastatur auf dem Bildschirm. Auf dem Steam Deck geht sie auch beim Antippen des Felds auf
+- Steuerkreuz oder Stick wählen, A tippt, B löscht, Y macht ein Leerzeichen, Start (oder „Fertig“) übernimmt den Text
+- Beim Code gibt es nur Großbuchstaben, beim Namen kann man mit ⇧ auf klein umschalten
+- Eine echte Tastatur oder die Steam-Tastatur (STEAM + X) tippt ebenfalls hinein
+- Koop: Im Raid hat sich nichts geändert. Ein Gastgeber mit 1.00048 nimmt auch Gäste mit 1.00047 auf (umgekehrt nicht)
+
 ## 1.00047 – Schwierigkeit: Normal, Schwer, Albtraum
 - Neue Auswahl „Schwierigkeit“ im Raid-Reiter (rechts unten). Sie gilt für den nächsten Raid und kommt zum Rang dazu
 - Normal: wie bisher

@@ -12,7 +12,8 @@ const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
 ## 1.00038: gleiche Karte und Nachrichten, kennt nur keine Outfits (Gast erscheint im Standard-Outfit)
 ## 1.00047: Schwierigkeit ändert die Karte, ältere Versionen passen nicht mehr dazu
-const COMPAT := []
+## 1.00048: nur Bildschirmtastatur im Menü, Raid unverändert
+const COMPAT := ["1.00047"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]

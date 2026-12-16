@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00047** · ein Spiel von **Nebelwand**
+Version **1.00048** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -52,6 +52,7 @@ Alles aus der Web-Fassung 0.90006:
 - Ausgänge A, B (Zeitsperre), C (Strom vom Generator) und Notluke
 - Treffer-Richtung, Schützen-Markierung, Treffermarker, Minikarte
 - Steuerung mit Controller und Tastatur/Maus, Vibration
+- Bildschirmtastatur für Name und Koop-Code (`scripts/vkbd.gd`): A im Textfeld, auf dem Steam Deck (Umgebungsvariable `SteamDeck=1`) auch Antippen. Steuerkreuz/Stick + A, B löscht, Y Leerzeichen, Start fertig. Test `tests/tastatur.tscn`
 - Spielstand wird automatisch gespeichert
 
 Neu in Godot:
