@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00043 – Aufgeräumte Anzeige im Raid
+- Die Steuerungsleiste oben (bei Controller) ist deutlich kleiner und dezenter
+- Die Waffe mit Munition steht jetzt in derselben Zeile wie Stufe und Heilung
+- Das Ziel der Werkbank steht jetzt hinten in der Tasche-Zeile. Oben links sind es damit drei Zeilen statt fünf
+- Gilt für jeden Spieler selbst, auch für Gäste im Koop
+- Koop: Gäste mit 1.00038 bis 1.00042 können weiter mitspielen (bei ihnen bleibt die alte Anzeige)
+
 ## 1.00042 – Neuer Klang fürs Präzisionsgewehr
 - Das Präzisionsgewehr „Falke“ klingt jetzt wie Gregs Aufnahme `sniper.mp3`: ein harter Knall mit langem, echtem Nachhall (knapp 3 Sekunden). Das Nachladen danach klingt wie bisher
 - Gäste im Koop hören den neuen Schuss auch, wenn ein Mitspieler mit dem Falken schießt

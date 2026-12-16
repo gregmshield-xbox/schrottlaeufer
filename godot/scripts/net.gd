@@ -11,7 +11,7 @@ const PORT := 24571
 const MAX_PL := 4
 ## Ältere Versionen, die mit dieser zusammen spielen können (gleiche Karte, gleiche Nachrichten)
 ## 1.00038: gleiche Karte und Nachrichten, kennt nur keine Outfits (Gast erscheint im Standard-Outfit)
-const COMPAT := ["1.00038", "1.00039", "1.00040", "1.00041"]
+const COMPAT := ["1.00038", "1.00039", "1.00040", "1.00041", "1.00042"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]

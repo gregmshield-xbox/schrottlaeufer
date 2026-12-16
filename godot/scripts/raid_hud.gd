@@ -39,7 +39,7 @@ func _ready() -> void:
 	st_bg = _bar_bg(150, 7)
 	v.add_child(st_bg)
 	st_bar = _bar_fill(st_bg, Color("#f5c51a"))
-	for k in ["heal", "w", "st", "pouch", "ziel"]:
+	for k in ["heal", "st", "pouch"]:
 		var p := PanelContainer.new()
 		p.theme_type_variation = "Pill"
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -82,8 +82,11 @@ func _ready() -> void:
 	pad_hud = PanelContainer.new()
 	pad_hud.theme_type_variation = "Pill"
 	pad_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Steuerungsleiste oben: klein und zurückhaltend
+	pad_hud.add_theme_stylebox_override("panel", UI.box(Color("#0d0c0a99"), Color("#ffffff14"), 1, 7, 1))
 	var pl := UI.lbl("🎮 L3 Sprint · R3 Ducken · A Springen · LT Zielen · RT Feuer · LT+RB Markieren · B Heilen", "")
-	pl.add_theme_font_size_override("font_size", 12)
+	pl.add_theme_font_size_override("font_size", 9)
+	pl.add_theme_color_override("font_color", Color("#efe8dacc"))
 	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad_hud.add_child(pl)
 	add_child(pad_hud)
@@ -155,31 +158,30 @@ func _process(_dt: float) -> void:
 		for k in pills:
 			pills[k].add_theme_font_size_override("normal_font_size", fs)
 			pills[k].add_theme_font_size_override("bold_font_size", fs)
-	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b] · [b][color=#3fd0b8]✚ %d/%d[/color][/b]%s" % [Data.r_lvl(), raid.heals, Data.ausr().med, " · heilt …" if raid.heal_t > 0 else ""])
+	# Stufe, Heilung und Waffe in einer Zeile
 	var ammo_t: String = "[color=#f2c94c]Nachladen …[/color]" if raid.rel_t > 0 else "[b][color=%s]%d[/color][/b]/%d · [color=%s]%d[/color]" % ["#efe8da" if raid.ammo[w.id] else "#ff5a4d", raid.ammo[w.id], w.mag, ("#f5a23a" if w.get("am", "n") == "s" else "#a89f8c") if raid.pool_of(w) > 0 else "#ff5a4d", raid.pool_of(w)]
-	_setp("w", "[b]%s[/b] · %s" % [w.n.split(" ")[0], ammo_t])
+	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b] · [b][color=#3fd0b8]✚ %d/%d[/color][/b]%s  [color=#ffffff40]│[/color]  [b]%s[/b] · %s" % [Data.r_lvl(), raid.heals, Data.ausr().med, " · heilt …" if raid.heal_t > 0 else "", w.n.split(" ")[0], ammo_t])
 	var st: Array = [["Unentdeckt", "#5ad8ff"], ["Verdacht", "#ffc21a"], ["Gejagt", "#ff8a2a"], ["Entdeckt!", "#ff3b2a"]][raid.stl]
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
 	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
+	# Tasche, dahinter das Ziel der Werkbank
 	var pp := []
 	for k in Data.MAT:
 		pp.append("%s [b]%d[/b]" % [Data.MN[k], raid.pouch[k]])
-	_setp("pouch", "[b]Tasche[/b] %s · [color=#a89f8c]%d Wert[/color]%s%s" % [" · ".join(pp), raid.value(), " · 🔑" if raid.has_key else "", (" · [b][color=#5ad8ff]◆ Senderteil[/color][/b]" if int(raid.t * 2.0) % 2 == 0 else " · [b][color=#a8ecff]◆ Senderteil[/color][/b]") if raid.carry else ""])
 	var S := Data.S
 	var l: int = S.lv[S.ziel]
-	var zp: Control = pills.ziel.get_parent()
-	if l >= Data.MAX or small:
-		zp.visible = false
-	else:
-		zp.visible = true
+	var ziel_t := ""
+	if l < Data.MAX and not small:
 		var c := Data.cost(l)
 		var parts := []
 		for k in Data.MAT:
 			if c[k]:
 				var h: int = S.mat[k] + raid.pouch[k]
 				parts.append("[color=%s]%s %d/%d[/color]" % ["#3fd0b8" if h >= c[k] else "#efe8da", Data.MN[k][0], mini_(h, c[k]), c[k]])
-		_setp("ziel", "[b]Ziel[/b] " + " · ".join(parts))
+		if not parts.is_empty():
+			ziel_t = "  [color=#ffffff40]│[/color]  [color=#a89f8c]Ziel[/color] " + " · ".join(parts)
+	_setp("pouch", "[b]Tasche[/b] %s · [color=#a89f8c]%d Wert[/color]%s%s%s" % [" · ".join(pp), raid.value(), " · 🔑" if raid.has_key else "", (" · [b][color=#5ad8ff]◆ Senderteil[/color][/b]" if int(raid.t * 2.0) % 2 == 0 else " · [b][color=#a8ecff]◆ Senderteil[/color][/b]") if raid.carry else "", ziel_t])
 	# Ausgang / Generator
 	var L = raid.at
 	if raid.co and raid.co.wait:
@@ -233,7 +235,7 @@ func _process(_dt: float) -> void:
 		prompt.position = Vector2((vs.x - prompt.size.x) / 2, vs.y - prompt.size.y - 74)
 	pad_hud.visible = Sfx.pad_on and not raid.over and not raid.paused and not small
 	pad_hud.reset_size()
-	pad_hud.position = Vector2((vs.x - pad_hud.size.x) / 2, 10)
+	pad_hud.position = Vector2((vs.x - pad_hud.size.x) / 2, 6)
 	mini.queue_redraw()
 
 func _setp(k: String, txt: String) -> void:

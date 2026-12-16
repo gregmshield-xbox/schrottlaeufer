@@ -79,8 +79,19 @@ func run() -> void:
 		ok = false
 	if opened == 0 or r.value() == 0:
 		ok = false
+	# Waffe steht in der Stufe-Zeile, das Ziel in der Tasche-Zeile (seit 1.00043)
+	var heal: String = r.hud.pills.heal.get_parsed_text()
+	say("Stufe-Zeile: %s" % heal)
+	if heal.find("Stufe") < 0 or heal.find(r.cur_w().n.split(" ")[0]) < 0:
+		ok = false
+	if Data.S.lv[Data.S.ziel] < Data.MAX and txt.find("Ziel") < 0:
+		ok = false
+	if r.hud.pills.has("w") or r.hud.pills.has("ziel"):
+		ok = false
 	var shot := OS.get_environment("SHOT")
 	if shot != "":
+		Sfx.pad_on = true
+		await wait(0.3)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)
 	say("ERGEBNIS %s" % ("OK" if ok else "FEHLER"))
