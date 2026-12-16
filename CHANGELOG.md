@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00042 – Neuer Klang fürs Präzisionsgewehr
+- Das Präzisionsgewehr „Falke“ klingt jetzt wie Gregs Aufnahme `sniper.mp3`: ein harter Knall mit langem, echtem Nachhall (knapp 3 Sekunden). Das Nachladen danach klingt wie bisher
+- Gäste im Koop hören den neuen Schuss auch, wenn ein Mitspieler mit dem Falken schießt
+- Koop: Gäste mit 1.00038 bis 1.00041 können weiter mitspielen (bei ihnen bleibt der alte Klang, bis sie die neue exe haben)
+- Erzeugt mit `tests/make_sniper.py` aus `tests/sniper_vorlage.mp3`
+
 ## 1.00041 – Tasche im Raid aufgeschlüsselt
 - Die Tasche oben links zeigt jetzt einzeln, was du im Raid gesammelt hast: Schrott, Elektronik und Glutkern, dahinter in Grau der Gesamtwert wie bisher
 - Gilt für jeden Spieler selbst, auch für Gäste im Koop
