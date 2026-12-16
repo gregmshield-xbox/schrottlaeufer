@@ -103,6 +103,10 @@ func _ready() -> void:
 		if c and hub.visible and not _overlay_open():
 			hub.focus_first.call_deferred()
 		hub.refresh())
+	# benutzter Controller weg (Akku leer, Kabel ab): Pause, im Koop nur das Menü
+	Sfx.pad_lost.connect(func():
+		if raid and not raid.over and not raid.paused:
+			set_pause(true))
 	get_tree().root.size_changed.connect(_on_resize)
 	Net.notice.connect(toast)
 	Net.round_start.connect(_coop_start)

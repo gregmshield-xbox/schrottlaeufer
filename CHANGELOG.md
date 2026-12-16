@@ -1,5 +1,14 @@
 # Versionsverlauf
 
+## 1.00049 – Controller verbessert
+- Zielhilfe: Ein Klick mit Maus oder Touchpad im Raid schaltet sie nicht mehr dauerhaft ab. Sobald du wieder den Controller benutzt, ist sie da
+- Wird der benutzte Controller im Raid getrennt, geht das Pausenmenü auf. Allein hält das Spiel an, im Koop läuft die Welt weiter
+- Neu unter Mehr → Controller: „Stick-Tempo“ in fünf Stufen und „Blick hoch/runter“ normal oder umgekehrt. Beides wird gespeichert
+- Der Story-Text lässt sich mit jedem Controller blättern, nicht nur mit dem ersten
+- Hinweise im Menü erscheinen auch für die Maus, wenn ein Controller verbunden ist. Es zählt, was du zuletzt benutzt hast
+- Koop: Gilt für Gastgeber und Gäste. Im Raid hat sich sonst nichts geändert. Ein Gastgeber mit 1.00049 nimmt auch Gäste mit 1.00047 und 1.00048 auf (umgekehrt nicht)
+- Neuer Test `tests/controller.tscn`
+
 ## 1.00048 – Bildschirmtastatur für Controller und Steam Deck
 - Im Reiter „Koop“ öffnet A im Feld „Dein Name“ oder im Code-Feld eine Tastatur auf dem Bildschirm. Auf dem Steam Deck geht sie auch beim Antippen des Felds auf
 - Steuerkreuz oder Stick wählen, A tippt, B löscht, Y macht ein Leerzeichen, Start (oder „Fertig“) übernimmt den Text

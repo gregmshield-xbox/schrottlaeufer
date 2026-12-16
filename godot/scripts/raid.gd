@@ -2624,11 +2624,15 @@ func _player_step(dt: float) -> void:
 		look += 2.2 * dt
 	var gp := _pad()
 	if not gp.is_empty():
+		# ruhig gehaltener Stick schickt keine neuen Meldungen, darum hier nachsehen
+		if gp.fire or gp.ads or hyp(gp.lx, gp.ly) > 0.15 or hyp(gp.rx, gp.ry) > 0.05:
+			Sfx.last_pad = true
 		if hyp(gp.lx, gp.ly) > 0.15:
 			ix = gp.lx
 			iy = gp.ly
-		look += gp.rx * 2.8 * dt
-		pit -= gp.ry * 1.9 * dt
+		var ps := Data.pad_speed()
+		look += gp.rx * 2.8 * dt * ps
+		pit -= gp.ry * 1.9 * dt * ps * (-1.0 if Data.S.get("pinv", false) else 1.0)
 		if gp.fire:
 			fire = true
 	var rb_scan: bool = not gp.is_empty() and gp.rb and gp.ads
@@ -2641,7 +2645,8 @@ func _player_step(dt: float) -> void:
 	ads_prev = ads_on
 	ads_t0 = maxf(0.0, ads_t0 - dt)
 	ads += ((1.0 if ads_on else 0.0) - ads) * minf(1.0, dt * 10)
-	var mouse_aim := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	# Zielhilfe nur aus, solange wirklich mit der Maus gezielt wird
+	var mouse_aim := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Sfx.last_pad
 	var AA := Data.aim_assist()
 	if paused:
 		# Koop: das Menü ist offen, die Welt läuft weiter – nur die Eingabe ruht

@@ -13,7 +13,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	main.intro.close()
 	await get_tree().create_timer(0.8).timeout
-	main.close_story()
+	main.cutscene.stop_now()
+	main._cutscene_done()
+	await get_tree().create_timer(0.5).timeout
+	if main.story.visible:
+		main.close_story()
 	for t in main.hub.TABS:
 		main.hub._tab(t, false)
 		for i in 6:
@@ -23,10 +27,12 @@ func _ready() -> void:
 		print("%s: Inhalt %.0f px, sichtbar %.0f px -> %s" % [t, inner, sc.size.y, "PASST" if inner <= sc.size.y + 1 else "SCROLLEN"])
 		if t == "werk":
 			Sfx.pad_on = true
+			Sfx.last_pad = true
 			main.hub.buttons()[2].grab_focus()
 			await get_tree().create_timer(0.7).timeout
 		if out != "":
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out + "tab_" + t + ".png")
 		Sfx.pad_on = false
+		Sfx.last_pad = false
 	get_tree().quit()

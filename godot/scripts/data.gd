@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00048"
+const VERSION := "1.00049"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -25,7 +25,7 @@ const AUSR := [
 
 ## Spielstand-Version: steigt, wenn der Fortschritt einmalig zurückgesetzt werden soll
 const SAVE_VER := 3
-const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "q", "pname", "stufe"]
+const KEEP_ON_RESET := ["fs", "res", "vs", "fpsc", "fpsv", "snd", "mus", "voice", "rb", "af", "ts", "aa", "ps", "pinv", "q", "pname", "stufe"]
 
 func ausr() -> Dictionary:
 	return AUSR[clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)]
@@ -374,6 +374,12 @@ func quality() -> String:
 func qlvl() -> int:
 	return QN.find(quality())
 
+## Tempo des rechten Sticks im Raid
+const PAD_S := {"sehr langsam": 0.6, "langsam": 0.8, "normal": 1.0, "schnell": 1.3, "sehr schnell": 1.6}
+
+func pad_speed() -> float:
+	return PAD_S.get(S.get("ps", "normal"), 1.0)
+
 func aim_assist() -> String:
 	if S.get("aa", "") != "":
 		return S.aa
@@ -395,7 +401,7 @@ func pay(c: Dictionary) -> void:
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
 		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
-		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "voice": true, "mus": true, "q": "", "stufe": 0}
+		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "ps": "normal", "pinv": false, "voice": true, "mus": true, "q": "", "stufe": 0}
 
 func load_state() -> void:
 	var d := default_state()

@@ -168,14 +168,14 @@ func _process(dt: float) -> void:
 	pad_l.text = "🎮 LB/RB wechselt den Bereich" if Sfx.pad_on else ""
 	# Story-Text mit dem rechten Stick blättern
 	if cur_tab == "gesch" and is_instance_valid(story_scroll) and story_scroll.is_visible_in_tree():
-		var ax := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		var ax := Input.get_joy_axis(Sfx.pad_dev, JOY_AXIS_RIGHT_Y) if Sfx.pad_dev >= 0 else 0.0
 		if absf(ax) > 0.2:
 			story_scroll.scroll_vertical += int(ax * 900.0 * dt)
 	_tips(dt)
 	_pv_step(dt)
 
 ## Hinweise (Tooltips) selbst steuern: Maus = Element unter dem Zeiger, Controller = ausgewählter
-## Knopf. Erscheinen nach kurzer Zeit und verschwinden nach 10 Sekunden.
+## Knopf. Es zählt, was zuletzt benutzt wurde. Erscheinen nach kurzer Zeit und verschwinden nach 10 Sekunden.
 const TIP_DELAY := 0.45
 const TIP_SHOW := 10.0
 var _tip_shown := 0.0
@@ -184,7 +184,7 @@ var _tip_key := ""
 func _tips(dt: float) -> void:
 	var src: Control = null
 	if is_visible_in_tree():
-		if Sfx.pad_on:
+		if Sfx.last_pad:
 			src = get_viewport().gui_get_focus_owner()
 		else:
 			src = get_viewport().gui_get_hovered_control()
@@ -228,13 +228,15 @@ func _tips(dt: float) -> void:
 
 const TIP_IDLE := "Zeige mit der Maus auf einen Eintrag, dann erscheint hier ein Hinweis."
 var _tip_now := "-"
+var _tip_pad := false
 
 func _tip_set(t: String) -> void:
-	if t == _tip_now:
+	if t == _tip_now and (t != "" or _tip_pad == Sfx.last_pad):
 		return
 	_tip_now = t
+	_tip_pad = Sfx.last_pad
 	if t == "":
-		tiplbl.text = TIP_IDLE if not Sfx.pad_on else "Wähle einen Eintrag aus, dann erscheint hier ein Hinweis."
+		tiplbl.text = TIP_IDLE if not Sfx.last_pad else "Wähle einen Eintrag aus, dann erscheint hier ein Hinweis."
 		tiplbl.add_theme_color_override("font_color", Color(Data.C_MUTE, 0.7))
 	else:
 		tiplbl.text = t.replace("\n\n", "\n").replace("\n", "  ·  ")
@@ -1429,6 +1431,14 @@ func _opt_tab() -> void:
 	c.get_parent().tooltip_text = "Bei mehreren Controllern wird automatisch der genommen, an dem du gerade drückst."
 	pad_diag = UI.rich(_diag_text(), 11)
 	c.add_child(pad_diag)
+	for it in [
+		["psBtn", "Stick-Tempo: " + str(S.get("ps", "normal")).capitalize(), "Wie schnell du dich im Raid mit dem rechten Stick umsiehst."],
+		["pinvBtn", "Blick hoch/runter: " + ("Umgekehrt" if S.get("pinv", false) else "Normal"), "Normal = Stick nach oben, Blick nach oben. Umgekehrt = Stick nach oben, Blick nach unten. Gilt nur für den Controller."],
+	]:
+		var pb := _sbtn(it[1], _opt.bind(it[0]), "", it[0])
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pb.tooltip_text = it[2]
+		c.add_child(pb)
 	var a := _card(cs[2], "Über das Spiel")
 	a.add_child(UI.lbl("Schrottläufer · Nebelwand", "Note"))
 	var vl := UI.lbl("Version " + Data.VERSION, "Big")
@@ -1527,6 +1537,10 @@ func _opt(id: String) -> void:
 			S.voice = S.voice == false
 			Sfx.hush()
 		"aaBtn": S.aa = {"aus": "normal", "normal": "stark", "stark": "aus"}[Data.aim_assist()]
+		"psBtn":
+			var pl := Data.PAD_S.keys()
+			S.ps = pl[(pl.find(S.get("ps", "normal")) + 1) % pl.size()]
+		"pinvBtn": S.pinv = not S.get("pinv", false)
 		"afBtn": S.af = S.af == false
 		"tsBtn": S.ts = {"langsam": "normal", "normal": "schnell", "schnell": "langsam"}[S.get("ts", "normal")]
 		"rbBtn":

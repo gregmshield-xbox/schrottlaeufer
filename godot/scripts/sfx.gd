@@ -13,6 +13,10 @@ var music_tw: Tween
 var voices: Array = []
 var pad_dev := -1          ## zuletzt benutzter Controller
 var pad_on := false
+## zuletzt benutzt: true = Controller, false = Maus oder Tastatur
+var last_pad := false
+## der gerade benutzte Controller wurde getrennt
+signal pad_lost
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -43,22 +47,37 @@ func _ready() -> void:
 	for d in Input.get_connected_joypads():
 		pad_dev = d
 		pad_on = true
+		last_pad = true
 
 func _on_joy(dev: int, connected: bool) -> void:
+	var lost := false
 	if connected:
 		pad_dev = dev
+		last_pad = true
 	elif dev == pad_dev:
+		lost = last_pad
+		last_pad = false
 		var l := Input.get_connected_joypads()
 		pad_dev = l[0] if l.size() else -1
 	pad_on = Input.get_connected_joypads().size() > 0
+	if lost:
+		pad_lost.emit()
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed:
 		pad_dev = e.device
 		pad_on = true
+		last_pad = true
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.5:
 		pad_dev = e.device
 		pad_on = true
+		last_pad = true
+	elif e is InputEventMouseMotion:
+		# kleines Zittern der Maus zählt nicht
+		if e.relative.length() > 2.0:
+			last_pad = false
+	elif (e is InputEventMouseButton or e is InputEventKey) and e.pressed:
+		last_pad = false
 
 func apply_sound() -> void:
 	AudioServer.set_bus_mute(0, not Data.S.get("snd", true))
