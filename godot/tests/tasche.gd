@@ -82,6 +82,16 @@ func run() -> void:
 		ok = false
 	if not r.hud.kit.visible or r.hud.pills.has("pouch") or r.hud.pills.has("w") or r.hud.pills.has("ziel"):
 		ok = false
+	# Minikarte: was genau vor der Figur liegt, steht auf der Karte über der Mitte (seit 1.00045)
+	for a in [0.0, 1.3, 2.9, -2.0]:
+		r.p.ang = a
+		var ahead: Vector2 = r.hud.mini_pt(r.p.x + cos(a) * 300.0, r.p.y + sin(a) * 300.0)
+		var right: Vector2 = r.hud.mini_pt(r.p.x - sin(a) * 300.0, r.p.y + cos(a) * 300.0)
+		var mc: Vector2 = r.hud.mini.size / 2
+		if not (ahead.y < mc.y - 20 and absf(ahead.x - mc.x) < 1.0 and right.x > mc.x + 20 and absf(right.y - mc.y) < 1.0):
+			say("FEHLER Minikarte bei Blickwinkel %.1f: vorn %s rechts %s Mitte %s" % [a, ahead, right, mc])
+			ok = false
+	r.p.ang = 2.2
 	var shot := OS.get_environment("SHOT")
 	if shot != "":
 		Sfx.pad_on = true

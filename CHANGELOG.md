@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 1.00045 – Runde Minikarte, dreht mit
+- Die Minikarte unten rechts ist jetzt rund und etwas größer
+- Sie dreht sich mit dir: Dein Pfeil in der Mitte zeigt immer nach oben, also dahin, wohin deine Figur im Spiel schaut. Was vor dir liegt, ist auf der Karte oben (Hinweis eines Testers)
+- Ein kleines rotes „N“ am Rand zeigt, wo Norden ist
+- Die Karte zeigt die Umgebung um dich herum. Aufzüge, Notluke, Generator und Senderteil, die weiter weg sind, stehen am Rand in ihrer Richtung
+- Gilt für jeden Spieler selbst, auch für Gäste im Koop
+- Koop: Gäste mit 1.00038 bis 1.00044 können weiter mitspielen (bei ihnen bleibt die alte Karte)
+
 ## 1.00044 – Symbolleiste unten links
 - Tasche, Munition, Verbände und Schlüssel stehen jetzt als kleine Symbole unten links, in zwei Zeilen
 - Tasche: Zahnrad (Schrott), Chip (Elektronik) und Glutkern, jeweils als Bruch „gefunden / Ziel“. Gefunden = in diesem Raid gesammelt, Ziel = was für die nächste Werkbank-Stufe noch fehlt. Türkis heißt: genug

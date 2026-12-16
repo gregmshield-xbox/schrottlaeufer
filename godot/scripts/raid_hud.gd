@@ -7,7 +7,10 @@ var hp_bg: Panel
 var st_bar: ColorRect
 var st_bg: Panel
 var pills := {}
-var mini: Control
+var mini: Control  ## runde Minikarte: Rand, Symbole, eigener Pfeil (oben)
+var mini_clip: Control  ## Kreis-Maske, schneidet die Karte rund
+var mini_map: Control  ## Wände und Boden, gedreht mit der Blickrichtung
+const MINI_R := 650.0  ## Spielwelt-Radius, den die Minikarte zeigt
 var prompt: PanelContainer
 var p_txt: Label
 var p_bar: ColorRect
@@ -53,9 +56,16 @@ func _ready() -> void:
 		p.add_child(r)
 		v.add_child(p)
 		pills[k] = r
+	mini_clip = Control.new()
+	mini_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini_clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	mini_clip.draw.connect(func(): mini_clip.draw_circle(mini_clip.size / 2, mini_clip.size.x / 2, Color("#0d0c0ae6")))
+	add_child(mini_clip)
+	mini_map = Control.new()
+	mini_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini_map.draw.connect(_draw_mini_map)
+	mini_clip.add_child(mini_map)
 	mini = Control.new()
-	mini.custom_minimum_size = Vector2(124, 124)
-	mini.size = Vector2(124, 124)
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini.draw.connect(_draw_mini)
 	add_child(mini)
@@ -147,9 +157,12 @@ func _process(_dt: float) -> void:
 	var small := Data.touch_dev
 	var p = raid.p
 	var w: Dictionary = raid.cur_w()
-	mini.size = Vector2(92, 92) if small else Vector2(124, 124)
-	# Karte unten rechts
-	mini.position = Vector2(vs.x - mini.size.x - 10, vs.y - mini.size.y - 10)
+	mini.size = Vector2(110, 110) if small else Vector2(150, 150)
+	# Karte unten rechts, rund
+	mini.position = Vector2(vs.x - mini.size.x - 14, vs.y - mini.size.y - 14)
+	mini_clip.size = mini.size
+	mini_clip.position = mini.position
+	mini_map.size = mini.size
 	var hpw := 130.0 if small else 180.0
 	hp_bg.custom_minimum_size.x = hpw
 	hp_bar.size = Vector2(hpw * clampf(p.hp / p.mx, 0, 1), 12)
@@ -226,6 +239,8 @@ func _process(_dt: float) -> void:
 	pad_hud.reset_size()
 	pad_hud.position = Vector2((vs.x - pad_hud.size.x) / 2, 6)
 	mini.queue_redraw()
+	mini_map.queue_redraw()
+	mini_clip.queue_redraw()
 
 func _setp(k: String, txt: String) -> void:
 	if pills[k].text != txt:
@@ -497,51 +512,94 @@ func _draw_mates() -> void:
 		if q.down:
 			_ring(s.p + Vector2(0, 26), 14, 0.5 + 0.5 * sin(R.t * 5.0), Data.C_BAD, 3)
 
-func _draw_mini() -> void:
-	var R = raid
+## Minikarte: Spieler in der Mitte, Blickrichtung zeigt immer nach oben (wie die Figur im Spiel).
+## Welt (x, y) -> Karte: um den Spieler verschieben, so drehen, dass p.ang nach oben zeigt, verkleinern.
+func mini_rot() -> float:
+	return -PI / 2 - raid.p.ang
+
+func mini_pt(x: float, y: float, clamp_edge := false) -> Vector2:
 	var sz := mini.size.x
-	var m: float = sz / R.W
-	var c := mini
-	c.draw_style_box(UI.box(Color("#0d0c0acc"), Color(1, 1, 1, 0.19), 1, 12, 0), Rect2(Vector2.ZERO, mini.size))
+	var r := sz / 2
+	var v := (Vector2(x - raid.p.x, y - raid.p.y) * (r / MINI_R)).rotated(mini_rot())
+	if clamp_edge and v.length() > r - 14:
+		v = v.normalized() * (r - 14)
+	return Vector2(r, r) + v
+
+func _draw_mini_map() -> void:
+	var R = raid
+	if R == null:
+		return
+	var c := mini_map
+	var sz := mini.size.x
+	var r := sz / 2
+	var s := r / MINI_R
+	var rot := mini_rot()
+	c.draw_set_transform(Vector2(r, r) - (Vector2(R.p.x, R.p.y) * s).rotated(rot), rot, Vector2(s, s))
+	# Kartenrand
+	c.draw_rect(Rect2(0, 0, R.W, R.W), Color(1, 1, 1, 0.06))
 	for w in R.walls:
 		if w.prop:
 			continue
-		c.draw_rect(Rect2(w.x * m, w.y * m, maxf(1, w.w * m), maxf(1, w.h * m)), Color("#6b5a44") if w.car else Color("#4a443a"))
-	var k := sz / 248.0
+		if absf(w.x + w.w / 2 - R.p.x) > MINI_R + w.w or absf(w.y + w.h / 2 - R.p.y) > MINI_R + w.h:
+			continue
+		c.draw_rect(Rect2(w.x, w.y, maxf(1.0 / s, w.w), maxf(1.0 / s, w.h)), Color("#8a7458") if w.car else Color("#7a7060"))
+	c.draw_set_transform(Vector2.ZERO)
+
+func _draw_mini() -> void:
+	var R = raid
+	var sz := mini.size.x
+	var r := sz / 2
+	var c := mini
+	var cc := Vector2(r, r)
+	var k := sz / 270.0
+	# Rand
+	c.draw_arc(cc, r - 1, 0, TAU, 64, Color(1, 1, 1, 0.22), 2.0, true)
+	# Norden am Rand, dreht sich mit
+	var nd := Vector2(0, -1).rotated(mini_rot())
+	var np := cc + nd * (r - 1)
+	c.draw_circle(np, 8, Color("#0d0c0a"))
+	c.draw_arc(np, 8, 0, TAU, 20, Color(1, 1, 1, 0.3), 1.0, true)
+	var nw := UI.f_chakra.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	c.draw_string(UI.f_chakra, np + Vector2(-nw / 2, 4), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ff5a4d"))
 	for L in R.lifts:
 		var ok: bool = R.avail(L)
 		var col := Data.C_OK if ok else (Data.C_WARN if L.t == "zeit" else Color("#6b655a"))
-		var pp := Vector2(L.x * m, L.y * m)
-		c.draw_circle(pp, 13 * k, col)
-		var fs := int(22 * k)
+		var pp := mini_pt(L.x, L.y, true)
+		c.draw_circle(pp, 15 * k, col)
+		var fs := int(26 * k)
 		var tw := UI.f_chakra.get_string_size(L.n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		c.draw_string(UI.f_chakra, pp + Vector2(-tw / 2, fs * 0.36), L.n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#13120f"))
 	var on: bool = R.strom().on
-	c.draw_rect(Rect2(R.gen.x * m - 6 * k, R.gen.y * m - 6 * k, 12 * k, 12 * k), Data.C_WARN if on else Color("#6b655a"))
+	var gp := mini_pt(R.gen.x, R.gen.y, true)
+	c.draw_rect(Rect2(gp.x - 7 * k, gp.y - 7 * k, 14 * k, 14 * k), Data.C_WARN if on else Color("#6b655a"))
 	# Senderteil: pulsierende Raute
 	if not R.part_gone and R.part_n != null:
-		var q := Vector2(R.part_p.x * m, R.part_p.y * m)
-		var rs := (15.0 + 4.0 * sin(R.t * 5.0)) * k
+		var q := mini_pt(R.part_p.x, R.part_p.y, true)
+		var rs := (17.0 + 4.0 * sin(R.t * 5.0)) * k
 		c.draw_circle(q, rs * 1.5, Color(0.35, 0.85, 1.0, 0.18))
 		c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -rs), q + Vector2(rs * 0.75, 0), q + Vector2(0, rs), q + Vector2(-rs * 0.75, 0)]), Color("#5ad8ff"))
 	var p = R.p
+	var rot := mini_rot()
 	for h in R.hu:
 		if h.hp <= 0:
 			continue
 		if not h.rev and R.dist_p(h) > 450:
 			continue
+		var hp := mini_pt(h.x, h.y)
+		if hp.distance_to(cc) > r - 4:
+			continue
 		var col := (Color("#5fe08a") if h.disp == "freund" else Data.C_BAD) if h.rev else Color("#d8d2c4")
-		c.draw_circle(Vector2(h.x * m, h.y * m), 6 * k, col)
+		c.draw_circle(hp, 7 * k, col)
 	if R.co:
 		for q in R.co.mates:
 			if q.out == 0:
-				var mp := Vector2(q.x * m, q.y * m)
+				var mp := mini_pt(q.x, q.y, true)
 				var qc: Color = R.co.col(q.slot)
-				c.draw_line(mp, mp + Vector2(cos(q.ang), sin(q.ang)) * 20 * k, qc, 4 * k)
-				c.draw_circle(mp, (10 if q.down and int(R.t * 4.0) % 2 == 0 else 7) * k, Data.C_BAD if q.down else qc)
-	var pp := Vector2(p.x * m, p.y * m)
-	c.draw_line(pp, pp + Vector2(cos(p.ang), sin(p.ang)) * 22 * k, Color("#ff8a2a"), 4 * k)
-	c.draw_circle(pp, 7 * k, Color("#ff8a2a"))
+				c.draw_line(mp, mp + Vector2(cos(q.ang), sin(q.ang)).rotated(rot) * 22 * k, qc, 4 * k)
+				c.draw_circle(mp, (11 if q.down and int(R.t * 4.0) % 2 == 0 else 8) * k, Data.C_BAD if q.down else qc)
+	# Spieler: Pfeil in der Mitte, zeigt immer nach oben = Blickrichtung
+	var a := 14.0 * k * 1.6
+	c.draw_colored_polygon(PackedVector2Array([cc + Vector2(0, -a), cc + Vector2(a * 0.7, a * 0.75), cc + Vector2(0, a * 0.35), cc + Vector2(-a * 0.7, a * 0.75)]), Color("#ff8a2a"))
 
 
 # ---------- Symbolleiste unten links: Tasche, Munition, Verbände, Schlüssel ----------
