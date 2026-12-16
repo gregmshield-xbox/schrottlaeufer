@@ -5369,6 +5369,10 @@ func enemy_die(e: Ent, dir: Vector3) -> void:
 		e.fl_ps = null
 	if e.fl_snd:
 		e.fl_snd.stop()
+	# MG verstummt sofort, auch wenn gerade eine Salve lief
+	e.mg_n = 0
+	if e.mg_snd:
+		e.mg_snd.stop()
 	for m in e.ov:
 		if is_instance_valid(m):
 			m.material_overlay = null

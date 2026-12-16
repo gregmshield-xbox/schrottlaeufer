@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 1.00040 – MG der Ernter verstummt nach dem Abschuss
+- Wurde ein Ernter mit Maschinengewehr (Wächter oder Koloss) mitten in einer Salve zerstört, lief das MG-Geräusch am Wrack endlos weiter. Jetzt bricht es beim Abschuss sofort ab, beim Gastgeber und bei den Gästen
+- Koop: Gäste mit 1.00038 und 1.00039 können weiter mitspielen (bei ihnen selbst bleibt der alte Fehler, bis sie die neue exe haben)
+
 ## 1.00039 – Medaillen und Outfits
 - Jeder Sieg bringt eine Medaille, die ersten fünf auch ein neues Outfit: Schrott-Medaille/Rost, Kupfer/Grünspan, Stahl/Stahl, Silber/Asche, leuchtende Glutkern-Medaille/Glutkern. Ab dem 6. Sieg zählt die Glutkern-Medaille weiter (× 2, × 3 …)
 - Die Medaillen stehen im Hauptmenü neben dem Logo. Neuer Reiter „Medaillen“: alle Medaillen mit Datum und Mitspielern, Outfit-Auswahl mit drehender Vorschau, mit Maus und Controller. Die Wahl wird gespeichert
