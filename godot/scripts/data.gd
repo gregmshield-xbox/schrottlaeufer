@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00045"
+const VERSION := "1.00046"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -174,6 +174,13 @@ const BUY := {"s": {"n": 5, "cr": 15}, "e": {"n": 2, "cr": 16}, "k": {"n": 1, "c
 
 func cost(l: int) -> Dictionary:
 	return {"s": 12 + l * 10, "e": 3 + l * 5, "k": l * 3}
+
+## Bedarf des in der Werkstatt gewählten Ziels; leer, wenn kein Ziel gewählt ist oder es schon voll ausgebaut ist.
+func ziel_cost() -> Dictionary:
+	var z: String = str(S.get("ziel", ""))
+	if z == "" or not S.lv.has(z) or S.lv[z] >= MAX:
+		return {}
+	return cost(S.lv[z])
 
 func value(p: Dictionary) -> int:
 	return int(p.s + p.e * 3 + p.k * 8)

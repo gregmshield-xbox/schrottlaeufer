@@ -666,16 +666,16 @@ func _ico_key(c: Control, o: Vector2, col: Color) -> void:
 func _kw(t: String, size: int) -> float:
 	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
-## Je Stoff [Kürzel, gefunden im Raid, Ziel (fehlt noch für die nächste Werkbank-Stufe), hat ein Ziel]
+## Je Stoff [Kürzel, gefunden im Raid, Bedarf des gewählten Ziels, hat ein Ziel, genug (Lager + Tasche)]
 func tasche_info() -> Array:
 	var S := Data.S
-	var l: int = S.lv[S.ziel]
-	var cost: Dictionary = Data.cost(l) if l < Data.MAX else {}
+	var cost := Data.ziel_cost()
 	var out := []
 	for k in Data.MAT:
-		var need: bool = cost.get(k, 0) > 0
-		var goal: int = maxi(0, int(cost.get(k, 0)) - int(S.mat[k])) if need else 0
-		out.append([k, int(raid.pouch[k]), goal, need])
+		var need: bool = int(cost.get(k, 0)) > 0
+		var goal: int = int(cost.get(k, 0))
+		var have: int = int(raid.pouch[k])
+		out.append([k, have, goal, need, need and int(S.mat[k]) + have >= goal])
 	return out
 
 func _draw_kit() -> void:
@@ -685,7 +685,7 @@ func _draw_kit() -> void:
 	var h := 40.0  # Höhe einer Zeile; oben Tasche, darunter Munition, Verband, Schlüssel
 	var ty := h / 2 + 6
 	var x := 0.0
-	# Tasche: je Stoff gefunden (in diesem Raid) / Ziel (was für die nächste Stufe noch fehlt)
+	# Tasche: je Stoff gefunden (in diesem Raid) / Bedarf des gewählten Ziels; türkis = mit dem Lager genug
 	var parts := tasche_info()
 	var w := 40.0
 	for pa in parts:
@@ -695,7 +695,7 @@ func _draw_kit() -> void:
 	var tx := x + 40
 	for pa in parts:
 		_ico_mat(c, Vector2(tx + 9, h / 2), pa[0])
-		var done: bool = pa[3] and pa[1] >= pa[2]
+		var done: bool = pa[4]
 		var a := _kt(c, Vector2(tx + 22, ty), str(pa[1]), 16, K_OK if done else K_INK)
 		if pa[3]:
 			a += _kt(c, Vector2(tx + 22 + a, ty), "/%d" % pa[2], 16, K_OK if done else K_MUTE)

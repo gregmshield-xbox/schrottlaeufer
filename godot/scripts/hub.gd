@@ -971,7 +971,7 @@ func _werk_tab() -> void:
 		if not mx:
 			var z: bool = S.ziel == u.id
 			var bz := _sbtn("Ziel ✓" if z else "Als Ziel", _ziel.bind(u.id), "Ziel" if z else "", "z_" + u.id)
-			bz.tooltip_text = "Als Ziel markieren: passende Beute wird im Raid mit ★ angezeigt."
+			bz.tooltip_text = "Ziel abwählen" if z else "Als Ziel markieren: passende Beute wird im Raid mit ★ angezeigt, unten links steht der Bedarf."
 			btns.append(bz)
 			var bb := _sbtn("Bauen", _build_upg.bind(u.id), "Pri", "b_" + u.id)
 			bb.disabled = not Data.can_pay(c)
@@ -1049,7 +1049,8 @@ func _waff_tab() -> void:
 	_haendler(cs[1])
 
 func _ziel(id: String) -> void:
-	Data.S.ziel = id
+	# nochmal klicken = Ziel abwählen
+	Data.S.ziel = "" if Data.S.ziel == id else id
 	_act()
 
 func _build_upg(id: String) -> void:

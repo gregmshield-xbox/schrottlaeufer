@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00046 – Ziel in der Tasche richtig
+- Unten links steht hinter dem Schrägstrich jetzt der volle Bedarf des Ziels, das du in der Werkstatt gewählt hast (zum Beispiel Waffenmodifikation: 52 Schrott, 23 Elektronik, 12 Glutkern). Vorne steht weiter, was du in diesem Raid gefunden hast
+- Türkis heißt: zusammen mit deinem Lager hast du genug davon
+- Ist kein Ziel gewählt, steht nur die gefundene Zahl da
+- Werkstatt: Ein zweiter Klick auf „Ziel ✓“ wählt das Ziel ab
+- Koop: Gäste mit 1.00038 bis 1.00045 können weiter mitspielen
+
 ## 1.00045 – Runde Minikarte, dreht mit
 - Die Minikarte unten rechts ist jetzt rund und etwas größer
 - Sie dreht sich mit dir: Dein Pfeil in der Mitte zeigt immer nach oben, also dahin, wohin deine Figur im Spiel schaut. Was vor dir liegt, ist auf der Karte oben (Hinweis eines Testers)
