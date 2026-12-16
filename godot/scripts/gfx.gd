@@ -18,6 +18,8 @@ var note := ""            ## einmaliger Hinweis fürs Menü
 var _f := 0
 var _t := 0.0
 var _told := false
+## Foto-Boden (seit 1.00050): Gelände und Felsen mit Foto-Texturen. Zum Vergleich abschaltbar mit SL_FOTO=0
+var foto := OS.get_environment("SL_FOTO") != "0"
 
 func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():

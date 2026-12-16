@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00049** · ein Spiel von **Nebelwand**
+Version **1.00050** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -94,6 +94,7 @@ Neu in Godot:
 - Zerbombte Häuser wie im Zweiten Weltkrieg, aus Code gebaut: Putz- und Backsteinfassaden mit leeren Fensterhöhlen, Türen, Gesimsen, Natursteinsockel, abgebrochenen Mauerkronen, eingestürzten Ecken mit herausragenden Balken, vernagelten Fenstern und Schutt; Maße passend zur Spielfigur (Stockwerk 3,4 m, Fenster 1,1 × 1,6 m, Tür 1,25 × 2,4 m)
 - Echtes Gelände mit Terrain3D: sanfte Wellen im Spielfeld, Hügel und Berge rund um jedes Gebiet (je Gebiet eigene Form und Farben), Fels an steilen Hängen, Bäume und Felsen auf den Hügeln, der Zaun folgt dem Boden
 - Echte Menschen statt Klötzchen-Figuren: Spielfigur und andere Läufer aus den Quaternius-Paketen (Universal Base Characters, Universal Animation Library) mit Kleidung, Helm, Rucksack und Animationen fürs Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
+- Foto-Boden: Gelände und Felsen mit Foto-Texturen (Poly Haven, CC0) je Klima, siehe `FOTO` und `_foto_terrain` in `raid.gd`, Felsen `shaders/fels.gdshader`. Bilder vorher/nachher: `tests/stil_shot.tscn` (SL_FOTO=0 schaltet ab)
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
 - Grafik-Einstellungen im Reiter „Mehr“: vier Qualitätsstufen (Niedrig, Mittel, Hoch, Ultra), Auflösung (im Fenster Fenstergröße, im Vollbild Berechnungsauflösung mit FSR), Vollbild (auch F11/Alt+Enter), VSync, Bildrate-Begrenzung und FPS-Anzeige
 - Screenshot mit F12: wird als PNG in C:\Godot\Schrottlaeufer\Screens gespeichert

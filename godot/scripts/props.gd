@@ -8,6 +8,9 @@ class_name Props
 const M := 27.6
 
 var st := SurfaceTool.new()
+## Foto-Boden: Felsen weich schattiert statt kantig
+static var smooth := false
+var _soft := false
 
 func _init() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -21,6 +24,7 @@ func done() -> ArrayMesh:
 func prim(m: PrimitiveMesh, xf: Transform3D, col: Color, jitter := 0.0, seed := 0.0) -> void:
 	var arr := m.get_mesh_arrays()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var cols: Array = []
 	if jitter > 0.0:
@@ -30,12 +34,18 @@ func prim(m: PrimitiveMesh, xf: Transform3D, col: Color, jitter := 0.0, seed := 
 			vv.append(v * (1.0 + (k - 0.5) * 2.0 * jitter))
 		vs = vv
 	var tri := PackedVector3Array()
+	var tn := PackedVector3Array()
+	var nb := xf.basis.inverse().transposed()
 	if idx.size() > 0:
 		for i in idx:
 			tri.append(xf * vs[i])
+			if _soft:
+				tn.append((nb * nrm[i]).normalized())
 	else:
-		for v in vs:
-			tri.append(xf * v)
+		for i in vs.size():
+			tri.append(xf * vs[i])
+			if _soft:
+				tn.append((nb * nrm[i]).normalized())
 	for i in range(0, tri.size(), 3):
 		var a := tri[i]
 		var b := tri[i + 1]
@@ -44,6 +54,13 @@ func prim(m: PrimitiveMesh, xf: Transform3D, col: Color, jitter := 0.0, seed := 
 		if n.length() < 1e-6:
 			continue
 		n = n.normalized()
+		if _soft:
+			# weich: Normalen der runden Grundform, leicht zur Fläche gezogen
+			for k in 3:
+				st.set_normal(tn[i + k].lerp(n, 0.3).normalized())
+				st.set_color(col)
+				st.add_vertex(tri[i + k])
+			continue
 		st.set_normal(n)
 		st.set_color(col)
 		st.add_vertex(a)
@@ -350,6 +367,7 @@ static func barrel() -> ArrayMesh:
 # ---------- Felsen ----------
 static func rock(seed: float) -> ArrayMesh:
 	var p := Props.new()
+	p._soft = smooth
 	p.prim(sphere(12, 9, 6), T(Vector3(0, 0, 0), Vector3.ZERO, Vector3(1.0, 0.7, 0.85)), Color(1, 1, 1), 0.28, seed)
 	return p.done()
 

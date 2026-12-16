@@ -1,0 +1,78 @@
+extends Node
+## Vorher/Nachher-Bilder für Grafik-Entwürfe. Umgebung: OUT (Ordner), MAP, Q, FX (1 = PC-Effekte nachträglich an), STIL.
+var out := OS.get_environment("OUT")
+
+func shot(main, name: String) -> void:
+	for i in 12: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "/" + name + ".png")
+	print("BILD ", name)
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(out)
+	Data.S = Data.default_state()
+	Data.S.q = OS.get_environment("Q") if OS.get_environment("Q") != "" else "mittel"
+	Data.S.map = int(OS.get_environment("MAP"))
+	var main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	main.intro.close()
+	main.cutscene.stop_now()
+	main._cutscene_done()
+	await get_tree().create_timer(0.3).timeout
+	if main.story.visible:
+		main.close_story()
+	main.start_raid({"map": int(OS.get_environment("MAP")), "seed": int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 4242})
+	var r = main.raid
+	if OS.get_environment("FX") == "1":
+		var e: Environment = r.env
+		e.ssao_enabled = true
+		e.ssao_radius = 16.0
+		e.ssao_intensity = 2.4
+		e.ssao_power = 1.6
+		e.glow_enabled = true
+		e.glow_intensity = 0.55
+		e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	r.rein = 1e9
+	for i in 60:
+		r.p.hp = 9999
+		await get_tree().process_frame
+	# 1: Blick über die Häuser (Richtung mit den meisten Wänden in 150..700)
+	var best_a := 0.0
+	var best_n := -1
+	for k in 16:
+		var a := k * TAU / 16
+		var nn := 0
+		for w in r.walls:
+			var dx: float = (w.x + w.w / 2.0) - r.p.x
+			var dy: float = (w.y + w.h / 2.0) - r.p.y
+			var d := sqrt(dx * dx + dy * dy)
+			if d > 120 and d < 700 and absf(angle_difference(atan2(dy, dx), a)) < 0.3:
+				nn += 1
+		if nn > best_n:
+			best_n = nn; best_a = a
+	r.p.ang = best_a
+	r.p.pitch = -0.05
+	await shot(main, "1_haeuser")
+	# 2: umdrehen
+	r.p.ang = best_a + PI
+	await shot(main, "2_ruecken")
+	# 3: nächster großer Fels aus der Nähe
+	var bestr = null
+	for q in r.rock_list:
+		if q.s > 1.5 and (bestr == null or r.hyp(q.x - r.p.x, q.z - r.p.y) < r.hyp(bestr.x - r.p.x, bestr.z - r.p.y)):
+			bestr = Vector3(q.x, 0, q.z)
+	if bestr != null:
+		r.p.x = bestr.x - 70
+		r.p.y = bestr.z
+		r.p.ang = 0.0
+		r.p.pitch = -0.3
+		await shot(main, "3_fels")
+	# Zeit pro Bild (nur Vergleich vorher/nachher, Software-Grafik)
+	r.p.ang = best_a
+	for i in 10: await get_tree().process_frame
+	var t0 := Time.get_ticks_usec()
+	for i in 30: await get_tree().process_frame
+	print("MS_PRO_BILD %.1f" % ((Time.get_ticks_usec() - t0) / 30000.0))
+	print("FERTIG")
+	get_tree().quit()

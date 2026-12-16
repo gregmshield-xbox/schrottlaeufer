@@ -14,6 +14,7 @@ const SECTIONS := [
 	["ENGINE", ["Godot Engine 4.7", "godotengine.org · MIT-Lizenz"]],
 	["GELÄNDE", ["Terrain3D 1.1.0", "Cory Petkovsek, Roope Palmroos und Mitwirkende · MIT-Lizenz"]],
 	["FIGUREN & ANIMATIONEN", ["Quaternius", "Universal Base Characters · Universal Animation Library", "CC0 1.0 (gemeinfrei) · quaternius.com"]],
+	["FOTO-TEXTUREN (BODEN UND FELSEN)", ["Rob Tuytel · Poly Haven", "CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GEBÄUDE", ["Kenney", "Starter Kit City Builder · MIT-Lizenz · kenney.nl"]],
 	["SCHRIFTEN", ["Inter – The Inter Project Authors", "Barlow Condensed – The Barlow Project Authors", "Big Shoulders Stencil – The Big Shoulders Project Authors", "Chakra Petch – The Chakra Petch Project Authors", "SIL Open Font License 1.1"]],
 	["SPRACHAUSGABE", ["Systemstimmen von Windows (Microsoft)", "über die Sprachausgabe der Godot Engine"]],
@@ -134,7 +135,7 @@ func _build() -> void:
 		_small(o)
 	_small(OFL_TEXT)
 	_gap(24)
-	_small("CC0 1.0 (Quaternius): gemeinfrei, keine Bedingungen – https://creativecommons.org/publicdomain/zero/1.0/", true)
+	_small("CC0 1.0 (Quaternius, Poly Haven): gemeinfrei, keine Bedingungen – https://creativecommons.org/publicdomain/zero/1.0/", true)
 	_gap(24)
 	_small("Godot Engine – Lizenztext", true)
 	_small(Engine.get_license_text())

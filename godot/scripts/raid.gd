@@ -307,6 +307,8 @@ var tgts: Array = []
 var nobody := Player.new()
 var map_i := 0
 var map_seed := 0
+## Felsen (für Tests und Bilder)
+var rock_list := []
 ## Start-Einstellungen vom Gastgeber: {map, seed, rank, ids}
 var cfg := {}
 var _eid := 0
@@ -565,6 +567,7 @@ func _ready() -> void:
 	gen.x = W / 2
 	gen.y = W / 2
 	ql = Data.qlvl()
+	Props.smooth = Gfx.foto
 	hi = ql >= 2
 	lo = ql == 0
 	ultra = ql == 3
@@ -3836,6 +3839,10 @@ func _build_terrain() -> void:
 			hs[j * N + i] = h
 			var c := cg.lerp(cd, clampf(0.5 + b * 1.4, 0, 1) * (0.55 if d < 1 else 0.3))
 			c = c.lerp(crk, clampf(rise * (0.35 + ridge * 0.5) + (0.25 if h > mtn * 0.7 else 0.0), 0, 0.9))
+			if Gfx.foto:
+				# Foto-Texturen bringen die Farbe mit; die Farbkarte färbt nur leicht und hellt/dunkelt großflächig
+				var v := (0.88 if M.get("biome", "") == "snow" else 0.6) + 0.12 * clampf(0.5 + a, 0.0, 1.0)
+				c = Color(v, v, v).lerp(c / maxf(c.get_luminance(), 0.1) * v, 0.18)
 			cols.set_pixel(i, j, c)
 	var him := Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array())
 	him.resize(px, px, Image.INTERPOLATE_CUBIC)
@@ -3867,11 +3874,50 @@ func _build_terrain() -> void:
 	g1.name = "Fels"
 	g1.albedo_texture = _tex_rgba("res://assets/textures/terrain_rock.png")
 	g1.uv_scale = 0.05
+	if Gfx.foto:
+		_foto_terrain(g0, g1)
+		# im Auto-Shader liegt die Deckschicht auf flachem Gelände: Boden oben, Fels an Hängen
+		mt.set_shader_param("auto_base_texture", 1)
+		mt.set_shader_param("auto_overlay_texture", 0)
+		mt.set_shader_param("blend_sharpness", 0.75)
 	terrain.assets.set_texture_asset(0, g0)
 	terrain.assets.set_texture_asset(1, g1)
 	terrain.set_camera(cam)
 	terrain.data.import_images([him, ctl, cols], Vector3(-4096, 0, -4096), 0.0, 1.0)
-	_toon_terrain()
+	if not Gfx.foto:
+		_toon_terrain()
+
+## Foto-Texturen je Klima (Poly Haven, CC0): [Boden, Fels]
+const FOTO := {"temperate": ["forrest_ground_01", "rock_08"], "city": ["rock_ground", "rock_08"], "snow": ["snow_01", "rock_08"],
+	"desert": ["coast_sand_01", "sandstone_cracks"], "jungle": ["forest_leaves_02", "rock_wall_02"]}
+
+func _foto_paths(i: int) -> Array:
+	var n: String = FOTO.get(M.get("biome", "temperate"), FOTO.temperate)[i]
+	return ["res://assets/textures/foto/%s_alb.webp" % n, "res://assets/textures/foto/%s_nrm.webp" % n]
+
+## Gelände mit Foto-Oberflächen: Farbe+Höhe und Relief+Rauheit, Kacheln gegen sichtbare Wiederholung gedreht
+func _foto_terrain(g0, g1) -> void:
+	for k in 2:
+		var g = [g0, g1][k]
+		var p := _foto_paths(k)
+		g.albedo_texture = _tex_rgba(p[0])
+		g.normal_texture = _tex_rgba(p[1])
+		g.uv_scale = [0.025, 0.018][k]
+		g.set("normal_depth", 1.2)
+
+var _fels: ShaderMaterial
+## Felsen mit Foto-Oberfläche (gleiche Gesteinsart wie die Hänge)
+func _fels_mat() -> ShaderMaterial:
+	if _fels == null:
+		_fels = ShaderMaterial.new()
+		_fels.shader = load("res://shaders/fels.gdshader")
+		var p := _foto_paths(1)
+		_fels.set_shader_parameter("alb_tex", load(p[0]))
+		_fels.set_shader_parameter("nrm_tex", load(p[1]))
+		if M.get("biome", "") == "snow":
+			_fels.set_shader_parameter("snow_tex", load(_foto_paths(0)[0]))
+			_fels.set_shader_parameter("snow", 1.0)
+	return _fels
 
 func _tex_rgba(path: String) -> ImageTexture:
 	var img: Image = (load(path) as Texture2D).get_image()
@@ -4533,7 +4579,7 @@ func _build3d() -> void:
 	var pm := _prop_mat()
 	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
 	var grs := [Props.grass(0.3), Props.grass(1.7), Props.grass(4.1)]
-	var ng := int(1500 * hiN * M.veg * _af(2.6))
+	var ng := int(1500 * hiN * M.veg * _af(2.6) * (2.5 if Gfx.foto else 1.0))
 	_inst_var(grs, gm2, free_spots(ng, 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4) * (1.5 if biome == "jungle" else 1.0), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
 	var bush_cols: Array = {"desert": [0x8a7a4a, 0x7a6a40, 0x9a8a5a], "snow": [0xc8ccc8, 0xb4bab4, 0x9aa49a], "jungle": [0x3a6a2a, 0x2f5a24, 0x467a30, 0x2a4a20]}.get(biome, [0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])
 	_rs(3)
@@ -4561,7 +4607,8 @@ func _build3d() -> void:
 		for k in ri(0, 3):
 			var ss := s * rnd(0.2, 0.4)
 			rl.append({"x": q.x + rnd(-24, 24) * s, "z": q.z + rnd(-24, 24) * s, "y": -ss * 2.0, "s": ss, "ry": rnd(0, 6.28), "c": pick(rock_cols)})
-	_inst_var(rocks, pm, rl, true)
+	_inst_var(rocks, _fels_mat() if Gfx.foto else pm, rl, true)
+	rock_list = rl
 	# Felsen sind fest: man läuft nicht mehr hindurch (kleine Steine bleiben überschreitbar)
 	for q in rl:
 		if q.s >= 0.55:

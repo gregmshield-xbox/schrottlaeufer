@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 1.00050 – Foto-Boden
+- Der Boden besteht jetzt aus echten Foto-Oberflächen mit Relief: Erde mit Steinchen, Schnee mit Spuren, Sand, Laubboden. An Hängen erscheint Fels
+- Felsen haben eine echte Gesteinsoberfläche und sind rund statt kantig, in Frostheim mit Schnee obendrauf
+- Etwa zweieinhalbmal so viel Gras (auf „Niedrig“ und „Mittel“ entsprechend weniger)
+- Jede Karte hat passende Texturen (Poly Haven, CC0, in den Credits)
+- Koop: Die Karte ist bei allen gleich. Alle brauchen 1.00050, ältere Versionen werden nicht mehr angenommen
+- Neuer Test `tests/stil_shot.tscn` (Vorher/Nachher-Bilder aus dem Raid)
+
 ## 1.00049 – Controller verbessert
 - Zielhilfe: Ein Klick mit Maus oder Touchpad im Raid schaltet sie nicht mehr dauerhaft ab. Sobald du wieder den Controller benutzt, ist sie da
 - Wird der benutzte Controller im Raid getrennt, geht das Pausenmenü auf. Allein hält das Spiel an, im Koop läuft die Welt weiter
