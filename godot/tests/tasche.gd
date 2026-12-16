@@ -1,5 +1,5 @@
 extends Node
-## Tasche im HUD zeigt Schrott, Elektronik und Glutkern einzeln, solo und bei Gästen.
+## Symbolleiste unten links: Tasche (gefunden/Ziel je Stoff), Munition, Verbände, Schlüssel, solo und bei Gästen.
 ## Solo: ohne Umgebung (SHOT=Pfad speichert ein Bild). Koop: ROLE=host|gast, NR, N (zählt Gastgeber mit).
 var main
 var role := OS.get_environment("ROLE")
@@ -70,27 +70,23 @@ func run() -> void:
 		if c.open:
 			opened += 1
 	await wait(0.5)
-	var txt: String = r.hud.pills.pouch.get_parsed_text()
-	say("Kisten geöffnet: %d · Tasche %s · Anzeige: %s" % [opened, r.pouch, txt])
-	for k in Data.MAT:
-		if txt.find("%s %d" % [Data.MN[k], r.pouch[k]]) < 0:
+	# Symbolleiste unten links: Tasche als Bruch gefunden / Ziel (seit 1.00044)
+	var info: Array = r.hud.tasche_info()
+	say("Kisten geöffnet: %d · Tasche %s · Anzeige: %s" % [opened, r.pouch, info])
+	for pa in info:
+		if pa[1] != r.pouch[pa[0]]:
 			ok = false
-	if txt.find("%d Wert" % r.value()) < 0:
-		ok = false
+		if pa[3] and pa[2] != maxi(0, int(Data.cost(Data.S.lv[Data.S.ziel])[pa[0]]) - int(Data.S.mat[pa[0]])):
+			ok = false
 	if opened == 0 or r.value() == 0:
 		ok = false
-	# Waffe steht in der Stufe-Zeile, das Ziel in der Tasche-Zeile (seit 1.00043)
-	var heal: String = r.hud.pills.heal.get_parsed_text()
-	say("Stufe-Zeile: %s" % heal)
-	if heal.find("Stufe") < 0 or heal.find(r.cur_w().n.split(" ")[0]) < 0:
-		ok = false
-	if Data.S.lv[Data.S.ziel] < Data.MAX and txt.find("Ziel") < 0:
-		ok = false
-	if r.hud.pills.has("w") or r.hud.pills.has("ziel"):
+	if not r.hud.kit.visible or r.hud.pills.has("pouch") or r.hud.pills.has("w") or r.hud.pills.has("ziel"):
 		ok = false
 	var shot := OS.get_environment("SHOT")
 	if shot != "":
 		Sfx.pad_on = true
+		r.heals = 2
+		r.has_key = true
 		await wait(0.3)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)

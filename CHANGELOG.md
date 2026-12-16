@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 1.00044 – Symbolleiste unten links
+- Tasche, Munition, Verbände und Schlüssel stehen jetzt als kleine Symbole unten links, in zwei Zeilen
+- Tasche: Zahnrad (Schrott), Chip (Elektronik) und Glutkern, jeweils als Bruch „gefunden / Ziel“. Gefunden = in diesem Raid gesammelt, Ziel = was für die nächste Werkbank-Stufe noch fehlt. Türkis heißt: genug
+- Munition als Magazin / Vorrat mit dem Namen der Waffe, Verbände als Zahl, der Schlüssel leuchtet gelb, wenn du einen hast
+- Oben links bleiben nur Leben, Ausdauer, Stufe und „Unentdeckt“
+- Gilt für jeden Spieler selbst, auch für Gäste im Koop
+- Koop: Gäste mit 1.00038 bis 1.00043 können weiter mitspielen (bei ihnen bleibt die alte Anzeige)
+
 ## 1.00043 – Aufgeräumte Anzeige im Raid
 - Die Steuerungsleiste oben (bei Controller) ist deutlich kleiner und dezenter
 - Die Waffe mit Munition steht jetzt in derselben Zeile wie Stufe und Heilung

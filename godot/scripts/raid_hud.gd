@@ -1,5 +1,5 @@
 extends Control
-## Anzeigen im Raid: Leben, Ausdauer, Infos, Fadenkreuz, Markierungen, Minikarte, Touch-Knöpfe.
+## Anzeigen im Raid: Leben, Ausdauer, Infos, Symbolleiste unten links, Fadenkreuz, Markierungen, Minikarte, Touch-Knöpfe.
 
 var raid  ## raid.gd
 var hp_bar: ColorRect
@@ -15,6 +15,7 @@ var pad_hud: PanelContainer
 var vig: GradientTexture2D
 var font: Font
 var _fs := 0
+var kit: Control  ## Symbolleiste unten links
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,7 +40,7 @@ func _ready() -> void:
 	st_bg = _bar_bg(150, 7)
 	v.add_child(st_bg)
 	st_bar = _bar_fill(st_bg, Color("#f5c51a"))
-	for k in ["heal", "st", "pouch"]:
+	for k in ["heal", "st"]:
 		var p := PanelContainer.new()
 		p.theme_type_variation = "Pill"
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -58,6 +59,11 @@ func _ready() -> void:
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini.draw.connect(_draw_mini)
 	add_child(mini)
+	kit = Control.new()
+	kit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kit.size = Vector2(420, 86)
+	kit.draw.connect(_draw_kit)
+	add_child(kit)
 	prompt = PanelContainer.new()
 	prompt.theme_type_variation = "Pill"
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -158,30 +164,13 @@ func _process(_dt: float) -> void:
 		for k in pills:
 			pills[k].add_theme_font_size_override("normal_font_size", fs)
 			pills[k].add_theme_font_size_override("bold_font_size", fs)
-	# Stufe, Heilung und Waffe in einer Zeile
-	var ammo_t: String = "[color=#f2c94c]Nachladen …[/color]" if raid.rel_t > 0 else "[b][color=%s]%d[/color][/b]/%d · [color=%s]%d[/color]" % ["#efe8da" if raid.ammo[w.id] else "#ff5a4d", raid.ammo[w.id], w.mag, ("#f5a23a" if w.get("am", "n") == "s" else "#a89f8c") if raid.pool_of(w) > 0 else "#ff5a4d", raid.pool_of(w)]
-	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b] · [b][color=#3fd0b8]✚ %d/%d[/color][/b]%s  [color=#ffffff40]│[/color]  [b]%s[/b] · %s" % [Data.r_lvl(), raid.heals, Data.ausr().med, " · heilt …" if raid.heal_t > 0 else "", w.n.split(" ")[0], ammo_t])
+	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b]" % Data.r_lvl())
 	var st: Array = [["Unentdeckt", "#5ad8ff"], ["Verdacht", "#ffc21a"], ["Gejagt", "#ff8a2a"], ["Entdeckt!", "#ff3b2a"]][raid.stl]
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
 	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
-	# Tasche, dahinter das Ziel der Werkbank
-	var pp := []
-	for k in Data.MAT:
-		pp.append("%s [b]%d[/b]" % [Data.MN[k], raid.pouch[k]])
-	var S := Data.S
-	var l: int = S.lv[S.ziel]
-	var ziel_t := ""
-	if l < Data.MAX and not small:
-		var c := Data.cost(l)
-		var parts := []
-		for k in Data.MAT:
-			if c[k]:
-				var h: int = S.mat[k] + raid.pouch[k]
-				parts.append("[color=%s]%s %d/%d[/color]" % ["#3fd0b8" if h >= c[k] else "#efe8da", Data.MN[k][0], mini_(h, c[k]), c[k]])
-		if not parts.is_empty():
-			ziel_t = "  [color=#ffffff40]│[/color]  [color=#a89f8c]Ziel[/color] " + " · ".join(parts)
-	_setp("pouch", "[b]Tasche[/b] %s · [color=#a89f8c]%d Wert[/color]%s%s%s" % [" · ".join(pp), raid.value(), " · 🔑" if raid.has_key else "", (" · [b][color=#5ad8ff]◆ Senderteil[/color][/b]" if int(raid.t * 2.0) % 2 == 0 else " · [b][color=#a8ecff]◆ Senderteil[/color][/b]") if raid.carry else "", ziel_t])
+	kit.position = Vector2(12, vs.y - kit.size.y - 12)
+	kit.queue_redraw()
 	# Ausgang / Generator
 	var L = raid.at
 	if raid.co and raid.co.wait:
@@ -553,3 +542,131 @@ func _draw_mini() -> void:
 	var pp := Vector2(p.x * m, p.y * m)
 	c.draw_line(pp, pp + Vector2(cos(p.ang), sin(p.ang)) * 22 * k, Color("#ff8a2a"), 4 * k)
 	c.draw_circle(pp, 7 * k, Color("#ff8a2a"))
+
+
+# ---------- Symbolleiste unten links: Tasche, Munition, Verbände, Schlüssel ----------
+const K_INK := Color("#efe8da")
+const K_MUTE := Color("#a89f8c")
+const K_OK := Color("#3fd0b8")
+const K_MAT := {"s": Color("#b9b2a4"), "e": Color("#5ad8ff"), "k": Color("#ff9a3a")}
+
+func _kt(c: Control, pos: Vector2, t: String, size: int, col: Color) -> float:
+	c.draw_string(font, pos + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.8 * col.a))
+	c.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+func _tile(c: Control, r: Rect2) -> void:
+	var sb := UI.box(Color("#0d0c0acc"), Color("#ffffff20"), 1, 9, 0)
+	c.draw_style_box(sb, r)
+
+func _ico_bag(c: Control, o: Vector2, col: Color) -> void:
+	# Rucksack: Tragegriff, Körper, Deckel, Außentasche
+	c.draw_arc(o + Vector2(0, -8), 4, PI, TAU, 10, col, 2.0, true)
+	c.draw_style_box(UI.box(col, Color(0, 0, 0, 0), 0, 4, 0), Rect2(o + Vector2(-9, -8), Vector2(18, 19)))
+	c.draw_style_box(UI.box(col.darkened(0.3), Color(0, 0, 0, 0), 0, 3, 0), Rect2(o + Vector2(-9, -8), Vector2(18, 7)))
+	c.draw_style_box(UI.box(col.darkened(0.3), Color(0, 0, 0, 0), 0, 2, 0), Rect2(o + Vector2(-5, 3), Vector2(10, 6)))
+
+func _ico_mat(c: Control, o: Vector2, k: String) -> void:
+	var col: Color = K_MAT[k]
+	match k:
+		"s":  # Zahnrad
+			for i in 8:
+				var a := i * TAU / 8.0
+				c.draw_line(o, o + Vector2(cos(a), sin(a)) * 7.5, col, 3.0, true)
+			c.draw_circle(o, 5.5, col)
+			c.draw_circle(o, 2.2, Color("#0d0c0a"))
+		"e":  # Chip
+			for i in 3:
+				var d := -3.0 + i * 3.0
+				c.draw_line(o + Vector2(d, -8), o + Vector2(d, 8), col, 1.2)
+				c.draw_line(o + Vector2(-8, d), o + Vector2(8, d), col, 1.2)
+			c.draw_rect(Rect2(o - Vector2(5, 5), Vector2(10, 10)), col, true)
+			c.draw_rect(Rect2(o - Vector2(2, 2), Vector2(4, 4)), Color("#0d0c0a"), true)
+		"k":  # Glutkern
+			c.draw_circle(o, 8.0, Color(col, 0.25))
+			c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -7), o + Vector2(5.5, 0), o + Vector2(0, 7), o + Vector2(-5.5, 0)]), col)
+			c.draw_circle(o, 1.8, Color("#fff3c0"))
+
+func _ico_ammo(c: Control, o: Vector2, col: Color) -> void:
+	for i in 3:
+		var x := o.x - 7 + i * 7
+		c.draw_rect(Rect2(Vector2(x - 2.5, o.y - 3), Vector2(5, 12)), col, true)
+		c.draw_circle(Vector2(x, o.y - 3), 2.5, col)
+		c.draw_rect(Rect2(Vector2(x - 2.5, o.y + 6), Vector2(5, 2)), col.darkened(0.4), true)
+
+func _ico_med(c: Control, o: Vector2, col: Color) -> void:
+	c.draw_rect(Rect2(o - Vector2(10, 7), Vector2(20, 14)), col.darkened(0.55), true)
+	c.draw_rect(Rect2(o - Vector2(2.5, 6), Vector2(5, 12)), col, true)
+	c.draw_rect(Rect2(o - Vector2(6, 2.5), Vector2(12, 5)), col, true)
+
+func _ico_key(c: Control, o: Vector2, col: Color) -> void:
+	c.draw_arc(o + Vector2(-6, 0), 4.5, 0, TAU, 16, col, 2.5, true)
+	c.draw_line(o + Vector2(-1.5, 0), o + Vector2(10, 0), col, 2.5)
+	c.draw_line(o + Vector2(6, 0), o + Vector2(6, 4.5), col, 2.5)
+	c.draw_line(o + Vector2(9.5, 0), o + Vector2(9.5, 4), col, 2.5)
+
+func _kw(t: String, size: int) -> float:
+	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+## Je Stoff [Kürzel, gefunden im Raid, Ziel (fehlt noch für die nächste Werkbank-Stufe), hat ein Ziel]
+func tasche_info() -> Array:
+	var S := Data.S
+	var l: int = S.lv[S.ziel]
+	var cost: Dictionary = Data.cost(l) if l < Data.MAX else {}
+	var out := []
+	for k in Data.MAT:
+		var need: bool = cost.get(k, 0) > 0
+		var goal: int = maxi(0, int(cost.get(k, 0)) - int(S.mat[k])) if need else 0
+		out.append([k, int(raid.pouch[k]), goal, need])
+	return out
+
+func _draw_kit() -> void:
+	if raid == null:
+		return
+	var c := kit
+	var h := 40.0  # Höhe einer Zeile; oben Tasche, darunter Munition, Verband, Schlüssel
+	var ty := h / 2 + 6
+	var x := 0.0
+	# Tasche: je Stoff gefunden (in diesem Raid) / Ziel (was für die nächste Stufe noch fehlt)
+	var parts := tasche_info()
+	var w := 40.0
+	for pa in parts:
+		w += 24.0 + _kw("%d/%d" % [pa[1], pa[2]] if pa[3] else str(pa[1]), 16) + 12
+	_tile(c, Rect2(x, 0, w, h))
+	_ico_bag(c, Vector2(x + 20, h / 2), K_INK)
+	var tx := x + 40
+	for pa in parts:
+		_ico_mat(c, Vector2(tx + 9, h / 2), pa[0])
+		var done: bool = pa[3] and pa[1] >= pa[2]
+		var a := _kt(c, Vector2(tx + 22, ty), str(pa[1]), 16, K_OK if done else K_INK)
+		if pa[3]:
+			a += _kt(c, Vector2(tx + 22 + a, ty), "/%d" % pa[2], 16, K_OK if done else K_MUTE)
+		tx += 24.0 + a + 12
+	if raid.carry:
+		_kt(c, Vector2(4, -8), "◆ Senderteil", 13, Color("#5ad8ff") if int(raid.t * 2.0) % 2 == 0 else Color("#a8ecff"))
+	x = 0.0
+	c.draw_set_transform(Vector2(0, h + 6))
+	# Munition: Magazin / Vorrat, dahinter klein die Waffe
+	var wp: Dictionary = raid.cur_w()
+	var rel: bool = raid.rel_t > 0
+	var am: int = raid.ammo[wp.id]
+	var pool: int = raid.pool_of(wp)
+	var wn: String = "lädt …" if rel else wp.n.split(" ")[0]
+	var aw := 40.0 + _kw("%d/%d" % [am, pool], 16) + 8 + _kw(wn, 11) + 12
+	_tile(c, Rect2(x, 0, aw, h))
+	_ico_ammo(c, Vector2(x + 20, h / 2 - 2), Color("#f2c94c") if not rel else Color("#f2c94c", 0.4 + 0.4 * sin(raid.t * 12)))
+	var a2 := _kt(c, Vector2(x + 38, ty), str(am), 16, K_INK if am else Color("#ff5a4d"))
+	a2 += _kt(c, Vector2(x + 38 + a2, ty), "/%d" % pool, 16, K_MUTE if pool else Color("#ff5a4d"))
+	_kt(c, Vector2(x + 38 + a2 + 8, ty - 1), wn, 11, Color("#f2c94c") if rel else K_MUTE)
+	x += aw + 6
+	# Verbände
+	var mt := "%d" % raid.heals
+	var mw := 40.0 + _kw(mt, 16) + 12
+	_tile(c, Rect2(x, 0, mw, h))
+	_ico_med(c, Vector2(x + 20, h / 2), Color("#5fe08a") if raid.heal_t > 0 else K_OK)
+	_kt(c, Vector2(x + 38, ty), mt, 16, K_INK if raid.heals else Color("#ff5a4d"))
+	x += mw + 6
+	# Schlüssel: nur hell, wenn du einen hast
+	_tile(c, Rect2(x, 0, 40, h))
+	_ico_key(c, Vector2(x + 20, h / 2 - 1), Color("#f5c51a") if raid.has_key else Color(1, 1, 1, 0.16))
+	c.draw_set_transform(Vector2.ZERO)
