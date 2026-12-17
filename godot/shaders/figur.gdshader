@@ -31,8 +31,14 @@ float vn(vec2 p) {
 	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+uniform float weite = 1.0; // Kleidung weiter als der Körper (Uniform statt hautenger Anzug)
+
 void vertex() {
 	h = VERTEX.y;
+	vec4 mm = textureLod(mask_tex, UV, 0.0);
+	// Jacke und Hose stehen ab, Hose unten weiter (über den Stiefeln gebauscht), Stiefel etwas klobiger
+	float bausch = 1.0 + 0.6 * (1.0 - smoothstep(0.15, 0.6, h));
+	VERTEX += NORMAL * weite * (mm.r * 0.012 + mm.g * 0.017 * bausch + mm.b * 0.009 + mm.a * 0.002);
 }
 
 void fragment() {
@@ -51,6 +57,14 @@ void fragment() {
 	vec3 cloth = jacket.rgb * m.r + pants.rgb * m.g + boots.rgb * m.b + gloves.rgb * m.a;
 	cloth = cloth / max(amt, 0.001) * shade;
 	cloth *= mix(1.0, weave, cloth_amt / max(amt, 0.001));
+	// Tarnflecken auf Jacke und Hose (gedeckt, drei Töne)
+	float f1 = smoothstep(0.48, 0.56, vn(UV * 22.0 + 7.0) * 0.7 + vn(UV * 61.0) * 0.3);
+	float f2 = smoothstep(0.52, 0.6, vn(UV * 17.0 + 31.0) * 0.7 + vn(UV * 53.0 + 5.0) * 0.3);
+	// Ton 1 dunkler und grünlicher, Ton 2 bräunlich
+	vec3 t1 = cloth * vec3(0.62, 0.7, 0.55);
+	vec3 t2 = cloth * vec3(0.8, 0.68, 0.55);
+	vec3 tarn = mix(mix(cloth, t1, f1), t2, f2 * (1.0 - f1));
+	cloth = mix(cloth, tarn * 0.8, cloth_amt / max(amt, 0.001));
 	// Abnutzung: Flecken und Dreck an Hosenbeinen und Stiefeln
 	float wear = vn(UV * 40.0) * 0.6 + vn(UV * 120.0) * 0.4;
 	cloth *= mix(1.0, 0.82 + 0.25 * wear, 0.6);

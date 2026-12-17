@@ -2210,7 +2210,7 @@ func reload() -> void:
 		return
 	rel_t = w.rel
 	if prun:
-		prun.reload()
+		prun.reload(w.rel)
 	if co:
 		co.allu("rl", [])
 	Sfx.play("reload_" + str(w.id) if Sfx.streams.has("reload_" + str(w.id)) else "reload_a")
@@ -4554,6 +4554,33 @@ static func tor(r: float, tube: float, rs := 18, ring := 8) -> TorusMesh:
 	t.ring_segments = ring
 	return t
 
+## Abgerundeter Quader (Taschen, Platten, Rucksack): Kugel zur Superellipse verformt, e klein = kantiger
+static var _rbx_c := {}
+static func rbx(w: float, h: float, d: float, e := 0.3) -> ArrayMesh:
+	var key := "%.2f_%.2f_%.2f_%.2f" % [w, h, d, e]
+	if _rbx_c.has(key):
+		return _rbx_c[key]
+	var sm := SphereMesh.new()
+	sm.radial_segments = 16
+	sm.rings = 10
+	var a := sm.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var hs := Vector3(w, h, d) / 2.0
+	for i in v.size():
+		var n := v[i].normalized()
+		var q := Vector3(signf(n.x) * pow(absf(n.x), e), signf(n.y) * pow(absf(n.y), e), signf(n.z) * pow(absf(n.z), e))
+		v[i] = q * hs
+		var g := Vector3(signf(n.x) * pow(absf(n.x), 2.0 - e) / hs.x, signf(n.y) * pow(absf(n.y), 2.0 - e) / hs.y, signf(n.z) * pow(absf(n.z), 2.0 - e) / hs.z)
+		nr[i] = g.normalized() if g.length() > 0.00001 else n
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = nr
+	a[Mesh.ARRAY_TANGENT] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_rbx_c[key] = m
+	return m
+
 ## Kantige Low-Poly-Form (wie flatShading in three.js)
 static func flat(m: PrimitiveMesh) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -5405,6 +5432,9 @@ func dress(r: Runner, outfit, roll_c: int, scarf_c: int) -> void:
 	_gear(r, c[4], c[5], roll_c, scarf_c, true, c[6], c[7])
 
 func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps: bool, vest_c := 0x55603f, lamp_c := 0xffb84a) -> void:
+	if figur_foto:
+		_gear_real(r, helm_c, pack_c, roll_c, scarf_c, lamps, vest_c, lamp_c)
+		return
 	var helm := fig(helm_c, 0.4)
 	var strap := fig(0x2b2620)
 	var buckle := fig(0x9a8f78, 0.6)
@@ -5459,6 +5489,90 @@ func _gear(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps
 		addm(bx(2.2, 3.4, 1.4), strap, 0.6, -1.0, 5.2, r.hip_pt)
 		addm(bx(2.6, 2.6, 1.8), pack, -3.8, 0.6, -3.6, r.hip_pt)
 
+## Ausrüstung im Foto-Look: Stahlhelm mit Stoffbezug, Schutzbrille und Tuch vor dem Gesicht,
+## Plattenträger mit Magazintaschen, runder Rucksack, Knieschoner und Beintasche.
+## Halstuch/Gesichtstuch und Schlafrolle bleiben in der Spielerfarbe (Koop: Mitspieler erkennen).
+func _gear_real(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, lamps: bool, vest_c: int, lamp_c: int) -> void:
+	var hc := Data.hexcol(helm_c)
+	var helm := fig(Color(hc.r * 0.62 + 0.05, hc.g * 0.62 + 0.06, hc.b * 0.55 + 0.03).to_rgba32() >> 8)
+	var rim := fig(Data.hexcol(helm_c).darkened(0.55).to_rgba32() >> 8, 0.5)
+	var strap := fig(0x2b2620)
+	var webbing := fig(0x3a3a30)
+	var buckle := fig(0x6a6458, 0.6)
+	var pack := fig(pack_c)
+	var pack_d := fig(Data.hexcol(pack_c).darkened(0.25).to_rgba32() >> 8)
+	var vest := fig(vest_c if lamps else pack_c)
+	var vest_d := fig(Data.hexcol(vest_c if lamps else pack_c).darkened(0.2).to_rgba32() >> 8)
+	var scarf := fig(scarf_c)
+	var sc := Data.hexcol(scarf_c)
+	var tuch := fig(sc.lerp(Color(sc.get_luminance(), sc.get_luminance(), sc.get_luminance()), 0.45).darkened(0.4).to_rgba32() >> 8)
+	# Helm: flache Stahlschale mit Stoffbezug, Rand, Gummiband, Kinnriemen
+	var shell := addm(sph(3.95, 22, 10, true), helm, 0.45, 3.45, 0, r.head_pt)
+	shell.scale = Vector3(1.08, 0.74, 1.0)
+	addm(tor(4.2, 0.28, 28, 6), rim, 0.45, 3.47, 0, r.head_pt).scale = Vector3(1.06, 1, 0.98)
+	var band := addm(tor(3.85, 0.24, 28, 4), strap, 0.45, 4.25, 0, r.head_pt)
+	band.scale = Vector3(1.06, 1, 0.98)
+	for z in [-3.3, 3.3]:
+		_seg(Vector3(0.7, 3.5, z), Vector3(1.6, 0.0, z * 0.7), 0.3, strap, r.head_pt)
+	# Schutzbrille: Rahmen, dunkle Gläser, Band um den Helm
+	for z in [-0.88, 0.88]:
+		var fr := addm(cy(0.78, 0.86, 0.8, 14), strap, 2.95, 2.85, z, r.head_pt)
+		fr.rotation.z = PI / 2
+		var gl := addm(cy(0.66, 0.66, 0.16, 14), mat(0x1c2226, 0.12, 0.7), 3.38, 2.85, z, r.head_pt, false)
+		gl.rotation.z = PI / 2
+	addm(bx(0.4, 0.4, 0.5), strap, 3.05, 2.9, 0, r.head_pt)
+	var gband := addm(tor(3.0, 0.2, 24, 4), strap, 0.5, 2.95, 0, r.head_pt)
+	gband.scale = Vector3(1.0, 1, 0.92)
+	if lamps:
+		# Lampe seitlich am Helm
+		var lp := addm(cy(0.65, 0.65, 1.4, 12), fig(0x2e2a25, 0.6), 1.6, 4.4, -3.9, r.head_pt)
+		lp.rotation.z = PI / 2
+		addm(cy(0.52, 0.52, 0.2, 12), glow(lamp_c, 2.0), 2.35, 4.4, -3.9, r.head_pt, false).rotation.z = PI / 2
+	# Tuch vor Mund und Nase, dazu Halstuch
+	var mask := addm(cy(2.95, 3.2, 3.2, 20), tuch, 0.75, 0.65, 0, r.head_pt)
+	mask.scale = Vector3(1.0, 1, 0.86)
+	addm(tor(2.6, 1.15, 18, 8), scarf, 0.4, 0.4, 0, r.neck_pt)
+	# Plattenträger: Brust- und Rückenplatte, Bauchgurt, Schulterstücke, Magazintaschen, Funktasche
+	addm(rbx(1.8, 8.6, 9.2, 0.28), vest, 3.75, -1.4, 0, r.back_pt).rotation.z = -0.06
+	addm(rbx(1.8, 8.6, 8.8, 0.28), vest, -3.95, -1.0, 0, r.back_pt).rotation.z = 0.05
+	var cb := addm(cy(1, 1, 4.6, 20), vest_d, -0.1, -4.2, 0, r.back_pt)
+	cb.scale = Vector3(4.25, 1, 5.35)
+	for z in [-2.6, 2.6]:
+		_seg(Vector3(3.6, 2.9, z), Vector3(0.0, 4.9, z * 1.05), 1.1, vest, r.back_pt)
+		_seg(Vector3(0.0, 4.9, z * 1.05), Vector3(-3.8, 3.3, z), 1.1, vest, r.back_pt)
+	for z in [-2.6, 0.0, 2.6]:
+		addm(rbx(1.6, 3.4, 2.3, 0.35), vest_d, 4.95, -3.4, z, r.back_pt)
+		addm(rbx(0.5, 0.9, 1.6), strap, 5.75, -2.0, z, r.back_pt)
+	addm(rbx(1.3, 2.6, 2.0, 0.35), webbing, 4.7, 1.4, 2.6, r.back_pt)
+	addm(cy(0.18, 0.18, 3.2, 6), strap, 4.9, 3.6, 2.9, r.back_pt)
+	# Rucksack hinter der Rückenplatte: Hauptfach, Deckel, Seitentaschen, Schlafrolle, Riemen
+	var mainb := addm(rbx(6.0, 11.0, 8.6, 0.32), pack, -8.3, 0.6, 0, r.back_pt)
+	mainb.rotation.z = 0.05
+	addm(rbx(2.4, 1.6, 8.0, 0.4), pack_d, -8.4, 6.3, 0, r.back_pt)
+	addm(rbx(1.4, 6.0, 6.2, 0.35), pack_d, -11.6, -0.6, 0, r.back_pt)
+	addm(rbx(0.4, 1.4, 1.2), buckle, -12.3, 1.2, 0, r.back_pt)
+	for z in [-5.0, 5.0]:
+		addm(rbx(4.2, 6.8, 2.6, 0.4), pack_d, -8.2, -1.2, z, r.back_pt)
+		addm(rbx(0.4, 1.6, 0.6), strap, -6.4, 1.6, z * 1.08, r.back_pt)
+	addm(cy(2.4, 2.4, 11.0, 16), fig(roll_c), -8.5, 8.0, 0, r.back_pt).rotation.x = PI / 2
+	for z in [-3.0, 3.0]:
+		addm(tor(2.55, 0.28, 16, 4), strap, -8.5, 8.0, z, r.back_pt).rotation.x = PI / 2
+	# Gürtel mit Taschen, Holster und Beintasche; Knieschoner
+	if r.hip_pt:
+		var belt := addm(tor(4.6, 0.6, 26, 4), webbing, 0, 1.4, 0, r.hip_pt)
+		belt.scale = Vector3(0.96, 1, 1.12)
+		addm(rbx(0.6, 1.4, 1.8), buckle, 4.5, 1.4, 0, r.hip_pt)
+		for z in [-2.8, 2.8]:
+			addm(rbx(1.6, 2.6, 2.2, 0.35), pack_d, 3.9, 0.4, z, r.hip_pt)
+		addm(rbx(2.6, 3.0, 2.0, 0.35), pack, -3.6, 0.4, -4.0, r.hip_pt)
+		addm(rbx(2.4, 2.8, 1.6, 0.35), pack_d, -3.6, 0.4, 4.0, r.hip_pt)
+	if r.thigh_pts.size() == 2:
+		var tp := addm(rbx(2.6, 3.6, 1.5, 0.35), pack_d, 0.4, -5.5, 4.0, r.thigh_pts[1])
+		tp.rotation.x = 0.06
+		addm(bx(0.4, 0.5, 5.0), webbing, 0.4, -4.0, 2.4, r.thigh_pts[1])
+	for kp in r.knee_pts:
+		addm(rbx(1.3, 3.0, 2.9, 0.35), fig(0x2d2b27), 2.1, 0.2, 0, kp)
+
 func _build_gun() -> void:
 	var w := cur_w()
 	gun_mesh(gun_node, w)
@@ -5469,6 +5583,9 @@ func _build_gun() -> void:
 func gun_mesh(gg: Node3D, w: Dictionary) -> void:
 	for c in gg.get_children():
 		c.queue_free()
+	var rn = gg.get_parent().get_meta("runner", null) if gg.get_parent() else null
+	if rn:
+		rn.set_weapon(w.id)
 	var g: Material = G.gun
 	var wd: Material = G.wood
 	var B := func(a: float, b: float, c: float, x: float, y: float, z: float, m = null) -> MeshInstance3D:
@@ -5529,6 +5646,7 @@ func _human_mesh(h: Ent) -> void:
 	r.setup(Data.FEM.has(h.n), {"jacket": Data.hexcol(cl[0]), "pants": Data.hexcol(cl[1]), "boots": Data.hexcol(0x2c2620),
 		"gloves": Data.hexcol(0x2e2a25), "skin_tint": Color(skin.r / 0.776, skin.g / 0.612, skin.b / 0.49).clamp(Color(0.4, 0.4, 0.4), Color(1.25, 1.25, 1.25))})
 	_gear(r, cl[2], cl[4], cl[4], cl[0], false)
+	r.set_weapon("npc")
 	var gun := mat(0x262626, 0.4, 0.8, true)
 	var gl := 24.0 if h.w == "sg" else (15.0 if h.w == "smg" else 21.0)
 	addm(bx(gl, 3.4, 2.4), gun, gl / 2 - 6, 0, 0, r.hand_pt)

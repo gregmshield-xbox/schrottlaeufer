@@ -20,7 +20,8 @@ const MAX_PL := 4
 ## 1.00062: nur die Ziel-Funktion ist weg (Werkstatt und Anzeige, jeder für sich), sonst gleich
 ## 1.00063: Raketenwerfer statt MP (neue Meldung „pr“), ältere Versionen kennen ihn nicht, darum leer
 ## 1.00064: neue Möbel (Bett, Ofen) als Deckung ändern die Karte, darum leer
-const COMPAT := []
+## 1.00065: nur das Aussehen und die Waffenhaltung der Figuren sind neu, Karte und Meldungen gleich
+const COMPAT := ["1.00064"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]

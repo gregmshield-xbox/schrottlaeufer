@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 1.00065 – Spielfigur realistisch
+- Weite Uniform mit Tarnflecken statt hautengem Anzug, Hosen über den Stiefeln gebauscht, schmalere Arme
+- Plattenträger mit Brust- und Rückenplatte, Bauchgurt, drei Magazintaschen und Funktasche; Knieschoner und Beintasche
+- Flacher Stahlhelm mit Stoffbezug, Kinnriemen und Lampe an der Seite (statt der zwei Lampen vorn, die wie Comic-Augen aussahen)
+- Gesicht hinter Schutzbrille und Tuch; das Halstuch bleibt in der Spielerfarbe
+- Runder Rucksack statt Kisten-Form
+- Neue Waffenhaltung: das Gewehr liegt beim Zielen in der Schulter, beide Hände greifen zu; beim Sprinten vor der Brust
+- Nachladen: die linke Hand zieht das Magazin, holt ein neues vom Gürtel und setzt es ein; den Raketenwerfer trägt die Figur auf der Schulter
+- Gilt auch für Mitspieler und die anderen Läufer im Raid
+- Koop: 1.00064 und 1.00065 können zusammen spielen
+
 ## 1.00064 – Häuser von innen realistisch
 - Innenwände mit echtem Foto-Putz: alte Farbe (Kalkweiß, Hellgrün, Ocker, Grau, Rosa), abgeplatzte Stellen mit Ziegeln darunter, Ruß und Wasserflecken
 - Fußboden aus alten Holzdielen, zu den Wänden hin staubig, mit Putzbrocken und Ziegelsplittern; Bunker mit Betonboden

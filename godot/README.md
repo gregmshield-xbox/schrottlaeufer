@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00064** · ein Spiel von **Nebelwand**
+Version **1.00065** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -103,6 +103,7 @@ Neu in Godot:
 - Innenräume (seit 1.00064, `Ruins.real`): Vertex-Alpha 0,5 = Innenputz (damaged_plaster, Ziegelstellen bleiben rot, Decken ohne Ziegel), 0,375 = Dielen (weathered_brown_planks; Farbe r = Staub, g = Helligkeit), 0,25 = Holz (rough_wood, Balken, Bretterdecke, Geländer). Dielenboden im Erdgeschoss als eigenes Gitter knapp über dem Gelände (`_innen_boden`), Putzbrocken mit eigenem Zufall. Möbel mit demselben Shader (`moebel = 1`: Alpha 1 = Holz, 0 = ohne). Innenfarben hängen nur von der Lage ab, nie von `randf` – sonst wäre die Karte im Koop verschieden. `SL_INNEN=0` zeigt die alten Innenräume, Bilder mit `tests/innen_shot.tscn` (MAP, SEED, N, OUT)
 - Ernter (Foto-Look): Während `_enemy_mesh` ist `_metall_an` gesetzt, dann liefert `mat()` `_metall_mat` (Shader `shaders/metall.gdshader`, Bild rusty_metal_02, Alpha = Rostmaske, Projektion im Teil selbst). `SL_ERNTER=0` zeigt die alten Ernter
 - Figuren (Foto-Look): Körper mit `shaders/figur.gdshader` (Stoff denim_fabric_03, Leder brown_leather, Dreck unten, keine Kontur), Ausrüstung und Waffen über `fig()` → `_figur_mat` (metall.gdshader: Metall, Leder bei dunklen Teilen, sonst Segeltuch hessian_230, Uniform `stoff`). `SL_FIGUR=0` zeigt die alten Comic-Figuren
+- Figuren realistisch (seit 1.00065): Uniform weiter als der Körper (`weite` in `figur.gdshader`, Maske R/G), Tarnflecken; Ausrüstung in `_gear_real` (raid.gd) mit abgerundeten Formen `rbx()`; Knie- und Oberschenkelpunkte `knee_pts`/`thigh_pts` in `runner.gd`. Waffenhaltung per IK (`Runner.ArmIK`, läuft nach der Animation): Waffe (`hand_pt`) liegt an Schulter bzw. Brust, beide Hände an den Griffpunkten aus `Runner.GRIPS`; `set_weapon(id)` (ruft `gun_mesh` selbst auf), `reload(Dauer)` mit Magazinwechsel der linken Hand. Nur Aussehen, kein Netzcode. Schnelle Bilder ohne Raid: `tests/figur_nah.tscn` (OUT, POSE, W, NAH)
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
 - Grafik-Einstellungen im Reiter „Mehr“: vier Qualitätsstufen (Niedrig, Mittel, Hoch, Ultra), Auflösung (im Fenster Fenstergröße, im Vollbild Berechnungsauflösung mit FSR), Vollbild (auch F11/Alt+Enter), VSync, Bildrate-Begrenzung und FPS-Anzeige
 - Screenshot mit F12: wird als PNG in C:\Godot\Schrottlaeufer\Screens gespeichert

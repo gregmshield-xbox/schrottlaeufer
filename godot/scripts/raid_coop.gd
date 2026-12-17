@@ -546,7 +546,7 @@ func _recv(id: int, k: String, a: Array) -> void:
 			_beam_fx(q)
 		"rl":
 			if q.run:
-				q.run.reload()
+				q.run.reload(Data.WP[q.cur_id].rel if Data.WP.has(q.cur_id) else 1.8)
 		"pr":
 			# Rakete eines Mitspielers: nur zu sehen und zu hören, den Schaden meldet er selbst
 			q.mf_t = 0.1
