@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00060"
+const VERSION := "1.00061"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -181,8 +181,14 @@ func ziel_cost() -> Dictionary:
 		return {}
 	return cost(S.lv[z])
 
-func value(p: Dictionary) -> int:
-	return int(p.s + p.e * 3 + p.k * 8)
+## Credits für einen Raid: 1 je Schrott, 1 je Elektronik, 3 je Glutkern, dazu 1 je besiegtem Gegner.
+const CR_S := 1
+const CR_E := 1
+const CR_K := 3
+const CR_KILL := 1
+
+func value(p: Dictionary, kills := 0) -> int:
+	return int(p.s * CR_S + p.e * CR_E + p.k * CR_K + kills * CR_KILL)
 
 ## Stufe des Spielers = Ausrüstungsstufe (0 bis 5). Jede Stufe gibt mehr Leben und Ausdauer.
 func r_lvl() -> int:

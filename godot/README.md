@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00060** · ein Spiel von **Nebelwand**
+Version **1.00061** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -46,6 +46,7 @@ Alles aus der Web-Fassung 0.90006:
 
 - Intro mit Nebelwand-Logo, Erzählzeilen, Drohnen, Lichtschacht und Titel
 - Basis mit Raid-Auswahl, Werkstatt (Werkbank, Waffen, Händler mit Tausch und Kauf gegen Credits, Notluken-Schlüssel); der Händler steht auch in den Reitern „Waffen“ und „Ausrüstung“, Story, Raid-Protokoll und Einstellungen
+- Credits pro Raid (ab 1.00061): nach der Extraktion 1 je Schrott, 1 je Elektronik, 3 je Glutkern und 1 je besiegtem Gegner (Ernter und feindliche Läufer, die man selbst erledigt hat); `Data.value(p, kills)` mit `CR_S/CR_E/CR_K/CR_KILL`. Jeder Mitspieler bekommt seine Credits selbst; die Rufdauer am Ausgang hängt weiter nur am Beutegewicht
 - Sechs Gebiete mit eigener Tageszeit, Nebel und Himmel
 - Ernter (Drohnen und Wächter) mit Sichtkegel, Schleichen, Büsche, Lärm, Verstärkung
 - Andere Läufer, freundlich oder feindlich, mit Sprachausgabe

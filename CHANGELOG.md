@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00061 – Credits neu verteilt
+- Nach jeder Extraktion gibt es jetzt: 1 Credit je Schrott, 1 je Elektronik, 3 je Glutkern (vorher 1 / 3 / 8)
+- Neu: +1 Credit für jeden besiegten Gegner (Ernter und feindliche Läufer, die du selbst erledigst)
+- Der Abschluss-Bildschirm zeigt, wie viele Credits von besiegten Gegnern kommen
+- Bei einem verlorenen Raid gibt es wie bisher keine Credits
+- Koop: jeder bekommt seine eigenen Credits; 1.00060 und 1.00061 können zusammen spielen
+
 ## 1.00060 – Eine Stufe statt zwei
 - Die Stufe oben rechts ist jetzt dieselbe wie die Ausrüstungsstufe im Reiter „Ausrüstung“ (Start: Stufe 0, höchste: Stufe 5)
 - Leben und Ausdauer wachsen mit der Ausrüstung: jede Stufe +15 Leben und +20 Ausdauer (vorher hing das an der Zahl der erfolgreichen Raids)

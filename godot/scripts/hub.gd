@@ -272,7 +272,7 @@ func refresh(keep_focus := true) -> void:
 	for k in Data.MAT:
 		_mini_chip(stash, str(S.mat[k]), Data.MN[k])
 	_mini_chip(stash, str(S.cr), "Credits")
-	stash.get_child(stash.get_child_count() - 1).tooltip_text = "Credits bekommst du für die Beute, die du aus einem Raid rausbringst.\nAusgeben kannst du sie beim Händler (Werkstatt, Waffen, Ausrüstung)."
+	stash.get_child(stash.get_child_count() - 1).tooltip_text = "Credits gibt es nach jeder Extraktion: 1 je Schrott, 1 je Elektronik, 3 je Glutkern und 1 je besiegtem Gegner.\nAusgeben kannst du sie beim Händler (Werkstatt, Waffen, Ausrüstung)."
 	meta_l.visible = false
 	(lvl_big.get_parent().get_parent() as Control).tooltip_text = "%d Leben · %d Ausdauer\n%s" % [hp, st, ("%d von %d Raids überlebt" % [S.ok, S.raids]) if S.raids else "Noch kein Raid gelaufen"]
 	for c in tabs_box.get_children():
@@ -1353,7 +1353,7 @@ func _werk_tab() -> void:
 func _haendler(parent: Control) -> void:
 	var S := Data.S
 	var h := _card(parent, "Händler")
-	h.get_parent().tooltip_text = "Tauschen 3 : 1 oder Material mit Credits kaufen.\nCredits bekommst du für die Beute, die du aus einem Raid rausbringst."
+	h.get_parent().tooltip_text = "Tauschen 3 : 1 oder Material mit Credits kaufen.\nCredits gibt es nach jeder Extraktion: 1 je Schrott, 1 je Elektronik, 3 je Glutkern und 1 je besiegtem Gegner."
 	h.add_child(_sub("Tauschen · 3 : 1"))
 	var g := _grid(h, 2)
 	g.add_theme_constant_override("v_separation", 6)
@@ -1372,7 +1372,7 @@ func _haendler(parent: Control) -> void:
 		var b := _sbtn("%d %s kaufen · %d Credits" % [o.n, Data.MN[k], o.cr], _buy.bind(k), "", "buy" + k)
 		b.disabled = S.cr < o.cr
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.tooltip_text = "Credits bekommst du für die Beute, die du aus einem Raid rausbringst."
+		b.tooltip_text = "Credits gibt es nach jeder Extraktion: 1 je Schrott, 1 je Elektronik, 3 je Glutkern und 1 je besiegtem Gegner."
 		g2.add_child(b)
 
 func _sub(t: String) -> Label:

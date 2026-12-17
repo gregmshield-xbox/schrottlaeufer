@@ -1776,11 +1776,13 @@ func in_bush(x: float, y: float) -> bool:
 func los(ax: float, az: float, ah: float, bx: float, bz: float, bh: float) -> bool:
 	return seg_wall(ax, az, ah, bx, bz, bh) < 0.0
 
+## Credits für diesen Raid: Beute in der Tasche plus besiegte Gegner (Ernter und feindliche Läufer).
 func value() -> int:
-	return Data.value(pouch)
+	return Data.value(pouch, kills + pk)
 
+## Wie lange das Rufen am Ausgang dauert, hängt nur vom Gewicht der Beute ab (wie bisher).
 func need(L: Lift) -> float:
-	return 1.0 if L.t == "luke" else 3.0 + minf(9.0, value() / 12.0)
+	return 1.0 if L.t == "luke" else 3.0 + minf(9.0, (pouch.s + pouch.e * 3 + pouch.k * 8) / 12.0)
 
 func avail(L: Lift) -> bool:
 	return L.t == "offen" or (L.t == "zeit" and t >= L.at) or (L.t == "strom" and L.on) or (L.t == "luke" and has_key)
@@ -3708,6 +3710,8 @@ func end(ok: bool, why := "") -> void:
 		var v := value()
 		S.cr += v
 		txt = "+%d Schrott · +%d Elektronik · +%d Kern · +%d Credits" % [P.s, P.e, P.k, v]
+		if kills + pk > 0:
+			txt += " (davon %d für %d %s)" % [(kills + pk) * Data.CR_KILL, kills + pk, "besiegten Gegner" if kills + pk == 1 else "besiegte Gegner"]
 		if carry:
 			var pa: Array = S.get("parts", [0, 0, 0, 0, 0, 0])
 			while pa.size() < Data.MAPS.size():
