@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00062** · ein Spiel von **Nebelwand**
+Version **1.00063** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -64,7 +64,7 @@ Neu in Godot:
 
 - Einsatzgebiet nach Läuferstufe (kein Hochleveln im leichtesten Gebiet); Raid-Zeitlimit 10 Minuten, danach Atombomben-Zwischensequenz und Raid verloren
 - Basis-Menü: eigener Reiter „Ausrüstung“ (Stufe 0–5: 50/0/0 bis 500/250/5 Patronen/Sondermunition/Verbände); alle Reiter passen ohne Scrollen auf eine Seite (1600 × 900); die Ausrüstungsstufe ist zugleich die Stufe des Spielers oben rechts (je Stufe +15 Leben, +20 Ausdauer)
-- Startgewehr „Rost“ zum Start (Einzelschuss: jeder Schuss ein Abzug); das Sturmgewehr wird in der Werkstatt gebaut und ersetzt es; MP, Schrotflinte und Präzisionsgewehr brauchen Sondermunition (50/100/150 je Ausrüstungsstufe)
+- Startgewehr „Rost“ zum Start (Einzelschuss: jeder Schuss ein Abzug); das Sturmgewehr wird in der Werkstatt gebaut und ersetzt es; Slot 1 trägt immer das Start- bzw. Sturmgewehr „Stahlgewitter“, Slot 2 wahlweise Schrotflinte, Präzisionsgewehr oder Raketenwerfer; diese brauchen Sondermunition (50/100/150 je Ausrüstungsstufe, der Raketenwerfer 5 je Rakete)
 - Ausrüstung (Werkstatt): Stufe 1 = 100 Patronen + 1 Verband, Stufe 2 = 200 + 2 (20 Schrott, 8 Elektronik, 2 Glutkerne), Stufe 3 = 300 + 3 (40 Schrott, 16 Elektronik, 5 Glutkerne); Patronen gelten für alle Waffen, Nachschub aus Kisten nur bis zur Grenze
 - Realistische Gegnerschüsse: Gewehrkugeln mit dünner Leuchtspur und Mündungsfeuer, Staub beim Einschlag, Knall und Pfeifen bei knappen Vorbeischüssen
 - Drohnen mit drei Waffen: Laser (blinkender Zielstrahl, dann greller Schuss – rechtzeitig zur Seite gehen), Raketen (zwei pro Salve, lenken kurz nach, Explosion mit Flächenschaden) und Flammenwerfer (kommt nah heran, die Flamme schwenkt langsam hinterher); erkennbar an Laserlauf, Raketenwerfern oder Düse mit blauer Zündflamme
@@ -154,6 +154,7 @@ Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen 
 - Eigene Schüsse: Treffer wird sofort beim Abdrücken entschieden (`_trace_shot` in `raid.gd`), die Kugel ist danach nur Leuchtspur (`tr`). Der Gast meldet Treffer mit `co.hit`.
 - Neue Angriffe oder Gegenstände im Raid brauchen eine Meldung an die Gäste (`co.ev(...)`, Liste `SHAPE` in `raid_coop.gd`).
 - Bereit-Meldung: Gäste melden in der Lobby „Bereit“ (`Net.toggle_ready`, `peers[id].rdy`); der Gastgeber startet erst, wenn `Net.all_ready()`. Beim Start wird alles zurückgesetzt. Koop-Tests müssen beim Gast nach dem Beitritt `Net.toggle_ready()` aufrufen und beim Gastgeber auf `Net.all_ready()` warten. Test: `tests/bereit.tscn` (ROLE, NR, N, SHOT).
+- Raketenwerfer (`rl`): Ziel wird wie bei Kugeln sofort bestimmt, die Rakete fliegt sichtbar hin (`prk`, Meldung `pr` an alle, nur Bild und Ton). Die Druckwelle rechnet nur der Schütze (`_rl_blast`, Gast meldet mit `co.hit`). Test: `tests/raketen.tscn` (solo oder ROLE/NR/N).
 - Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
 
 ## Schwierigkeit

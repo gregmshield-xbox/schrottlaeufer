@@ -30,7 +30,7 @@ func run() -> void:
 		await wait(2)
 	for u in ["waffe", "panzer", "tempo", "drohne"]:
 		hub._build_upg(u)
-	for w in ["smg", "sg", "sn"]:
+	for w in ["rl", "sg", "sn"]:
 		hub._make_wp(w)
 	hub._slot(1, "sn")
 	hub._trade("s", "k")

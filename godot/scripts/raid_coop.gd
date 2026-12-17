@@ -406,7 +406,7 @@ func recv(id: int, k: String, a: Array) -> void:
 ## Aufbau der Nachrichten: Zahl der Werte und Typen ("i" Zahl, "v" Vektor, "s" Text, "a" Liste, "b" ja/nein, "f" Kugeln)
 const SHAPE := {"rdy": "i", "go": "", "b": "f", "hit": "a", "ns": "i", "die": "iviii", "hd": "iiiii", "sp": "iiiis", "lc": "ivi",
 	"lf": "ivv", "rk": "ivvii", "st": "i", "rev": "ii", "say": "is", "cr": "ii", "gen": "", "lu": "i", "pq": "", "pt": "i", "pd": "ii",
-	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": ""}
+	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv"}
 
 func _valid(k: String, a: Array) -> bool:
 	if not SHAPE.has(k) or a.size() != SHAPE[k].length():
@@ -448,7 +448,7 @@ func _recv(id: int, k: String, a: Array) -> void:
 						continue
 					var dm := clampf(float(h[2]), 0.0, 600.0)
 					if str(h[0]) == "e":
-						var e = _eid.get(int(h[1]))
+						var e = _ent(int(h[1]))
 						if e:
 							R.hit_e(e, dm, h[3], q)
 					elif int(h[1]) >= 0 and int(h[1]) < R.hu.size():
@@ -547,6 +547,20 @@ func _recv(id: int, k: String, a: Array) -> void:
 		"rl":
 			if q.run:
 				q.run.reload()
+		"pr":
+			# Rakete eines Mitspielers: nur zu sehen und zu hören, den Schaden meldet er selbst
+			q.mf_t = 0.1
+			R.prk(a[0], a[1], false)
+
+## Ernter nach Nummer; beim Gastgeber auch Nachschub-Drohnen, die erst im Raid dazukamen
+func _ent(id: int):
+	var e = _eid.get(id)
+	if e == null:
+		for x in R.en:
+			if x.id == id:
+				_eid[id] = x
+				return x
+	return e
 
 ## Kugeln eines anderen PCs nachfliegen lassen
 func _bullets(q, id: int, f: PackedFloat32Array) -> void:

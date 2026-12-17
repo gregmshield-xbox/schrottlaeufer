@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bpygo2bg2p2ud"
-path="res://.godot/imported/reload_smg.wav-bc5fd9cc5837961d9031e4d1e8fffeed.sample"
+uid="uid://d2o1go0n5720e"
+path="res://.godot/imported/reload_rl.wav-e4bc878626fab3558b10ae34d2adea63.sample"
 
 [deps]
 
-source_file="res://assets/audio/reload_smg.wav"
-dest_files=["res://.godot/imported/reload_smg.wav-bc5fd9cc5837961d9031e4d1e8fffeed.sample"]
+source_file="res://assets/audio/reload_rl.wav"
+dest_files=["res://.godot/imported/reload_rl.wav-e4bc878626fab3558b10ae34d2adea63.sample"]
 
 [params]
 

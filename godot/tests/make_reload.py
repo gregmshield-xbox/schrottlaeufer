@@ -9,7 +9,7 @@ subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', os.path.join(here, '
 _, x = wf.read(tmp); x = x.astype(float) / 32768
 ON = [0.57, 0.90, 1.28, 1.39, 1.85, 2.20, 2.52, 2.97]   # Anfänge der einzelnen Geräusche
 END = 3.22
-REL = {"rf": 2.0, "ar": 1.8, "smg": 1.5, "sg": 2.4, "sn": 2.6}
+REL = {"rf": 2.0, "ar": 1.8, "rl": 3.6, "sg": 2.4, "sn": 2.6}
 for wid, rel in REL.items():
     k = min(1.0, (rel - 0.15) / (ON[-1] - ON[0]))
     n = int((0.05 + (ON[-1] - ON[0]) * k + (END - ON[-1]) + 0.1) * SR)

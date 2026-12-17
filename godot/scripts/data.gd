@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00062"
+const VERSION := "1.00063"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -34,12 +34,14 @@ const LV_ST := 20
 
 const WP := {
 	"rf": {"id": "rf", "n": "Startgewehr „Rost“", "d": "Einzelschuss – jeder Schuss ein Abzug", "rate": 0.3, "dmg": 14, "pel": 1, "spr": 0.012, "mag": 10, "rel": 2.0, "kick": 0.03, "shake": 2.2, "zoom": 0.35, "spd": 1100.0, "range": 1000.0, "mz": 23.0, "cost": null, "mech": "", "mechD": 0.0, "semi": true, "am": "n"},
-	"ar": {"id": "ar", "n": "Sturmgewehr „Ferro“", "d": "Vollautomatisch, vielseitig – ersetzt das Startgewehr", "rate": 0.088, "dmg": 7, "pel": 1, "spr": 0.022, "mag": 30, "rel": 1.8, "kick": 0.012, "shake": 1.4, "zoom": 0.3, "spd": 950.0, "range": 900.0, "mz": 20.5, "cost": {"s": 15, "e": 6, "k": 1}, "mech": "", "mechD": 0.0, "am": "n"},
-	"smg": {"id": "smg", "n": "MP „Hornisse“", "d": "Sehr schnell, kurze Reichweite", "rate": 0.07, "dmg": 6, "pel": 1, "spr": 0.045, "mag": 40, "rel": 1.5, "kick": 0.008, "shake": 0.9, "zoom": 0.22, "spd": 850.0, "range": 600.0, "mz": 12.5, "cost": {"s": 10, "e": 4, "k": 0}, "mech": "", "mechD": 0.0, "am": "s"},
+	"ar": {"id": "ar", "n": "Sturmgewehr „Stahlgewitter“", "d": "Vollautomatisch, vielseitig – ersetzt das Startgewehr", "rate": 0.088, "dmg": 7, "pel": 1, "spr": 0.022, "mag": 30, "rel": 1.8, "kick": 0.012, "shake": 1.4, "zoom": 0.3, "spd": 950.0, "range": 900.0, "mz": 20.5, "cost": {"s": 15, "e": 6, "k": 1}, "mech": "", "mechD": 0.0, "am": "n"},
+	"rl": {"id": "rl", "n": "Raketenwerfer „Donner“", "d": "Sehr langsam, aber verheerend: Die Druckwelle zerstört auch Drohnen daneben. Eine Rakete kostet 5 Sondermunition.", "rate": 2.2, "dmg": 160, "pel": 1, "spr": 0.004, "mag": 1, "rel": 3.6, "kick": 0.11, "shake": 7.0, "zoom": 0.3, "spd": 520.0, "range": 1400.0, "mz": 20.0, "cost": {"s": 22, "e": 8, "k": 3}, "mech": "", "mechD": 0.0, "am": "s", "per": 5, "rk": 110.0},
 	"sg": {"id": "sg", "n": "Schrotflinte „Brecher“", "d": "8 Kugeln, stark auf kurze Distanz", "rate": 0.85, "dmg": 8, "pel": 8, "spr": 0.09, "mag": 6, "rel": 2.4, "kick": 0.07, "shake": 5.0, "zoom": 0.18, "spd": 800.0, "range": 380.0, "mz": 23.0, "cost": {"s": 18, "e": 6, "k": 2}, "mech": "pump", "mechD": 0.38, "am": "s"},
 	"sn": {"id": "sn", "n": "Präzisionsgewehr „Falke“", "d": "Hoher Schaden, Zielfernrohr", "rate": 1.2, "dmg": 65, "pel": 1, "spr": 0.003, "mag": 5, "rel": 2.6, "kick": 0.09, "shake": 6.0, "zoom": 0.62, "spd": 1700.0, "range": 1600.0, "mz": 29.0, "cost": {"s": 25, "e": 10, "k": 5}, "mech": "bolt", "mechD": 0.52, "am": "s"},
 }
-const WP_ORDER := ["rf", "ar", "smg", "sg", "sn"]
+const WP_ORDER := ["rf", "ar", "rl", "sg", "sn"]
+## Slot 1 trägt immer das Start- bzw. Sturmgewehr, Slot 2 eine dieser Waffen
+const WP_SLOT2 := ["sg", "sn", "rl"]
 ## Munitionsarten: normale Patronen (Start- und Sturmgewehr) und Sondermunition (alle anderen)
 const AM_N := {"n": "Patronen", "s": "Sondermunition"}
 
@@ -422,9 +424,33 @@ func load_state() -> void:
 		S.story_v = 3
 	if typeof(S.load) != TYPE_ARRAY or S.load.size() < 2:
 		S.load = ["rf", null]
+	_fix_weapons()
 	_testpaket()
 	_late_medals()
 	S.map = cur_map()
+
+## Waffen aufräumen: die MP ist seit 1.00063 der Raketenwerfer; Slot 1 = Start-/Sturmgewehr, Slot 2 = Sonderwaffe
+func _fix_weapons() -> void:
+	var own: Array = []
+	for id in S.own:
+		var w := "rl" if str(id) == "smg" else str(id)
+		if WP.has(w) and not own.has(w):
+			own.append(w)
+	if not own.has("ar") and not own.has("rf"):
+		own.push_front("rf")
+	S.own = own
+	fix_load()
+
+## Slot 1 immer Start- bzw. Sturmgewehr; Slot 2 nur Schrotflinte, Präzisionsgewehr oder Raketenwerfer
+func fix_load() -> void:
+	var l: Array = []
+	for i in 2:
+		var v = S.load[i] if S.load.size() > i else null
+		l.append("rl" if v == "smg" else v)
+	var l2 = l[1]
+	if l2 == null or not WP_SLOT2.has(l2) or not S.own.has(l2):
+		l2 = l[0] if WP_SLOT2.has(l[0]) and S.own.has(l[0]) else null
+	S.load = ["ar" if S.own.has("ar") else "rf", l2]
 
 ## Testpaket: liegt eine Datei „testpaket.json“ im Projektordner oder neben der exe, bekommt der
 ## Läufer einmalig alle Ausbaustufen und 5 Senderteile (zum Testen des Spielendes). Die Datei wird danach gelöscht.
@@ -435,7 +461,7 @@ func _testpaket() -> void:
 		for k in S.lv:
 			S.lv[k] = MAX
 		S.ausr = AUSR.size() - 1
-		S.own = ["ar", "smg", "sg", "sn"]
+		S.own = ["ar", "rl", "sg", "sn"]
 		S.load = ["ar", "sn"]
 		S.mat = {"s": 999, "e": 999, "k": 99}
 		S.cr = 9999

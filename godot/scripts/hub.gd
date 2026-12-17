@@ -1389,7 +1389,7 @@ func _waff_tab() -> void:
 	var S := Data.S
 	var cs := _cols(2)
 	var v := _card(cs[0], "Waffen")
-	v.get_parent().tooltip_text = "Zwei Waffen mitnehmen, im Raid mit Y wechseln."
+	v.get_parent().tooltip_text = "Slot 1: immer Start- bzw. Sturmgewehr. Slot 2: Schrotflinte, Präzisionsgewehr oder Raketenwerfer. Im Raid mit Y wechseln."
 	var g := v
 	for id in Data.WP_ORDER:
 		# Startgewehr nur, solange man es hat; das Sturmgewehr ersetzt es
@@ -1400,12 +1400,18 @@ func _waff_tab() -> void:
 		var am: String = Data.AM_N[wp.get("am", "n")]
 		var stats := "Schaden %d%s · %s · Magazin %d · %s" % [wp.dmg, (" × %d" % wp.pel) if wp.pel > 1 else "", "Einzelschuss" if wp.get("semi", false) else "%d Schuss/min" % round(60.0 / wp.rate), wp.mag, am]
 		var btns := []
-		if own:
-			for i in 2:
-				var on: bool = S.load[i] == id
-				var b := _sbtn("Slot %d%s" % [i + 1, " ✓" if on else ""], _slot.bind(i, id), "Ziel" if on else "", "ws%d%s" % [i, id])
-				b.custom_minimum_size.x = 70
-				btns.append(b)
+		if own and not Data.WP_SLOT2.has(id):
+			# Start- bzw. Sturmgewehr liegt immer in Slot 1
+			var b := _sbtn("Slot 1 ✓", Callable(), "Ziel", "ws0" + id)
+			b.disabled = true
+			b.tooltip_text = "Liegt immer in Slot 1."
+			b.custom_minimum_size.x = 70
+			btns.append(b)
+		elif own:
+			var on: bool = S.load[1] == id
+			var b := _sbtn("Slot 2%s" % (" ✓" if on else ""), _slot.bind(1, id), "Ziel" if on else "", "ws1" + id)
+			b.custom_minimum_size.x = 70
+			btns.append(b)
 		else:
 			var b := _sbtn("Herstellen", _make_wp.bind(id), "Pri", "wm" + id)
 			b.disabled = not Data.can_pay(wp.cost)
@@ -1422,14 +1428,11 @@ func _build_upg(id: String) -> void:
 		Sfx.play("loot")
 	_act()
 
-func _slot(i: int, id: String) -> void:
+## Slot 2 wählen; nochmal anklicken nimmt die Waffe wieder heraus. Slot 1 bleibt fest.
+func _slot(_i: int, id: String) -> void:
 	var S := Data.S
-	if S.load[1 - i] == id:
-		S.load[1 - i] = S.load[i]
-	S.load[i] = id
-	if S.load[0] == null:
-		S.load[0] = S.load[1]
-		S.load[1] = null
+	S.load[1] = null if S.load[1] == id else id
+	Data.fix_load()
 	Sfx.play("swap")
 	_act()
 
@@ -1441,13 +1444,11 @@ func _make_wp(id: String) -> void:
 		if id == "ar" and S.own.has("rf"):
 			# Sturmgewehr ersetzt das Startgewehr
 			S.own[S.own.find("rf")] = "ar"
-			for i in 2:
-				if S.load[i] == "rf":
-					S.load[i] = "ar"
 		else:
 			S.own.append(id)
-			if S.load[1] == null:
+			if S.load[1] == null and Data.WP_SLOT2.has(id):
 				S.load[1] = id
+		Data.fix_load()
 		Sfx.play("loot")
 	_act()
 
@@ -1464,7 +1465,7 @@ func _ausr_tab() -> void:
 	var A: Dictionary = Data.AUSR[lv]
 	var cs := _cols(2)
 	var v := _card(cs[0], "Ausrüstung")
-	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze.\nAb Stufe 1 hast du in jedem Raid einen Notluken-Schlüssel dabei: Er öffnet die Notluke sofort.\nDie Ausrüstungsstufe ist auch deine Stufe oben rechts: jede Stufe +%d Leben, +%d Ausdauer." % [Data.LV_HP, Data.LV_ST]
+	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: Schrotflinte, Präzisionsgewehr, Raketenwerfer (5 je Rakete). Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze.\nAb Stufe 1 hast du in jedem Raid einen Notluken-Schlüssel dabei: Er öffnet die Notluke sofort.\nDie Ausrüstungsstufe ist auch deine Stufe oben rechts: jede Stufe +%d Leben, +%d Ausdauer." % [Data.LV_HP, Data.LV_ST]
 	v.get_parent().tooltip_text = _tip(tip)
 	var big := UI.hbox(6)
 	_mini_chip(big, str(A.ammo), "Patronen")

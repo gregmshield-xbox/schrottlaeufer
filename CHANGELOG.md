@@ -1,5 +1,14 @@
 # Versionsverlauf
 
+## 1.00063 – Raketenwerfer statt MP, feste Waffen-Slots
+- Slot 1 trägt immer das Start- bzw. Sturmgewehr; im Reiter „Waffen“ wählst du nur noch, was in Slot 2 liegt (Schrotflinte, Präzisionsgewehr oder Raketenwerfer). Nochmal anklicken nimmt die Waffe aus Slot 2
+- Das Sturmgewehr heißt jetzt „Stahlgewitter“
+- Die MP „Hornisse“ ist weg. Neu: Raketenwerfer „Donner“ – 160 Schaden, eine Rakete im Rohr, sehr langsames Nachladen (3,6 s). Die Druckwelle (Umkreis 110) trifft alles daneben, zwei Drohnen nebeneinander gehen mit einem Schuss kaputt
+- Eine Rakete kostet 5 Sondermunition; Klang aus Gregs Aufnahme
+- Wer schon eine MP hatte, bekommt dafür den Raketenwerfer
+- Koop: Mitspieler sehen und hören die Raketen der anderen; Fehler behoben: Gäste konnten Nachschub-Drohnen (die erst im Raid kommen) nicht beschädigen
+- Koop: alle brauchen 1.00063
+
 ## 1.00062 – Ziel-Funktion entfernt
 - Die Knöpfe „Als Ziel“ in der Werkstatt sind weg
 - Unten links in der Tasche steht nur noch, was du im Raid gefunden hast (kein „/Bedarf“ mehr)

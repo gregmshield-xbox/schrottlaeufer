@@ -226,6 +226,9 @@ class Rkt:
 	var sm: CPUParticles3D
 	var src
 	var tq: Player
+	var pl := false   ## Rakete eines Spielers (Raketenwerfer): fliegt gerade zum Ziel
+	var mine := false ## eigene Rakete: nur dieser PC rechnet den Schaden
+	var rad := 0.0
 
 ## Trümmerteil oder Wrack: fällt, dreht sich, bleibt liegen, raucht
 class Deb:
@@ -606,9 +609,10 @@ func _ready() -> void:
 	var pool := {"n": int(A.ammo), "s": int(A.sp)}
 	for id in slots:
 		var k: String = Data.WP[id].get("am", "n")
-		var m: int = mini(Data.WP[id].mag, pool[k])
+		var per: int = int(Data.WP[id].get("per", 1))
+		var m: int = mini(Data.WP[id].mag, pool[k] / per)
 		ammo[id] = m
-		pool[k] -= m
+		pool[k] -= m * per
 	res = pool.n
 	res_s = pool.s
 	hum = AudioStreamPlayer3D.new()
@@ -1824,7 +1828,7 @@ func loot(c: Crate) -> void:
 	var uses_s := false
 	for id in slots:
 		var k: String = Data.WP[id].get("am", "n")
-		carried[k] += ammo[id]
+		carried[k] += ammo[id] * int(Data.WP[id].get("per", 1))
 		uses_s = uses_s or k == "s"
 	if carried.n < A.ammo and randf() < (0.75 if c.rare else 0.45):
 		var n: int = mini(ri(25, 40) if c.rare else ri(10, 22), A.ammo - carried.n)
@@ -2168,13 +2172,15 @@ func heal() -> void:
 	heal_acc = 0.0
 
 ## Munitionsvorrat passend zur Waffe (normale Patronen oder Sondermunition)
+## Vorrat für diese Waffe (beim Raketenwerfer in Raketen: je Rakete „per“ Sondermunition)
 func pool_of(w: Dictionary) -> int:
-	return res_s if w.get("am", "n") == "s" else res
+	return res_s / int(w.get("per", 1)) if w.get("am", "n") == "s" else res
 
 func take_pool(w: Dictionary, n: int) -> int:
 	if w.get("am", "n") == "s":
-		var t := mini(n, res_s)
-		res_s -= t
+		var per: int = int(w.get("per", 1))
+		var t := mini(n, res_s / per)
+		res_s -= t * per
 		return t
 	var t2 := mini(n, res)
 	res -= t2
@@ -2305,6 +2311,9 @@ func aim_t(rc: Dictionary) -> Dictionary:
 	return {"p": c + d * tt, "lock": false}
 
 func fire_p(w: Dictionary) -> void:
+	if w.has("rk"):
+		_fire_rl(w)
+		return
 	var a := aim_t(rig_c())
 	var ap: Vector3 = a.p
 	var ca := cos(p.ang)
@@ -2335,6 +2344,107 @@ func fire_p(w: Dictionary) -> void:
 			_my_hit_h(hit.e, dmg, hp)
 		elif hit.e is Ent:
 			_my_hit_e(hit.e, dmg, hp, Vector3(dv.x, dv.y, dv.z) * w.spd)
+
+## Raketenwerfer: Ziel sofort bestimmen (wie bei Kugeln), die Rakete fliegt sichtbar dorthin und
+## explodiert. Die Druckwelle trifft alle Ernter und feindlichen Läufer im Umkreis (auch mehrere Drohnen).
+func _fire_rl(w: Dictionary) -> void:
+	var a := aim_t(rig_c())
+	var ap: Vector3 = a.p
+	var ca := cos(p.ang)
+	var sa := sin(p.ang)
+	var L: float = 8 + w.mz
+	var x0 := p.x + ca * L - sa * 2.2
+	var z0 := p.y + sa * L + ca * 2.2
+	var h0: float = 34 - 12 * cr + jz + el
+	var dd := hyp3(ap.x - x0, ap.z - z0, ap.y - h0)
+	var off: float = dd * w.spr * (1 - 0.7 * ads)
+	var dv := Vector3(ap.x + rnd(-off, off) - x0, ap.y - h0, ap.z + rnd(-off, off) - z0)
+	if dv.length_squared() < 1e-6:
+		dv = Vector3(ca, 0, sa)
+	dv = dv.normalized()
+	var hit := _trace_shot(x0, z0, h0, dv, w.range)
+	var d: float = maxf(4.0, float(hit.d))
+	var gy := gh(x0, z0)
+	var mz := Vector3(x0, gy + h0, z0)
+	var tg := Vector3(x0 + dv.x * d, 0, z0 + dv.z * d)
+	tg.y = gh(tg.x, tg.z) + maxf(4.0, h0 + dv.y * d)
+	if co:
+		co.all("pr", [mz, tg])
+	prk(mz, tg, true, w)
+
+## Rakete eines Spielers in die Welt setzen. mine = eigener Schuss (nur dann gibt es Schaden).
+func prk(mz: Vector3, tg: Vector3, mine: bool, w: Dictionary = Data.WP.rl) -> void:
+	_mats_fx()
+	var r := Rkt.new()
+	r.pl = true
+	r.mine = mine
+	r.x = mz.x; r.y = mz.z; r.h = mz.y - gh(mz.x, mz.z)
+	var spd: float = w.spd
+	r.v = (tg - mz).normalized() * spd
+	r.life = mz.distance_to(tg) / spd
+	r.home = 0.0
+	r.dmg = w.dmg * (p.dm if mine else 1.0)
+	r.rad = w.rk
+	var n := Node3D.new()
+	world.add_child(n)
+	n.global_position = mz
+	var body := addm(cy(1.4, 1.4, 9, 8), mat(0x4a4f3a, 0.6), 0, 0, 0, n)
+	body.rotation.x = PI / 2
+	var tip := addm(cy(0, 1.4, 3.0, 8), mat(0xc83a2a, 0.6), 0, 0, -6.0, n)
+	tip.rotation.x = -PI / 2
+	for i in 4:
+		var f := addm(bx(0.3, 2.6, 2.4), mat(0x2c2f26), 0, 0, 3.8, n)
+		f.rotation.z = i * PI / 2
+	var fl := addm(sph(2.0, 8, 6), _glow_add(Color(1.0, 0.75, 0.35, 0.95)), 0, 0, 5.6, n, false)
+	fl.scale = Vector3(1, 1, 2.4)
+	n.scale = Vector3.ONE * 1.4
+	if r.v.length() > 1.0:
+		n.look_at(mz + r.v, Vector3.UP)
+	r.node = n
+	r.sm = smoke_fx(n, Vector3(0, 0, 6), 12, 0.2)
+	r.sm.lifetime = 1.6
+	r.sm.amount = 40
+	r.sm.initial_velocity_min = 3
+	r.sm.initial_velocity_max = 10
+	rkts.append(r)
+	muzzle_flash(mz, 2.2)
+	if not mine:
+		Sfx.play_at(self, "gun_rl", mz, 1.0)
+	smoke_fx_puff(mz)
+
+## kleine Rauchwolke an der Mündung
+func smoke_fx_puff(pos: Vector3) -> void:
+	var n := Node3D.new()
+	world.add_child(n)
+	n.global_position = pos
+	var sm := smoke_fx(n, Vector3.ZERO, 22, 0.75)
+	sm.one_shot = true
+	sm.explosiveness = 0.8
+	sm.amount = 14
+	var d := Deb.new()
+	d.node = n
+	d.rest = true
+	d.life = 3.0
+	debs.append(d)
+
+## Druckwelle der eigenen Rakete: Schaden an allem im Umkreis, nach außen schwächer
+func _rl_blast(x: float, z: float, h: float, dmg: float, rad: float) -> void:
+	var gy := gh(x, z)
+	var c := Vector3(x, gy + h, z)
+	for e in en.duplicate():
+		if e.hp <= 0:
+			continue
+		var ep := Vector3(e.x, gh(e.x, e.y) + e.h, e.y)
+		var d := maxf(0.0, c.distance_to(ep) - e.r)
+		if d < rad:
+			_my_hit_e(e, dmg * (1.0 - 0.4 * d / rad), ep, (ep - c).normalized() * 300.0)
+	for hh in hu:
+		if hh.hp <= 0 or team(hh) == "p":
+			continue
+		var hp := Vector3(hh.x, gh(hh.x, hh.y) + 30.0, hh.y)
+		var d2 := c.distance_to(hp)
+		if d2 < rad:
+			_my_hit_h(hh, dmg * (1.0 - 0.4 * d2 / rad), hp)
 
 ## Eigener Schuss als gerade Linie (Länge L): erster Ernter oder feindlicher Läufer davor,
 ## Wände und Boden halten auf. Ergebnis: {d = Entfernung bis Treffer/Einschlag, e = Ziel oder null, hu}
@@ -2842,7 +2952,7 @@ func _player_step(dt: float) -> void:
 			ammo[W0.id] -= 1
 			flash = 0.06
 			fire_p(W0)
-			noise_at({"sn": 650, "sg": 550, "smg": 380}.get(W0.id, 450))
+			noise_at({"sn": 650, "sg": 550, "rl": 750}.get(W0.id, 450))
 			cd = W0.rate + maxf(cd, -dt)   # Rest mitnehmen: gleichmäßiger Feuerrhythmus
 			if W0.id == "ar" and Sfx.streams.has("ar_loop"):
 				_ar_sound(true)
@@ -2852,7 +2962,7 @@ func _player_step(dt: float) -> void:
 				var mech: String = W0.mech
 				get_tree().create_timer(W0.mechD).timeout.connect(func(): Sfx.play("mech_" + mech))
 			if Sfx.pad_on:
-				var big: bool = W0.pel > 1 or W0.id == "sn"
+				var big: bool = W0.pel > 1 or W0.id == "sn" or W0.id == "rl"
 				Sfx.rumble(minf(1, 0.1 + W0.shake * 0.08), minf(1, W0.shake * 0.12), 140 if big else 45)
 			p.pitch = minf(0.85, p.pitch + W0.kick * (1 - 0.4 * ads))
 			p.ang += rnd(-1, 1) * W0.kick * 0.3
@@ -5271,7 +5381,7 @@ func _build_gun() -> void:
 	gun_mesh(gun_node, w)
 	mf.position = Vector3(w.mz, 0.6, 0)
 	pl.position = Vector3(w.mz + 2, 1, 0)
-	mf.scale = Vector3.ONE * (1.8 if (w.pel > 1 or w.id == "sn") else 1.0)
+	mf.scale = Vector3.ONE * (2.4 if w.id == "rl" else (1.8 if (w.pel > 1 or w.id == "sn") else 1.0))
 
 func gun_mesh(gg: Node3D, w: Dictionary) -> void:
 	for c in gg.get_children():
@@ -5295,9 +5405,12 @@ func gun_mesh(gg: Node3D, w: Dictionary) -> void:
 			B.call(14, 3.6, 2.6, 4, 0, 0); C.call(0.8, 10, 15.5, 0.6, 0)
 			B.call(2.4, 6, 2, 4, -4, 0).rotation.z = -0.25
 			B.call(2.2, 4, 2, -0.5, -3.4, 0); B.call(8, 3.4, 2.4, -6, -0.8, 0, wd); B.call(5, 1.6, 1.6, 5, 2.6, 0)
-		"smg":
-			B.call(10, 4, 2.6, 2, 0, 0); C.call(0.9, 5, 9.5, 0.6, 0); B.call(2, 8, 1.8, 3, -5.5, 0)
-			B.call(2.2, 4, 2, -1, -3.4, 0); B.call(6, 1.2, 1.2, -6, -0.4, 0); B.call(6, 1.2, 1.2, -6, 1.4, 0)
+		"rl":
+			# Raketenwerfer: dickes Rohr über der Schulter, Trichter hinten, Griff und Visier
+			var olive := fig(0x4a4f3a, 0.85)
+			C.call(2.3, 34, 3, 1.2, 0, olive); C.call(2.8, 3, 19.5, 1.2, 0, fig(0x2c2f26, 0.8)); C.call(3.0, 3, -14.5, 1.2, 0, fig(0x2c2f26, 0.8))
+			B.call(2.2, 4.4, 2, 2, -3.6, 0); B.call(2.2, 4, 2, -4, -3.2, 0); B.call(3, 2.6, 1.2, 6, 4.2, -1.6)
+			C.call(0.9, 6, 1, 1.2, 3.4, fig(0xc83a2a, 0.6))
 		"sg":
 			C.call(1.3, 20, 13, 0.8, 0); B.call(12, 3.6, 2.8, 1, -0.6, 0); B.call(7, 2.6, 3, 9, -1.6, 0, wd)
 			B.call(9, 3.6, 2.6, -8, -1.2, 0, wd); B.call(2.2, 4, 2, -1, -3.6, 0)
@@ -6295,6 +6408,31 @@ func _rockets(dt: float) -> void:
 	for r in rkts:
 		r.life -= dt
 		r.home -= dt
+		if r.pl:
+			r.x += r.v.x * dt
+			r.y += r.v.z * dt
+			var pg := gh(r.x, r.y)
+			var ppos := r.node.global_position + r.v * dt
+			r.h = ppos.y - pg
+			r.node.global_position = ppos
+			if r.life > 0.0:
+				keep.append(r)
+				continue
+			explode(r.x, r.y, maxf(r.h, 4.0), r.dmg, r.rad, null, false)
+			if r.mine:
+				_rl_blast(r.x, r.y, maxf(r.h, 4.0), r.dmg, r.rad)
+			r.sm.emitting = false
+			var pd := Deb.new()
+			pd.node = Node3D.new()
+			world.add_child(pd.node)
+			r.sm.reparent(pd.node)
+			pd.rest = true
+			pd.life = 2.0
+			debs.append(pd)
+			r.node.queue_free()
+			if over:
+				return
+			continue
 		if r.home > 0.0 and r.tq:
 			# leicht nachlenken
 			var tg := Vector3(r.tq.x, gh(r.tq.x, r.tq.y) + 30.0 + r.tq.jz + r.tq.el, r.tq.y)
@@ -6342,7 +6480,7 @@ func _rockets(dt: float) -> void:
 	rkts = keep
 
 ## Explosion: Feuerball, Rauch, Splitter, Druckwelle mit Flächenschaden
-func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null) -> void:
+func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null, harm := true) -> void:
 	_mats_fx()
 	var gy := gh(x, z)
 	var n := Node3D.new()
@@ -6379,6 +6517,8 @@ func explode(x: float, z: float, h: float, dmg: float, rad: float, src = null) -
 	shake = maxf(shake, clampf(16.0 - dp * 0.02, 2.0, 16.0))
 	if Sfx.pad_on and dp < 700.0:
 		Sfx.rumble(0.8 * (1.0 - dp / 700.0), 0.9 * (1.0 - dp / 700.0), 320)
+	if not harm:
+		return
 	if dp < rad and p.act() and los(x, z, h + 6.0, p.x, p.y, 30):
 		hurt_p(dmg * (1.0 - 0.55 * dp / rad), x, z, src)
 		if not over:
