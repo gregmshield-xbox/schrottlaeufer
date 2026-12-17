@@ -57,12 +57,14 @@ func run() -> void:
 	if role == "host":
 		say("host() = %s" % Net.host())
 		if not await until(func(): return Net.peers.size() == n, 30, "alle beigetreten"): return
+		if not await until(func(): return Net.all_ready(), 60, "alle bereit"): return
 		await wait(0.5)
 		main.start_raid()
 	else:
 		await wait(1.0 + nr * 0.3)
 		say("join() = %s" % Net.join(OS.get_environment("ADDR") if OS.has_environment("ADDR") else "127.0.0.1"))
 		if not await until(func(): return Net.active, 15, "verbunden: " + Net.last_err): return
+		Net.toggle_ready()
 		say("Lobby: %s" % [Net.peers.values().map(func(q): return "%s/%d" % [q.name, q.slot])])
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): return
 	r = main.raid

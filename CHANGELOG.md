@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00059 – „Bereit“ in der Koop-Lobby
+- Jeder Gast meldet sich in der Lobby mit dem großen Knopf unten „BEREIT MELDEN“ bereit; noch einmal drücken nimmt es zurück
+- In der Gruppenliste steht bei jedem Gast „✓ bereit“ (grün) oder „nicht bereit“ (gelb), dazu eine kurze Meldung beim Gastgeber
+- Der Gastgeber kann den Koop-Raid erst starten, wenn alle Gäste bereit sind; bis dahin zeigt sein Knopf „WARTE AUF MITSPIELER · 1 von 2 bereit“
+- Nach jeder Runde meldet sich jeder neu bereit
+- Koop: alle brauchen 1.00059, ältere Versionen können sich nicht bereit melden
+
 ## 1.00058 – Spektakulärere Medaillen
 - Jede Medaille sieht jetzt anders aus: Schrott mit Zahnkranz, Kupfer mit grünem Lorbeerkranz, Stahl mit achtzackigem Stern, Silber mit Stern und silbernem Lorbeer, Glutkern mit glühendem Kern und drehenden Strahlen
 - Glänzendes Metall mit Verlauf, geprägtem Stern und gestreiftem Band; über jede verdiente Medaille läuft immer wieder ein Lichtreflex, am Rand funkelt es

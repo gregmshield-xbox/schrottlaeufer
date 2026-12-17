@@ -313,10 +313,16 @@ func refresh(keep_focus := true) -> void:
 		if Net.in_round:
 			startbar.text = "RAID DER GRUPPE LÄUFT NOCH …"
 		elif Net.is_host:
-			startbar.text = "KOOP-RAID STARTEN  ·  %s%s  ·  %d Spieler" % [Data.MAPS[Net.map].n, _stufe_txt(Net.stufe), Net.peers.size()]
+			var rc := Net.ready_count()
+			if Net.all_ready():
+				startbar.text = "KOOP-RAID STARTEN  ·  %s%s  ·  %d Spieler" % [Data.MAPS[Net.map].n, _stufe_txt(Net.stufe), Net.peers.size()]
+			else:
+				startbar.text = "WARTE AUF MITSPIELER  ·  %d von %d bereit" % [rc[0], rc[1]]
+		elif Net.is_ready(Net.me):
+			startbar.text = "✓ BEREIT  ·  WARTE AUF DEN GASTGEBER"
 		else:
-			startbar.text = "WARTE AUF DEN GASTGEBER …"
-		startbar.disabled = Net.in_round or not Net.is_host
+			startbar.text = "BEREIT MELDEN  ·  %s%s" % [Data.MAPS[Net.map].n, _stufe_txt(Net.stufe)]
+		startbar.disabled = Net.in_round or (Net.is_host and not Net.all_ready())
 	if fk != "":
 		_refocus.call_deferred(fk)
 
@@ -460,6 +466,12 @@ func _koop_lobby() -> void:
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(n)
 		hb.add_child(UI.lbl("%sStufe %d · braucht Teil aus %s" % ["Gastgeber · " if id == 1 else "", q.lvl, Data.MAPS[q.cur].n], "Note"))
+		if id != 1:
+			var rd := UI.lbl("✓ bereit" if Net.is_ready(id) else "nicht bereit", "Note")
+			rd.add_theme_color_override("font_color", Data.C_OK if Net.is_ready(id) else Data.C_WARN)
+			rd.custom_minimum_size.x = 96
+			rd.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			hb.add_child(rd)
 		a.add_child(hb)
 	for i in Net.MAX_PL - Net.peers.size():
 		_para(a, "freier Platz")
@@ -499,7 +511,7 @@ func _koop_lobby() -> void:
 	_para(b, Data.STUFEN[Net.stufe].d)
 	_para(b, "Das Senderteil zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer.")
 	if not Net.is_host:
-		_para(b, "Der Gastgeber wählt Gebiet und Schwierigkeit und startet den Raid.")
+		_para(b, "Der Gastgeber wählt Gebiet und Schwierigkeit und startet den Raid, sobald alle bereit sind. Melde dich mit dem Knopf unten bereit; noch einmal drücken nimmt es zurück.")
 		return
 	b.add_child(UI.sep())
 	match Net.upnp_state:

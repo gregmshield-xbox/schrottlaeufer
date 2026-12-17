@@ -62,12 +62,15 @@ func run() -> void:
 	elif role == "host":
 		Net.host()
 		await until(func(): return Net.peers.size() == 2, 30)
+		await until(func(): return Net.all_ready(), 60)
 		await wait(0.5)
 		main.start_raid()
 		await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100)
 	else:
 		await wait(1.0)
 		Net.join("127.0.0.1")
+		await until(func(): return Net.active, 15)
+		Net.toggle_ready()
 		await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100)
 	r = main.raid
 	r.walls.clear()

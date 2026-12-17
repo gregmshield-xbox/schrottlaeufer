@@ -50,6 +50,7 @@ func run() -> void:
 		await wait(1.0 + nr * 0.3)
 		Net.join("127.0.0.1")
 		await until(func(): return Net.active, 15, "verbunden")
+		Net.toggle_ready()
 		await wait(1.0)
 		say("LOBBY %s" % [Net.peers.values().map(func(q): return "%s of=%s md=%d" % [q.name, q.get("of", "-"), q.get("md", -1)])])
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): get_tree().quit(); return

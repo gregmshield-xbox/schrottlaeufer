@@ -15,7 +15,8 @@ const MAX_PL := 4
 ## 1.00048: nur Bildschirmtastatur im Menü, Raid unverändert
 ## 1.00049: nur Controller-Eingabe und Menü, Raid unverändert
 ## 1.00056: nur der Klang der Schrotflinte ist neu (gun_sg), sonst gleich
-const COMPAT := ["1.00056", "1.00057"]
+## 1.00059: Gäste melden in der Lobby „Bereit“; ältere Versionen können das nicht, darum leer
+const COMPAT := []
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -24,7 +25,7 @@ var active := false
 var is_host := false
 var joining := false
 var me := 1
-## {id: {name, slot, lvl, cur}} – auch der eigene Eintrag
+## {id: {name, slot, lvl, cur, rdy}} – auch der eigene Eintrag. rdy: Gast hat „Bereit“ gemeldet
 var peers := {}
 var map := 0              ## Gebiet, das der Gastgeber gewählt hat
 var stufe := 0            ## Schwierigkeit, die der Gastgeber gewählt hat (Data.STUFEN)
@@ -440,6 +441,7 @@ func _hello(ver: String, info: Dictionary) -> void:
 		sl += 1
 	peers[id] = {"name": clean_name(str(info.get("name", ""))), "slot": sl, "lvl": clampi(int(info.get("lvl", 1)), 1, 9), "cur": clampi(int(info.get("cur", 0)), 0, 5)}
 	_look(peers[id], info)
+	peers[id].rdy = false
 	notice.emit("%s ist beigetreten" % peers[id].name)
 	_send_lobby()
 
@@ -496,6 +498,39 @@ func _me_upd(info: Dictionary) -> void:
 		_look(peers[id], info)
 		_send_lobby()
 
+# ---------- Bereit-Meldung: der Gastgeber startet erst, wenn alle Gäste bereit sind ----------
+func is_ready(id: int) -> bool:
+	return id == 1 or (peers.has(id) and bool(peers[id].get("rdy", false)))
+
+func ready_count() -> Array:
+	var n := 0
+	var g := 0
+	for id in peers:
+		if id != 1:
+			g += 1
+			if is_ready(id):
+				n += 1
+	return [n, g]
+
+func all_ready() -> bool:
+	var c := ready_count()
+	return c[0] == c[1]
+
+## Gast: eigene Bereit-Meldung umschalten
+func toggle_ready() -> void:
+	if not active or is_host or in_round or not ok():
+		return
+	_rdy.rpc_id(1, not is_ready(me))
+
+@rpc("any_peer", "reliable")
+func _rdy(on: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host or in_round or not peers.has(id):
+		return
+	peers[id].rdy = on
+	notice.emit("%s ist %s" % [peers[id].name, "bereit" if on else "doch noch nicht bereit"])
+	_send_lobby()
+
 func _on_left(id: int) -> void:
 	if not peers.has(id):
 		return
@@ -509,10 +544,14 @@ func _on_left(id: int) -> void:
 	notice.emit("%s hat die Gruppe verlassen" % n)
 
 # ---------- Runde ----------
-func start_round() -> void:
-	if not is_host or in_round:
-		return
+func start_round() -> bool:
+	if not is_host or in_round or not all_ready():
+		return false
 	in_round = true
+	# nach der Runde meldet sich jeder neu bereit
+	for id in peers:
+		if id != 1:
+			peers[id].rdy = false
 	raid = null
 	_early = []
 	var ids := peers.keys()
@@ -521,6 +560,7 @@ func start_round() -> void:
 	var cfg := {"map": map, "seed": randi(), "rank": Data.rank(), "stufe": stufe, "ids": ids}
 	_start.rpc(cfg)
 	round_start.emit(cfg)
+	return true
 
 @rpc("authority", "reliable")
 func _start(cfg: Dictionary) -> void:

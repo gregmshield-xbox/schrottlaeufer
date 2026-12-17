@@ -18,11 +18,14 @@ func run() -> void:
 	if role == "host":
 		Net.host()
 		if not await until(func(): return Net.peers.size() == n, 30, "alle da"): return
+		if not await until(func(): return Net.all_ready(), 60, "alle bereit"): return
 		await wait(0.3)
 		main.start_raid()
 	else:
 		await wait(1.0 + nr * 0.3)
 		Net.join(OS.get_environment("ADDR") if OS.has_environment("ADDR") else "127.0.0.1")
+		if not await until(func(): return Net.active, 15, "verbunden"): return
+		Net.toggle_ready()
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): get_tree().quit(); return
 	r = main.raid
 	await wait(1.0)

@@ -405,9 +405,11 @@ func start_raid(cfg := {}) -> void:
 		return
 	if Net.active and cfg.is_empty():
 		if Net.is_host:
-			Net.start_round()
+			if not Net.start_round() and not Net.in_round:
+				var c := Net.ready_count()
+				toast("Noch nicht alle bereit (%d von %d)" % [c[0], c[1]])
 		else:
-			toast("Den Koop-Raid startet der Gastgeber")
+			Net.toggle_ready()
 		return
 	if Net.joining:
 		return
