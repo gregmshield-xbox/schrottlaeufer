@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00057 – Neuer Klang für die Schrotflinte
+- Die Schrotflinte „Brecher“ klingt jetzt wie Gregs Aufnahme `shotgun.mp3`: ein wuchtiger Knall mit tiefem, echtem Nachgrollen (3 Sekunden, dann sanft ausgeblendet). Das Durchladen danach klingt wie bisher
+- Gäste im Koop hören den neuen Schuss auch, wenn ein Mitspieler mit dem Brecher schießt
+- Koop: Mitspieler mit 1.00056 können weiter mitspielen (bei ihnen bleibt der alte Klang, bis sie die neue exe haben)
+- Erzeugt mit `tests/make_shotgun.py` aus `tests/shotgun_vorlage.mp3`
+
 ## 1.00056 – Verband heilt vollständig
 - Ein Verband füllt das Leben jetzt ganz auf. Bisher gab er immer nur 48 Leben zurück, egal wie viel Leben die Figur durch Panzerung und Stufe hat
 - Das Heilen dauert weiter gut eine Sekunde; die grünen Zahlen zeigen, wie viel wirklich dazukommt
