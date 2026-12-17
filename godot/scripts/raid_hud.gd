@@ -666,16 +666,11 @@ func _ico_key(c: Control, o: Vector2, col: Color) -> void:
 func _kw(t: String, size: int) -> float:
 	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
-## Je Stoff [Kürzel, gefunden im Raid, Bedarf des gewählten Ziels, hat ein Ziel, genug (Lager + Tasche)]
+## Je Stoff [Kürzel, gefunden im Raid]
 func tasche_info() -> Array:
-	var S := Data.S
-	var cost := Data.ziel_cost()
 	var out := []
 	for k in Data.MAT:
-		var need: bool = int(cost.get(k, 0)) > 0
-		var goal: int = int(cost.get(k, 0))
-		var have: int = int(raid.pouch[k])
-		out.append([k, have, goal, need, need and int(S.mat[k]) + have >= goal])
+		out.append([k, int(raid.pouch[k])])
 	return out
 
 func _draw_kit() -> void:
@@ -685,20 +680,17 @@ func _draw_kit() -> void:
 	var h := 40.0  # Höhe einer Zeile; oben Tasche, darunter Munition, Verband, Schlüssel
 	var ty := h / 2 + 6
 	var x := 0.0
-	# Tasche: je Stoff gefunden (in diesem Raid) / Bedarf des gewählten Ziels; türkis = mit dem Lager genug
+	# Tasche: je Stoff, was du in diesem Raid gefunden hast
 	var parts := tasche_info()
 	var w := 40.0
 	for pa in parts:
-		w += 24.0 + _kw("%d/%d" % [pa[1], pa[2]] if pa[3] else str(pa[1]), 16) + 12
+		w += 24.0 + _kw(str(pa[1]), 16) + 12
 	_tile(c, Rect2(x, 0, w, h))
 	_ico_bag(c, Vector2(x + 20, h / 2), K_INK)
 	var tx := x + 40
 	for pa in parts:
 		_ico_mat(c, Vector2(tx + 9, h / 2), pa[0])
-		var done: bool = pa[4]
-		var a := _kt(c, Vector2(tx + 22, ty), str(pa[1]), 16, K_OK if done else K_INK)
-		if pa[3]:
-			a += _kt(c, Vector2(tx + 22 + a, ty), "/%d" % pa[2], 16, K_OK if done else K_MUTE)
+		var a := _kt(c, Vector2(tx + 22, ty), str(pa[1]), 16, K_INK)
 		tx += 24.0 + a + 12
 	if raid.carry:
 		_kt(c, Vector2(4, -8), "◆ Senderteil", 13, Color("#5ad8ff") if int(raid.t * 2.0) % 2 == 0 else Color("#a8ecff"))

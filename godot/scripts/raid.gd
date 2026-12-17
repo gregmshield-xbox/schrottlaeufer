@@ -1812,13 +1812,11 @@ func loot(c: Crate) -> void:
 	else:
 		g = {"s": roundi((ri(4, 8) if c.rare else ri(2, 5)) * LM), "e": roundi((ri(2, 4) if c.rare else ri(0, 2)) * LM),
 			"k": roundi(ri(1, 2) * LM) if c.rare else (1 if randf() < 0.12 * LM else 0)}
-	var zc := Data.ziel_cost()
 	var y := c.y
 	for k in Data.MAT:
 		if g[k]:
 			pouch[k] += g[k]
-			var want: bool = zc.has(k) and Data.S.mat[k] + pouch[k] - g[k] < zc[k]
-			fx(c.x, y, "+%d %s%s" % [g[k], Data.MN[k], " ★" if want else ""], "#3fd0b8" if want else "#efe8da")
+			fx(c.x, y, "+%d %s" % [g[k], Data.MN[k]], "#efe8da")
 			y -= 20
 	# Patronen und Verbände, aber nur bis zur Grenze der Ausrüstung
 	var A := Data.ausr()

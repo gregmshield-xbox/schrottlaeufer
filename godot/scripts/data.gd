@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00061"
+const VERSION := "1.00062"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -173,13 +173,6 @@ const BUY := {"s": {"n": 5, "cr": 15}, "e": {"n": 2, "cr": 16}, "k": {"n": 1, "c
 
 func cost(l: int) -> Dictionary:
 	return {"s": 12 + l * 10, "e": 3 + l * 5, "k": l * 3}
-
-## Bedarf des in der Werkstatt gewählten Ziels; leer, wenn kein Ziel gewählt ist oder es schon voll ausgebaut ist.
-func ziel_cost() -> Dictionary:
-	var z: String = str(S.get("ziel", ""))
-	if z == "" or not S.lv.has(z) or S.lv[z] >= MAX:
-		return {}
-	return cost(S.lv[z])
 
 ## Credits für einen Raid: 1 je Schrott, 1 je Elektronik, 3 je Glutkern, dazu 1 je besiegtem Gegner.
 const CR_S := 1
@@ -403,7 +396,7 @@ func pay(c: Dictionary) -> void:
 # ---------- Spielstand ----------
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
-		"ziel": "waffe", "ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
+		"ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
 		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "ps": "normal", "pinv": false, "voice": true, "mus": true, "q": "", "stufe": 0}
 
 func load_state() -> void:
@@ -422,6 +415,7 @@ func load_state() -> void:
 					for k in j:
 						d[k] = j[k]
 	S = _ints(d)
+	S.erase("ziel")  # Ziel-Funktion gibt es seit 1.00062 nicht mehr
 	# neue Story (Projekt Prometheus): Kapitel wieder als „neu“ markieren
 	if int(S.get("story_v", 1)) < 3:
 		S.seen = []

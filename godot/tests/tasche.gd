@@ -1,5 +1,5 @@
 extends Node
-## Symbolleiste unten links: Tasche (gefunden/Ziel je Stoff), Munition, Verbände, Schlüssel, solo und bei Gästen.
+## Symbolleiste unten links: Tasche (gefunden je Stoff), Munition, Verbände, Schlüssel, solo und bei Gästen.
 ## Solo: ohne Umgebung (SHOT=Pfad speichert ein Bild). Koop: ROLE=host|gast, NR, N (zählt Gastgeber mit).
 var main
 var role := OS.get_environment("ROLE")
@@ -72,21 +72,14 @@ func run() -> void:
 		if c.open:
 			opened += 1
 	await wait(0.5)
-	# Symbolleiste unten links: Tasche als Bruch gefunden / Ziel (seit 1.00044)
+	# Symbolleiste unten links: Tasche zeigt je Stoff nur, was gefunden wurde (Ziel-Funktion seit 1.00062 weg)
 	var info: Array = r.hud.tasche_info()
 	say("Kisten geöffnet: %d · Tasche %s · Anzeige: %s" % [opened, r.pouch, info])
 	for pa in info:
-		if pa[1] != r.pouch[pa[0]]:
+		if pa.size() != 2 or pa[1] != r.pouch[pa[0]]:
 			ok = false
-		if pa[3] and pa[2] != int(Data.ziel_cost()[pa[0]]):
-			ok = false
-	# ohne Ziel: keine Bedarfszahl (seit 1.00046)
-	var zz: String = Data.S.ziel
-	Data.S.ziel = ""
-	for pa in r.hud.tasche_info():
-		if pa[3]:
-			ok = false
-	Data.S.ziel = zz
+	if Data.S.has("ziel"):
+		ok = false
 	if opened == 0 or r.value() == 0:
 		ok = false
 	if not r.hud.kit.visible or r.hud.pills.has("pouch") or r.hud.pills.has("w") or r.hud.pills.has("ziel"):
@@ -106,10 +99,6 @@ func run() -> void:
 		Sfx.pad_on = true
 		r.heals = 2
 		r.has_key = true
-		# wie in Gregs Beispiel: Waffenmodifikation als Ziel, Lager 27/6/14
-		Data.S.ziel = "waffe"
-		Data.S.lv["waffe"] = 4
-		Data.S.mat = {"s": 27, "e": 6, "k": 14}
 		await wait(0.3)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)

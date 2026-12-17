@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00062 – Ziel-Funktion entfernt
+- Die Knöpfe „Als Ziel“ in der Werkstatt sind weg
+- Unten links in der Tasche steht nur noch, was du im Raid gefunden hast (kein „/Bedarf“ mehr)
+- Beute zeigt keinen ★ mehr für Ziel-Material
+- Koop: 1.00060, 1.00061 und 1.00062 können zusammen spielen
+
 ## 1.00061 – Credits neu verteilt
 - Nach jeder Extraktion gibt es jetzt: 1 Credit je Schrott, 1 je Elektronik, 3 je Glutkern (vorher 1 / 3 / 8)
 - Neu: +1 Credit für jeden besiegten Gegner (Ernter und feindliche Läufer, die du selbst erledigst)
