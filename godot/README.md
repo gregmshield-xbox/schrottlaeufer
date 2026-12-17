@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00067** · ein Spiel von **Nebelwand**
+Version **1.00068** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -104,6 +104,7 @@ Neu in Godot:
 - Ernter (Foto-Look): Während `_enemy_mesh` ist `_metall_an` gesetzt, dann liefert `mat()` `_metall_mat` (Shader `shaders/metall.gdshader`, Bild rusty_metal_02, Alpha = Rostmaske, Projektion im Teil selbst). `SL_ERNTER=0` zeigt die alten Ernter
 - Figuren (Foto-Look): Körper mit `shaders/figur.gdshader` (Stoff denim_fabric_03, Leder brown_leather, Dreck unten, keine Kontur), Ausrüstung und Waffen über `fig()` → `_figur_mat` (metall.gdshader: Metall, Leder bei dunklen Teilen, sonst Segeltuch hessian_230, Uniform `stoff`). `SL_FIGUR=0` zeigt die alten Comic-Figuren
 - Figuren realistisch (seit 1.00065): Uniform weiter als der Körper (`weite` in `figur.gdshader`, Maske R/G), Tarnflecken; Ausrüstung in `_gear_real` (raid.gd) mit abgerundeten Formen `rbx()`; Knie- und Oberschenkelpunkte `knee_pts`/`thigh_pts` in `runner.gd`. Waffenhaltung per IK (`Runner.ArmIK`, läuft nach der Animation): Waffe (`hand_pt`) liegt an Schulter bzw. Brust, beide Hände an den Griffpunkten aus `Runner.GRIPS`; `set_weapon(id)` (ruft `gun_mesh` selbst auf), `reload(Dauer)` mit Magazinwechsel der linken Hand. Nur Aussehen, kein Netzcode. Schnelle Bilder ohne Raid: `tests/figur_nah.tscn` (OUT, POSE, W, NAH)
+- Waffenmodelle (seit 1.00068): echte 3D-Modelle aus `assets/waffen/` (stahlgewitter, brecher, falke, donner; Quelle und Lizenzen in den Credits), nur im Foto-Look (`SL_FIGUR=0` zeigt die alten Klötze). Liste `WAFFEN_3D` in `raid.gd` (Datei, Verschiebung, Mündung), Griffpunkte in `Runner.GRIPS`. Modelle: Lauf nach -z, Ursprung am Pistolengriff, Meter (× `Runner.S`). Mündungsfeuer über `gun_muzzle(id)`; Schuss-Startpunkt weiter `mz` aus `Data.WP`. Gäste bauen die Waffe der Mitspieler mit demselben `gun_mesh`, kein Netzcode. Startgewehr `rf` bleibt Klotz. Test: `tests/waffen3d.tscn` (solo mit SHOTS=Ordner für Bilder, Koop mit ROLE/NR/N)
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
 - Grafik-Einstellungen im Reiter „Mehr“: vier Qualitätsstufen (Niedrig, Mittel, Hoch, Ultra), Auflösung (im Fenster Fenstergröße, im Vollbild Berechnungsauflösung mit FSR), Vollbild (auch F11/Alt+Enter), VSync, Bildrate-Begrenzung und FPS-Anzeige
 - Screenshot mit F12: wird als PNG in C:\Godot\Schrottlaeufer\Screens gespeichert

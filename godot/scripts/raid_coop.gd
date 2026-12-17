@@ -866,7 +866,7 @@ func draw(dt: float) -> void:
 			for c in q.gun.get_children():
 				c.queue_free()
 			R.gun_mesh(q.gun, Data.WP[q.cur_id])
-			q.mf.position = Vector3(Data.WP[q.cur_id].mz, 0.6, 0)
+			q.mf.position = R.gun_muzzle(q.cur_id)
 		q.mf_t -= dt
 		q.mf.visible = q.mf_t > 0.0
 

@@ -5576,9 +5576,29 @@ func _gear_real(r: Runner, helm_c: int, pack_c: int, roll_c: int, scarf_c: int, 
 func _build_gun() -> void:
 	var w := cur_w()
 	gun_mesh(gun_node, w)
-	mf.position = Vector3(w.mz, 0.6, 0)
-	pl.position = Vector3(w.mz + 2, 1, 0)
+	mf.position = gun_muzzle(w.id)
+	pl.position = mf.position + Vector3(2, 0.4, 0)
 	mf.scale = Vector3.ONE * (2.4 if w.id == "rl" else (1.8 if (w.pel > 1 or w.id == "sn") else 1.0))
+
+## Echte 3D-Modelle der Waffen (nur im Foto-Look). Quelle und Lizenzen: Credits.
+## Modelle: Lauf zeigt nach -z, Ursprung am Pistolengriff, Maße in Metern.
+## o = Verschiebung in Spieleinheiten, mz = Mündung (ohne o). Griffpunkte stehen in Runner.GRIPS.
+const WAFFEN_3D := {
+	"ar": {"f": "res://assets/waffen/stahlgewitter.glb", "o": Vector3(0, 0, 0), "mz": Vector3(18.6, 1.7, 0)},
+	"sg": {"f": "res://assets/waffen/brecher.glb", "o": Vector3(0, 0, 0), "mz": Vector3(18.7, 1.1, 0)},
+	"sn": {"f": "res://assets/waffen/falke.glb", "o": Vector3(0, 0, 0), "mz": Vector3(22.2, 2.3, 0)},
+	"rl": {"f": "res://assets/waffen/donner.glb", "o": Vector3(6, -1.3, 0), "mz": Vector3(11.2, 2.5, 0)},
+}
+static var _w3d := {}
+
+func _waffe_3d(id: String) -> bool:
+	return figur_foto and WAFFEN_3D.has(id)
+
+## Mündung der Waffe in Spieleinheiten der Hand (für Mündungsfeuer und Licht)
+func gun_muzzle(id: String) -> Vector3:
+	if _waffe_3d(id):
+		return WAFFEN_3D[id].mz + WAFFEN_3D[id].o
+	return Vector3(Data.WP[id].mz, 0.6, 0)
 
 func gun_mesh(gg: Node3D, w: Dictionary) -> void:
 	for c in gg.get_children():
@@ -5586,6 +5606,14 @@ func gun_mesh(gg: Node3D, w: Dictionary) -> void:
 	var rn = gg.get_parent().get_meta("runner", null) if gg.get_parent() else null
 	if rn:
 		rn.set_weapon(w.id)
+	if _waffe_3d(w.id):
+		var d: Dictionary = WAFFEN_3D[w.id]
+		if not _w3d.has(w.id):
+			_w3d[w.id] = load(d.f)
+		var n: Node3D = _w3d[w.id].instantiate()
+		n.transform = Transform3D(Basis(Vector3.UP, -PI / 2).scaled(Vector3.ONE * Runner.S), d.o)
+		gg.add_child(n)
+		return
 	var g: Material = G.gun
 	var wd: Material = G.wood
 	var B := func(a: float, b: float, c: float, x: float, y: float, z: float, m = null) -> MeshInstance3D:
@@ -5647,10 +5675,16 @@ func _human_mesh(h: Ent) -> void:
 		"gloves": Data.hexcol(0x2e2a25), "skin_tint": Color(skin.r / 0.776, skin.g / 0.612, skin.b / 0.49).clamp(Color(0.4, 0.4, 0.4), Color(1.25, 1.25, 1.25))})
 	_gear(r, cl[2], cl[4], cl[4], cl[0], false)
 	r.set_weapon("npc")
-	var gun := mat(0x262626, 0.4, 0.8, true)
-	var gl := 24.0 if h.w == "sg" else (15.0 if h.w == "smg" else 21.0)
-	addm(bx(gl, 3.4, 2.4), gun, gl / 2 - 6, 0, 0, r.hand_pt)
-	addm(bx(2, 5, 2), gun, -1, -3, 0, r.hand_pt)
+	if figur_foto:
+		# andere Läufer tragen dieselben echten Waffenmodelle (Schrotflinte oder Gewehr)
+		var gn := Node3D.new()
+		r.hand_pt.add_child(gn)
+		gun_mesh(gn, Data.WP["sg" if h.w == "sg" else "ar"])
+	else:
+		var gun := mat(0x262626, 0.4, 0.8, true)
+		var gl := 24.0 if h.w == "sg" else (15.0 if h.w == "smg" else 21.0)
+		addm(bx(gl, 3.4, 2.4), gun, gl / 2 - 6, 0, 0, r.hand_pt)
+		addm(bx(2, 5, 2), gun, -1, -3, 0, r.hand_pt)
 	h.run = r
 	h.lab = Label3D.new()
 	h.lab.font = UI.f_inter_b

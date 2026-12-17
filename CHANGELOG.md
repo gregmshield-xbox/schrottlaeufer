@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 1.00068 – Echte Waffenmodelle
+- Sturmgewehr „Stahlgewitter“: Kampfgewehr mit Holzschaft (G3-Art)
+- Schrotflinte „Brecher“: vollautomatische Trommelflinte mit Vordergriff
+- Präzisionsgewehr „Falke“: altes Repetiergewehr mit Zielfernrohr und umwickeltem Schaft
+- Raketenwerfer „Donner“: Rohr mit Holzgriffen (RPG-Art), liegt auf der Schulter
+- Die Figur greift mit beiden Händen an die echten Griffe; Mündungsfeuer sitzt an der Mündung
+- Mitspieler im Koop und die anderen Läufer im Raid tragen dieselben Modelle
+- Das Startgewehr „Rost“ bleibt vorerst wie bisher
+- Schaden, Reichweite und Schussverhalten unverändert
+- Koop: 1.00064 bis 1.00068 können zusammen spielen
+
 ## 1.00067 – Koop vor Raid im Menü
 - Im Hauptmenü steht der Reiter „Koop“ jetzt ganz links, „Raid“ an zweiter Stelle
 - Beim Start des Spiels ist weiter „Raid“ ausgewählt

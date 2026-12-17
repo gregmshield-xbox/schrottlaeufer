@@ -23,7 +23,8 @@ const MAX_PL := 4
 ## 1.00065: nur das Aussehen und die Waffenhaltung der Figuren sind neu, Karte und Meldungen gleich
 ## 1.00066: nur die Anzeige im Reiter Waffen ist neu, Raid und Meldungen gleich
 ## 1.00067: nur die Reihenfolge der Menü-Reiter ist neu (Koop vor Raid), Raid und Meldungen gleich
-const COMPAT := ["1.00064", "1.00065", "1.00066"]
+## 1.00068: nur die Waffenmodelle sind neu (Aussehen), Raid und Meldungen gleich
+const COMPAT := ["1.00064", "1.00065", "1.00066", "1.00067"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]

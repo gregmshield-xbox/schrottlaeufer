@@ -41,11 +41,11 @@ var rel_d := 1.8
 
 ## Griffpunkte je Waffe in Spieleinheiten der Waffe (+x Lauf, +y oben): r = rechte Hand, l = linke Hand, b = Kolbenende
 const GRIPS := {
-	"ar": {"r": Vector3(0, 0, 0), "l": Vector3(9.5, -1.4, 0), "b": -10.0},
+	"ar": {"r": Vector3(-0.3, -1.0, 0), "l": Vector3(10.5, -0.3, 0), "b": -9.7},
 	"rf": {"r": Vector3(0, -0.4, 0), "l": Vector3(5.5, -1.8, 0), "b": -16.0},
-	"sg": {"r": Vector3(0, -0.6, 0), "l": Vector3(9.5, -1.6, 0), "b": -12.5},
-	"sn": {"r": Vector3(0, -0.4, 0), "l": Vector3(8.5, -1.4, 0), "b": -14.0},
-	"rl": {"r": Vector3(-4, -0.6, 0), "l": Vector3(2, -1.0, 0), "b": -14.5, "rohr": true},
+	"sg": {"r": Vector3(-0.5, -1.0, 0), "l": Vector3(9.4, -2.5, 0), "b": -8.7},
+	"sn": {"r": Vector3(0, -0.3, 0), "l": Vector3(8.3, 0.3, 0), "b": -6.7},
+	"rl": {"r": Vector3(11, -3.0, 0), "l": Vector3(14.8, -1.0, 0), "b": -14.5, "rohr": true},
 	"npc": {"r": Vector3(0, 0, 0), "l": Vector3(8.0, -1.4, 0), "b": -7.0},
 }
 
