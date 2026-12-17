@@ -44,11 +44,32 @@ var holes := {}          # Deckenloch je Stockwerk k
 var snow := false
 var c_top := Color(0.6, 0.57, 0.52, 0.0)
 var c_ceil := Color(0.24, 0.22, 0.2, 0.0)
+var c_floor := Color(0.6, 0.57, 0.52, 0.0)
+
+## Realistische Innenräume (Foto-Oberflächen im Haus-Shader). Nur Farben ändern sich,
+## keine Zufallszahlen: die Karte bleibt im Koop bei allen gleich.
+static var real := false
+## Innenputz-Farben: Kalkweiß, Hellgrün, Ocker, Graublau, Rosa
+const INNER := [Color(0.82, 0.79, 0.72), Color(0.68, 0.72, 0.6), Color(0.82, 0.71, 0.52), Color(0.7, 0.7, 0.64), Color(0.82, 0.7, 0.64)]
+
+## Farben für die Innenräume festlegen (je Haus fest nach Lage, ohne randf)
+func _innen(w) -> void:
+	if not real:
+		return
+	var hsh := absi(int(w.x * 7.0 + w.y * 13.0))
+	var ic: Color = INNER[hsh % INNER.size()]
+	c_inner = Color(ic.r, ic.g, ic.b, 0.5)
+	# Bretterdecke zwischen den Balken, Balken etwas heller
+	c_ceil = Color(0.2, 0.15, 0.11, 0.25)
+	c_wood = Color(0.26, 0.19, 0.13, 0.25)
+	# Dielen: r = Staub, g = Helligkeit
+	c_floor = Color(0.45, 0.72 + float(hsh % 5) * 0.05, 0.0, 0.375)
 
 ## Baut die Ruine für Block w. fac = Putzfarbe, brick_only = nur Backstein.
 ## Gibt das Mesh in lokalen Koordinaten zurück (x/z absolut, y ab Bodenhöhe).
 func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	var hgt: float = w.hgt
+	_innen(w)
 	c_wall = fac
 	c_wall.a = 0.75 if brick_only else 1.0
 	hollow = opts.get("hollow", false)
@@ -68,6 +89,8 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 		c_top = Color(0.88, 0.9, 0.94, 0.0)
 	else:
 		c_top = c_ledge
+	if not real:
+		c_floor = c_cap
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var x0: float = w.x
 	var z0: float = w.y
@@ -119,14 +142,19 @@ func build(w, fac: Color, brick_only: bool, opts := {}) -> ArrayMesh:
 	if has_cap:
 		# Schuttboden oben in den ausgebrannten Stockwerken
 		_quad(Vector3(a.x, cap_y, a.z), Vector3(b.x, cap_y, a.z), Vector3(b.x, cap_y, b.z), Vector3(a.x, cap_y, b.z), Vector3.UP, c_cap)
+		# Schutt über bewohnbaren Räumen etwas höher, damit er nicht durch die Decke ragt
+		var ry := cap_y + (10.0 if real and hollow and ceil_y > 0.0 else 0.0)
 		for k in randi_range(2, 5):
-			extra_rubble.append(Vector3(randf_range(a.x + 10, b.x - 10), cap_y, randf_range(a.z + 10, b.z - 10)))
+			extra_rubble.append(Vector3(randf_range(a.x + 10, b.x - 10), ry, randf_range(a.z + 10, b.z - 10)))
+		if real and hollow and storeys > 1:
+			# Decke des obersten Stockwerks von unten
+			_quad(Vector3(a.x, cap_y - 1.0, b.z), Vector3(b.x, cap_y - 1.0, b.z), Vector3(b.x, cap_y - 1.0, a.z), Vector3(a.x, cap_y - 1.0, a.z), Vector3.DOWN, c_ceil)
 	if storeys > 1:
 		# Geschossdecken mit Treppenloch, Treppen dazwischen
 		for k in range(1, storeys):
 			_slab(a.x, a.z, b.x, b.z, k * FH, holes.get(k, Rect2()))
 		for f in flights:
-			stair_flight(f.r, int(f.k) * FH, FH, c_stone, c_cap, bool(f.rev))
+			stair_flight(f.r, int(f.k) * FH, FH, c_stone, c_floor if real else c_cap, bool(f.rev))
 		rails(rl, c_wood)
 	elif ceil_y > 0.0:
 		# Decke des Erdgeschosses (Unterseite sichtbar von innen), mit Balken
@@ -179,7 +207,7 @@ func _slab(ax: float, az: float, bx: float, bz: float, y: float, hole: Rect2) ->
 	for r in parts:
 		if r[2] - r[0] < 0.5 or r[3] - r[1] < 0.5:
 			continue
-		_quad(Vector3(r[0], y, r[1]), Vector3(r[2], y, r[1]), Vector3(r[2], y, r[3]), Vector3(r[0], y, r[3]), Vector3.UP, c_cap)
+		_quad(Vector3(r[0], y, r[1]), Vector3(r[2], y, r[1]), Vector3(r[2], y, r[3]), Vector3(r[0], y, r[3]), Vector3.UP, c_floor)
 		_quad(Vector3(r[0], y - 8.0, r[3]), Vector3(r[2], y - 8.0, r[3]), Vector3(r[2], y - 8.0, r[1]), Vector3(r[0], y - 8.0, r[1]), Vector3.DOWN, c_ceil)
 	# Kanten des Lochs
 	_box_side(Vector3(hx0, y - 8.0, hz0), Vector3(hx1, y, hz0), Vector3(0, 0, 1))
@@ -341,6 +369,9 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 		if hollow:
 			# im Erdgeschoss mit allen Öffnungen, darüber bis zum Schuttboden
 			var top_in := top_here if ceil_y < 0.0 else minf(ceil_y, top_here)
+			if real and storeys > 1:
+				# alle begehbaren Stockwerke haben eine Innenwand mit Fenstern
+				top_in = minf(cap_y, top_here)
 			var yi := -DOWN
 			for hl in holes:
 				if hl[0] >= top_in:
@@ -392,7 +423,7 @@ func _facade(o: Vector3, u: Vector3, n: Vector3, L: float, hgt: float, pr: Array
 		var s1: float = op[1]
 		var y0: float = op[2]
 		var y1: float = _min_top(pr, s0, s1) if op[5] else float(op[3])
-		var through: bool = hollow and (ceil_y < 0.0 or y0 < ceil_y)
+		var through: bool = hollow and (ceil_y < 0.0 or y0 < ceil_y or (real and y0 < storeys * FH))
 		if not through:
 			_wquad(o, u, n, s0, s1, y0, y1, TH, c_dark)
 		if op[4] == 2:
@@ -570,7 +601,7 @@ func build_bunker(w, doors: Array) -> ArrayMesh:
 		_quad(p0[i], p1[i], p1[j], p0[j], (nn + Vector3.UP).normalized(), con)
 	_quad(p1[0], p1[1], p1[2], p1[3], Vector3.UP, sand)
 	# Decke innen
-	_quad(Vector3(x0 + TB, y_b, z1 - TB), Vector3(x1 - TB, y_b, z1 - TB), Vector3(x1 - TB, y_b, z0 + TB), Vector3(x0 + TB, y_b, z0 + TB), Vector3.DOWN, c_ceil)
+	_quad(Vector3(x0 + TB, y_b, z1 - TB), Vector3(x1 - TB, y_b, z1 - TB), Vector3(x1 - TB, y_b, z0 + TB), Vector3(x0 + TB, y_b, z0 + TB), Vector3.DOWN, con_d.darkened(0.25) if real else c_ceil)
 	# Sanddünen am Fuß
 	for i in randi_range(3, 6):
 		extra_rubble.append(Vector3(randf_range(x0, x1), 0, z0 - 8 if randf() < 0.5 else z1 + 8))

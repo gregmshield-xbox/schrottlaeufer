@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00063** · ein Spiel von **Nebelwand**
+Version **1.00064** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -83,7 +83,7 @@ Neu in Godot:
 - Schadensmodell der Ernter: mit sinkendem Leben fallen Panzerplatten ab, ab halbem Leben Rauch und Funken, ab einem Viertel schwarzer Rauch, Feuer, flackerndes Auge, Läufer und Koloss hinken; zerstörte Drohnen zerbrechen (Rotoren und Teile fliegen weg) und stürzen mit Rauchfahne ab, zerstörte Läufer und Koloss sacken zusammen, Türme knicken ein – alle bleiben als brennende Wracks liegen
 - Ziele markieren: LT halten und RB drücken (PC: F oder Mausrad-Klick) – das anvisierte Ziel bekommt 10 s eine Markierung, eine Infotafel zeigt Typ, Leben, Entfernung, Zustand, Waffe, Beute und einen Kampftipp; bei Läufern steht Freund oder Feind nur, wenn er sich schon verraten hat
 - Größere, unterschiedliche Karten (116-152 m statt 80 m): Vorstadt Ostfeld, Bahnhof Tiefstadt-Nord (Stadt mit Bahnhofshalle, Bahnsteigen, Gleisen), Frostheim (Stadt im Schnee mit Schneefall), Glutsand (Wüste mit Dünen, Palmen, Betonbunkern, Panzersperren), Grünschlund (Dschungel mit Palmen, Farnen, grünem Dunst), Sendeanlage Grauhang
-- Größere Häuser (2-4 Stockwerke), die meisten begehbar: breite Eingänge, Erdgeschoss mit Decke und Balken, Fenster nach draußen, Möbel (Tische, Regale, Schränke) und Kisten mit Beute; drinnen Schutz vor Drohnen
+- Größere Häuser (2-4 Stockwerke), die meisten begehbar: breite Eingänge, Erdgeschoss mit Decke und Balken, Fenster nach draußen, Möbel (Tische, Regale, Schränke, Eisenbetten, Kohleöfen) und Kisten mit Beute; drinnen Schutz vor Drohnen
 - Kugeln und Sichtlinien werden entlang der Strecke gegen Wände geprüft (auch dünne Hauswände)
 - Neue Klänge: voller und bedrohlicher, ohne Kratzen – saubere Oszillatoren, tiefer Bass mit Obertönen (auch auf Handy-Lautsprechern hörbar), dunkler Ruinen-Hall; wuchtige Waffen, schwere Ernter-Kanonen, Maschinenalarm als tiefes Horn, Explosion mit Grollen und Trümmern, dunkle Menümusik in d-Moll (erzeugt mit `tests/render_audio2.py`)
 - Startbildschirm und Menüs im Look des Spiels: lebender 3D-Hintergrund (zerbombte Straße im Abendlicht, Wracks, tote Bäume, Staub, Aufzugs-Lichtstrahl, langsame Kamerafahrt), warme Kohle-Braun-Farben statt Blaugrün, kantigere Tafeln, Titel „SCHROTTLÄUFER“ einzeilig
@@ -100,6 +100,7 @@ Neu in Godot:
 - Gras und Büsche: Grasbüschel als drei gekreuzte Bildkarten (`assets/textures/pflanzen/gras_karte.png`, gebacken aus Poly Haven grass_medium_02), Büsche als Farne (`assets/pflanzen/fern_02`), Shader `shaders/pflanze.gdshader` (Wind, Raureif in Frostheim), siehe `_gras_karten`, `_farne`, `PFL_TINT` in `raid.gd`
 - Bäume (Foto-Look, `_baeume_foto` in `raid.gd`): Stamm und Äste mit Foto-Rinde (`assets/textures/baum/*_alb/_nrm.webp`, Shader `fels.gdshader`), Tannen aus Zweigkarten (`baum_tanne.png`, gebacken aus Poly Haven fir_sapling), Laubbäume aus Laubballen-Karten (`baum_laub.png`, aus island_tree_02), Palmenwedel = einzelne Wedel aus fern_02 (`_farnwedel`). Rinde und Krone sind zwei MultiMeshes mit denselben Plätzen. `SL_BAUM=0` zeigt zum Vergleich die alten Bäume
 - Häuser (Foto-Look, `_haus_mat` in `raid.gd`, Shader `shaders/haus.gdshader`): Vertex-Alpha der Ruinen wählt Putz (grey_plaster_02, platzt per Rauschen ab), Ziegel (red_brick_03) oder Beton (dirty_concrete), Vertex-Farbe tönt. `SL_HAUS=0` zeigt die alten Häuser
+- Innenräume (seit 1.00064, `Ruins.real`): Vertex-Alpha 0,5 = Innenputz (damaged_plaster, Ziegelstellen bleiben rot, Decken ohne Ziegel), 0,375 = Dielen (weathered_brown_planks; Farbe r = Staub, g = Helligkeit), 0,25 = Holz (rough_wood, Balken, Bretterdecke, Geländer). Dielenboden im Erdgeschoss als eigenes Gitter knapp über dem Gelände (`_innen_boden`), Putzbrocken mit eigenem Zufall. Möbel mit demselben Shader (`moebel = 1`: Alpha 1 = Holz, 0 = ohne). Innenfarben hängen nur von der Lage ab, nie von `randf` – sonst wäre die Karte im Koop verschieden. `SL_INNEN=0` zeigt die alten Innenräume, Bilder mit `tests/innen_shot.tscn` (MAP, SEED, N, OUT)
 - Ernter (Foto-Look): Während `_enemy_mesh` ist `_metall_an` gesetzt, dann liefert `mat()` `_metall_mat` (Shader `shaders/metall.gdshader`, Bild rusty_metal_02, Alpha = Rostmaske, Projektion im Teil selbst). `SL_ERNTER=0` zeigt die alten Ernter
 - Figuren (Foto-Look): Körper mit `shaders/figur.gdshader` (Stoff denim_fabric_03, Leder brown_leather, Dreck unten, keine Kontur), Ausrüstung und Waffen über `fig()` → `_figur_mat` (metall.gdshader: Metall, Leder bei dunklen Teilen, sonst Segeltuch hessian_230, Uniform `stoff`). `SL_FIGUR=0` zeigt die alten Comic-Figuren
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern

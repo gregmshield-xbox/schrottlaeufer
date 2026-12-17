@@ -844,6 +844,7 @@ const HOP_MAX := 30.0
 
 ## Gebäude anlegen: massiv (alte Art), begehbares Haus oder Bunker.
 func _add_building(w: Wall, B: Dictionary) -> void:
+	Ruins.real = _innen_real()
 	houses.append(Rect2(w.x, w.y, w.w, w.h))
 	var kind := "solid"
 	if randf() < float(B.get("bunker", 0.0)):
@@ -1013,11 +1014,20 @@ func _furnish(hb: Array) -> void:
 			c.rare = randf() < 0.3
 			crates.append(c)
 		else:
-			furn.append({"x": q.x, "z": q.y, "k": ri(0, 2), "ry": pick([0.0, PI / 2, PI, -PI / 2]) + rnd(-0.15, 0.15)})
-			# Möbel als niedrige Deckung
+			var fk := ri(0, 4)
+			var fry: float = pick([0.0, PI / 2, PI, -PI / 2]) + rnd(-0.15, 0.15)
+			furn.append({"x": q.x, "z": q.y, "k": fk, "ry": fry})
+			# Möbel als niedrige Deckung (Bett lang und flach)
+			var hx := 14.0
+			var hz := 14.0
+			var fh := 24.0
+			if fk == 3:
+				hx = 29.0; hz = 13.0; fh = 16.0
+				if absf(sin(fry)) > 0.7:
+					hx = 13.0; hz = 29.0
 			var fw := Wall.new()
 			fw.part = true
-			fw.x = q.x - 14; fw.y = q.y - 14; fw.w = 28; fw.h = 28; fw.hgt = 24
+			fw.x = q.x - hx; fw.y = q.y - hz; fw.w = hx * 2; fw.h = hz * 2; fw.hgt = fh
 			walls.append(fw)
 
 ## Treppe an einer langen Innenwand ohne Tür (wenn möglich), 150 lang, 46 breit
@@ -1203,6 +1213,7 @@ func _tower_mesh() -> void:
 		var dark := Color(0.4, 0.39, 0.37, 0.0)
 		r.c_cap = Color(0.5, 0.49, 0.46, 0.0)
 		r.c_ceil = Color(0.32, 0.31, 0.3, 0.0)
+		r.c_floor = r.c_cap
 		r.c_stone = dark
 		r.st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var w: Wall = L.w
@@ -4781,11 +4792,14 @@ func _weather(biome: String) -> void:
 	cam.add_child(p2)
 
 ## Häuser mit Foto-Oberflächen (Putz, Ziegel, Beton; Poly Haven CC0)
+func _haus_shader() -> Shader:
+	return load("res://shaders/haus.gdshader")
+
 func _haus_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/haus.gdshader")
+	m.shader = _haus_shader()
 	var d := "res://assets/textures/foto/%s_%s.webp"
-	for k in [["putz", "grey_plaster_02"], ["ziegel", "red_brick_03"], ["beton", "dirty_concrete"]]:
+	for k in [["putz", "grey_plaster_02"], ["ziegel", "red_brick_03"], ["beton", "dirty_concrete"], ["innen", "damaged_plaster"], ["diele", "weathered_brown_planks"], ["holz", "rough_wood"]]:
 		m.set_shader_parameter(k[0] + "_alb", load(d % [k[1], "alb"]))
 		m.set_shader_parameter(k[0] + "_nrm", load(d % [k[1], "nrm"]))
 	if M.get("biome", "") == "snow":
@@ -4794,6 +4808,10 @@ func _haus_mat() -> ShaderMaterial:
 
 ## Zerbombte Häuser (Ruins) für Block w; Schutt sammelt sich in rub.
 var _ruin_mat: ShaderMaterial
+
+## Realistische Innenräume (Foto-Putz, Dielen, Holz); SL_INNEN=0 = alte Innenräume
+func _innen_real() -> bool:
+	return Gfx.foto and OS.get_environment("SL_HAUS") != "0" and OS.get_environment("SL_INNEN") != "0"
 
 func _ruin_block(w, gn: Node3D, rub: Dictionary, r: Ruins = null, mesh: ArrayMesh = null) -> void:
 	if _ruin_mat == null and Gfx.foto and OS.get_environment("SL_HAUS") != "0":
@@ -4807,6 +4825,7 @@ func _ruin_block(w, gn: Node3D, rub: Dictionary, r: Ruins = null, mesh: ArrayMes
 		_ruin_mat.set_shader_parameter("brick", 1.0)
 		_ruin_mat.set_shader_parameter("brick_col", Color(0.48, 0.26, 0.19))
 	if r == null:
+		Ruins.real = _innen_real()
 		r = Ruins.new()
 		var fac := Data.hexcol(pick(M.fac)).lerp(Color(0.6, 0.58, 0.54), 0.3).darkened(0.1)
 		mesh = r.build(w, fac, M.get("chim", false) or randf() < 0.2, {"snow": M.get("biome", "") == "snow"})
@@ -4838,16 +4857,77 @@ func _ruin_block(w, gn: Node3D, rub: Dictionary, r: Ruins = null, mesh: ArrayMes
 		if randf() < 0.5:
 			rub["s"].append({"x": x + rnd(-12, 12), "z": z + rnd(-12, 12), "y": 3.0, "s": rnd(0.6, 1.3), "ry": rnd(0, 3), "rx": rnd(-0.35, 0.35), "rz": rnd(-0.35, 0.35), "c": pick(rc)})
 
-## Möbel in den Häusern (Tisch, Regal, Schrank), je Art eine Instanz-Liste
+## Fußboden im Erdgeschoss: Dielen (Bunker: Beton), folgt dem Gelände knapp darüber,
+## zu den Wänden hin staubig. Nur Optik, gelaufen wird weiter auf dem Gelände.
+func _innen_boden(w: Wall, th: float, gn: Node3D, bunker: bool, rub: Dictionary) -> void:
+	var x0 := w.x + th - 1.0
+	var z0 := w.y + th - 1.0
+	var x1 := w.x + w.w - th + 1.0
+	var z1 := w.y + w.h - th + 1.0
+	var nx := maxi(2, int(ceil((x1 - x0) / 16.0)))
+	var nz := maxi(2, int(ceil((z1 - z0) / 16.0)))
+	var gy := gn.position.y
+	var hb := absi(int(w.x * 7.0 + w.y * 13.0))
+	var hell := 0.85 + float(hb % 5) * 0.05
+	var stt := SurfaceTool.new()
+	stt.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	for j in nz + 1:
+		for i in nx + 1:
+			var x := lerpf(x0, x1, float(i) / nx)
+			var z := lerpf(z0, z1, float(j) / nz)
+			var dw := minf(minf(x - x0, x1 - x), minf(z - z0, z1 - z))
+			var dust := clampf(1.0 - dw / 45.0, 0.0, 1.0)
+			dust = 0.3 + dust * dust * 0.7
+			var c := Color(0.46, 0.44, 0.4, 0.0) if bunker else Color(dust, hell, 0.0, 0.375)
+			pts.append([Vector3(x, gh(x, z) - gy + 1.2, z), c])
+	for j in nz:
+		for i in nx:
+			var a: Array = pts[j * (nx + 1) + i]
+			var b: Array = pts[j * (nx + 1) + i + 1]
+			var c2: Array = pts[(j + 1) * (nx + 1) + i + 1]
+			var d: Array = pts[(j + 1) * (nx + 1) + i]
+			for v in [a, b, c2, a, c2, d]:
+				stt.set_color(v[1])
+				stt.set_normal(Vector3.UP)
+				stt.add_vertex(v[0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = stt.commit()
+	mi.material_override = _ruin_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gn.add_child(mi)
+	# Putzbrocken und Ziegelsplitter an den Wänden (eigener Zufall: ändert nichts an der Karte)
+	var rg := RandomNumberGenerator.new()
+	rg.seed = hb
+	var cols := [0x8a8478, 0x7a7468, 0x6e4a3a, 0x5e4034, 0x5a5650]
+	for k in rg.randi_range(6, 12):
+		var e := rg.randi_range(0, 3)
+		var t := rg.randf()
+		var o := rg.randf_range(4.0, 16.0)
+		var x: float = lerpf(x0, x1, t) if e % 2 == 0 else (x0 + o if e == 3 else x1 - o)
+		var z: float = lerpf(z0, z1, t) if e % 2 == 1 else (z0 + o if e == 0 else z1 - o)
+		var sc := rg.randf_range(0.35, 0.9)
+		rub.get_or_add("r", []).append({"x": x, "z": z, "y": 1.0, "s": sc, "sy": sc * rg.randf_range(0.3, 0.5), "ry": rg.randf_range(0, 3), "c": cols[rg.randi() % cols.size()]})
+		for m in rg.randi_range(1, 3):
+			rub.get_or_add("s", []).append({"x": x + rg.randf_range(-18, 18), "z": z + rg.randf_range(-18, 18), "y": 1.5, "s": rg.randf_range(0.1, 0.2), "ry": rg.randf_range(0, 3), "rx": rg.randf_range(-0.2, 0.2), "rz": rg.randf_range(-0.2, 0.2), "c": cols[rg.randi() % cols.size()]})
+
+## Möbel in den Häusern (Tisch, Regal, Schrank, Bett, Ofen), je Art eine Instanz-Liste
 func _furniture() -> void:
 	if furn.is_empty():
 		return
-	var lists := [[], [], []]
+	var lists := [[], [], [], [], []]
 	for f in furn:
-		lists[f.k].append({"x": f.x, "z": f.z, "y": 0.0, "ry": f.ry, "c": Color(rnd(0.85, 1.0), rnd(0.85, 1.0), rnd(0.85, 1.0))})
-	var ms := [Props.table(), Props.shelf(), Props.cabinet()]
-	for k in 3:
-		inst(ms[k], _prop_mat(), lists[k], true)
+		lists[f.k].append({"x": f.x, "z": f.z, "y": 1.0 if Ruins.real else 0.0, "ry": f.ry, "c": Color(rnd(0.85, 1.0), rnd(0.85, 1.0), rnd(0.85, 1.0))})
+	var ms := [Props.table(), Props.shelf(), Props.cabinet(), Props.bed(), Props.stove()]
+	var fm := _prop_mat()
+	if Ruins.real and _ruin_mat != null and _ruin_mat.shader == _haus_shader():
+		# Möbel mit Holzmaserung (Haus-Shader), Eisen und Stoff ohne
+		fm = _ruin_mat.duplicate() as ShaderMaterial
+		fm.set_shader_parameter("moebel", 1.0)
+		fm.set_shader_parameter("grime", 0.6)
+		fm.set_shader_parameter("grime_h", 40.0)
+	for k in ms.size():
+		inst(ms[k], fm, lists[k], true)
 
 func _ruin_emit(rub: Dictionary) -> void:
 	inst(flat(sph(11, 7, 4)), mat(0xffffff, 0.95), rub.get("r", []), true)
@@ -5034,7 +5114,10 @@ func _build3d() -> void:
 	for hb in hbld:
 		var w: Wall = hb[0]
 		var gy := minf(minf(gh(w.x, w.y), gh(w.x + w.w, w.y)), minf(gh(w.x, w.y + w.h), minf(gh(w.x + w.w, w.y + w.h), gh(w.x + w.w / 2, w.y + w.h / 2))))
-		_ruin_block(w, _gnode(gy), bld, hb[1], hb[2])
+		var gn0 := _gnode(gy)
+		_ruin_block(w, gn0, bld, hb[1], hb[2])
+		if Ruins.real:
+			_innen_boden(w, float(hb[4]), gn0, hb[3] == "bunker", bld)
 	_furniture()
 	for w in walls:
 		if w.part:

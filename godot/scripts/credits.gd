@@ -17,6 +17,7 @@ const SECTIONS := [
 	["FOTO-TEXTUREN (BODEN, FELSEN, HÄUSER, ERNTER, LEDER)", ["Rob Tuytel · Poly Haven", "CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["STOFFE DER FIGUREN", ["colormass (Fotos), Rico Cilliers · Poly Haven", "denim_fabric_03, hessian_230 · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GRAS UND FARNE", ["Rico Cilliers, Rob Tuytel · Poly Haven", "grass_medium_02, fern_02 · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
+	["INNENRÄUME DER HÄUSER", ["Amal Kumar, Rob Tuytel, Dimitrios Savva, Rico Cilliers · Poly Haven", "damaged_plaster, weathered_brown_planks, rough_wood · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["BÄUME UND PALMEN", ["Rob Tuytel, Rico Cilliers, Dimitrios Savva · Poly Haven", "fir_sapling, island_tree_02, fern_02, Rinden-Texturen · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GEBÄUDE", ["Kenney", "Starter Kit City Builder · MIT-Lizenz · kenney.nl"]],
 	["SCHRIFTEN", ["Inter – The Inter Project Authors", "Barlow Condensed – The Barlow Project Authors", "Big Shoulders Stencil – The Big Shoulders Project Authors", "Chakra Petch – The Chakra Petch Project Authors", "SIL Open Font License 1.1"]],

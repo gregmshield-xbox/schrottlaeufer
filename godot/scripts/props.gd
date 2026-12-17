@@ -489,8 +489,8 @@ static func table() -> ArrayMesh:
 	p.box(Vector3(18, 0, -6), Vector3(30, 2, 6), wood)
 	p.box(Vector3(28, 0, -6), Vector3(30, 12, 6), wood.darkened(0.1))
 	# Kram auf dem Tisch
-	p.prim(cyl(2.2, 2.2, 4, 8), T(Vector3(-6, 23.5, 3)), Color(0.5, 0.48, 0.44))
-	p.box(Vector3(4, 21.5, -6), Vector3(12, 22.6, 2), Color(0.75, 0.72, 0.62))
+	p.prim(cyl(2.2, 2.2, 4, 8), T(Vector3(-6, 23.5, 3)), Color(0.5, 0.48, 0.44, 0.0))
+	p.box(Vector3(4, 21.5, -6), Vector3(12, 22.6, 2), Color(0.75, 0.72, 0.62, 0.0))
 	return p.done()
 
 ## Regal, 1 m breit, 1,8 m hoch, mit Kisten und Dosen
@@ -523,6 +523,53 @@ static func cabinet() -> ArrayMesh:
 	p.hexa([o, o + hb * Vector3(12, 0, 0), o + hb * Vector3(12, 0, 1.2), o + hb * Vector3(0, 0, 1.2),
 		o + Vector3(0, 46, 0), o + hb * Vector3(12, 0, 0) + Vector3(0, 46, 0), o + hb * Vector3(12, 0, 1.2) + Vector3(0, 46, 0), o + hb * Vector3(0, 0, 1.2) + Vector3(0, 46, 0)], wood.lightened(0.08))
 	p.box(Vector3(0, 3, 6.5), Vector3(11.5, 49, 7.6), Color(0.08, 0.07, 0.06))
+	return p.done()
+
+## Eisenbett, 2 x 0,9 m, mit fleckiger Matratze und verrutschter Decke
+## (Vertex-Alpha 0 = kein Holz, für das Möbel-Material)
+static func bed() -> ArrayMesh:
+	var p := Props.new()
+	var iron := Color(0.2, 0.19, 0.18, 0.0)
+	var mat := Color(0.55, 0.5, 0.42, 0.0)
+	var blanket := Color(0.3, 0.32, 0.26, 0.0)
+	# Kopf- und Fußteil aus Rohr
+	for x in [-28.0, 28.0]:
+		var hh := 30.0 if x < 0.0 else 22.0
+		for z in [-12.5, 12.5]:
+			p.rod(Vector3(x, 0, z), Vector3(x, hh, z), 1.6, iron)
+		p.rod(Vector3(x, hh, -12.5), Vector3(x, hh, 12.5), 1.6, iron)
+		p.rod(Vector3(x, hh - 9, -12.5), Vector3(x, hh - 9, 12.5), 1.2, iron)
+		var z2 := -9.0
+		while z2 < 10.0:
+			p.rod(Vector3(x, 10, z2), Vector3(x, hh - 9, z2), 0.8, iron)
+			z2 += 4.5
+	for z in [-12.5, 12.5]:
+		p.rod(Vector3(-28, 10, z), Vector3(28, 10, z), 1.4, iron)
+	# Matratze, etwas durchgesackt, Decke halb heruntergerutscht
+	p.hexa([Vector3(-27, 10, -12), Vector3(27, 10, -12), Vector3(27, 10, 12), Vector3(-27, 10, 12),
+		Vector3(-27, 15, -12), Vector3(27, 15, -12), Vector3(27, 15, 12), Vector3(-27, 14, 12)], mat)
+	p.hexa([Vector3(-6, 15, -12.5), Vector3(24, 15, -12.5), Vector3(24, 15, 12.5), Vector3(-6, 15, 12.5),
+		Vector3(-6, 16, -12.5), Vector3(24, 16, -12.5), Vector3(24, 16, 12.5), Vector3(-6, 16, 12.5)], blanket)
+	p.hexa([Vector3(-6, 0, 12.5), Vector3(24, 0, 12.5), Vector3(24, 0, 14), Vector3(-6, 0, 14),
+		Vector3(-6, 16, 12.5), Vector3(24, 16, 12.5), Vector3(24, 16, 14), Vector3(-6, 16, 14)], blanket.darkened(0.1))
+	p.box(Vector3(-25, 15, -8), Vector3(-17, 18, 8), Color(0.62, 0.58, 0.5, 0.0))
+	return p.done()
+
+## Kohleofen aus Gusseisen mit Ofenrohr zur Wand, 0,5 m breit
+static func stove() -> ArrayMesh:
+	var p := Props.new()
+	var iron := Color(0.14, 0.13, 0.13, 0.0)
+	var rust := Color(0.32, 0.2, 0.13, 0.0)
+	for x in [-8.0, 8.0]:
+		for z in [-6.0, 6.0]:
+			p.box(Vector3(x - 1.2, 0, z - 1.2), Vector3(x + 1.2, 4, z + 1.2), iron)
+	p.box(Vector3(-10, 4, -8), Vector3(10, 28, 8), iron)
+	p.box(Vector3(-11, 28, -9), Vector3(11, 30, 9), rust)
+	p.box(Vector3(-6, 8, 8), Vector3(6, 16, 8.8), Color(0.05, 0.045, 0.04, 0.0))
+	p.rod(Vector3(0, 30, 0), Vector3(0, 52, 0), 6.0, iron, 10)
+	p.rod(Vector3(0, 52, 0), Vector3(0, 56, -16), 6.0, rust, 10)
+	# Kohleneimer daneben
+	p.prim(cyl(4.5, 3.8, 9, 10), T(Vector3(15, 4.5, 2)), rust)
 	return p.done()
 
 # ---------- Palme, Farn, Panzersperre ----------

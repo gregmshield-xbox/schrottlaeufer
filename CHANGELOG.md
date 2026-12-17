@@ -1,5 +1,14 @@
 # Versionsverlauf
 
+## 1.00064 – Häuser von innen realistisch
+- Innenwände mit echtem Foto-Putz: alte Farbe (Kalkweiß, Hellgrün, Ocker, Grau, Rosa), abgeplatzte Stellen mit Ziegeln darunter, Ruß und Wasserflecken
+- Fußboden aus alten Holzdielen, zu den Wänden hin staubig, mit Putzbrocken und Ziegelsplittern; Bunker mit Betonboden
+- Decken aus Brettern, Balken und Geländer mit Holzmaserung; Treppenstufen aus Holz
+- Obere Stockwerke: eigene Innenwände und offene Fenster (vorher graue Flächen), Decke darüber, Schutt ragt nicht mehr durch
+- Möbel mit Holzmaserung; neu: Eisenbett mit Matratze und Kohleofen mit Ofenrohr
+- In der Schneekarte liegt drinnen kein Schnee mehr auf Dielen und Treppen
+- Koop: alle brauchen 1.00064 (die Möbel stehen anders)
+
 ## 1.00063 – Raketenwerfer statt MP, feste Waffen-Slots
 - Slot 1 trägt immer das Start- bzw. Sturmgewehr; im Reiter „Waffen“ wählst du nur noch, was in Slot 2 liegt (Schrotflinte, Präzisionsgewehr oder Raketenwerfer). Nochmal anklicken nimmt die Waffe aus Slot 2
 - Das Sturmgewehr heißt jetzt „Stahlgewitter“
