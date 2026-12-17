@@ -4612,10 +4612,24 @@ func _weather(biome: String) -> void:
 	p2.position = Vector3(0, 80, -300)
 	cam.add_child(p2)
 
+## Häuser mit Foto-Oberflächen (Putz, Ziegel, Beton; Poly Haven CC0)
+func _haus_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/haus.gdshader")
+	var d := "res://assets/textures/foto/%s_%s.webp"
+	for k in [["putz", "grey_plaster_02"], ["ziegel", "red_brick_03"], ["beton", "dirty_concrete"]]:
+		m.set_shader_parameter(k[0] + "_alb", load(d % [k[1], "alb"]))
+		m.set_shader_parameter(k[0] + "_nrm", load(d % [k[1], "nrm"]))
+	if M.get("biome", "") == "snow":
+		m.set_shader_parameter("snow", 1.0)
+	return m
+
 ## Zerbombte Häuser (Ruins) für Block w; Schutt sammelt sich in rub.
 var _ruin_mat: ShaderMaterial
 
 func _ruin_block(w, gn: Node3D, rub: Dictionary, r: Ruins = null, mesh: ArrayMesh = null) -> void:
+	if _ruin_mat == null and Gfx.foto and OS.get_environment("SL_HAUS") != "0":
+		_ruin_mat = _haus_mat()
 	if _ruin_mat == null:
 		_ruin_mat = toon(Color.WHITE, 0.45, 0.0, true)
 		_ruin_mat.set_shader_parameter("use_vertex_color", true)

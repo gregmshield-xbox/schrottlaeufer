@@ -93,6 +93,27 @@ func _ready() -> void:
 		r.p.ang = a0 + PI
 		r.p.pitch = 0.15
 		await shot(main, "6_baeume_gegenrichtung")
+	# 7/8: Haus von vorn und aus der Nähe (größtes Haus in der Nähe des Starts)
+	var bh = null
+	var bs := -1.0
+	for h in r.houses:
+		var hr: Rect2 = h
+		var dd: float = r.hyp(hr.get_center().x - r.p.x, hr.get_center().y - r.p.y)
+		var sc: float = hr.size.x * hr.size.y / (1.0 + dd * 0.5)
+		if sc > bs:
+			bs = sc; bh = hr
+	if bh != null:
+		var hc: Vector2 = bh.get_center()
+		r.p.x = hc.x
+		r.p.y = bh.end.y + 260
+		r.p.ang = atan2(hc.y - r.p.y, 0.0)
+		r.p.pitch = 0.1
+		await shot(main, "7_haus")
+		r.p.y = bh.end.y + 90
+		r.p.x = hc.x + bh.size.x * 0.3
+		r.p.ang = atan2(hc.y - r.p.y, hc.x - r.p.x)
+		r.p.pitch = 0.15
+		await shot(main, "8_haus_nah")
 	# Zeit pro Bild (nur Vergleich vorher/nachher, Software-Grafik)
 	r.p.ang = best_a
 	for i in 10: await get_tree().process_frame

@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00053 – Echte Häuser
+- Die Ruinen haben jetzt echte Foto-Oberflächen mit Relief: verdreckter Putz, darunter rotes Mauerwerk, wo der Putz abgeplatzt ist, und Beton an Sockeln, Kanten und Decken
+- Regenschlieren, Dreck am Boden und Brandspuren bleiben, wirken aber natürlicher
+- In Frostheim liegt Schnee auf den Mauerkronen
+- Quellen in den Credits (Poly Haven, CC0)
+- Koop: Die Karte ist bei allen gleich. Alle brauchen 1.00053
+
 ## 1.00052 – Echte Bäume und Palmen
 - Tannen bestehen aus echten, fotografierten Tannenzweigen, in Frostheim mit Raureif
 - Laubbäume haben eine dichte Krone aus echtem Laub und Äste mit Foto-Rinde
