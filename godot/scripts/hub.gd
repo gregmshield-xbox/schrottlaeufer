@@ -1391,10 +1391,19 @@ func _waff_tab() -> void:
 	var v := _card(cs[0], "Waffen")
 	v.get_parent().tooltip_text = "Slot 1: immer Start- bzw. Sturmgewehr. Slot 2: Schrotflinte, Präzisionsgewehr oder Raketenwerfer. Im Raid mit Y wechseln."
 	var g := v
-	for id in Data.WP_ORDER:
+	# Anzeige: oben Slot 1 (fest), deutlich abgetrennt darunter Slot 2 in fester Reihenfolge
+	# (Schrotflinte, Präzisionsgewehr, Raketenwerfer). Data.WP_ORDER bleibt unverändert (Koop-Nummern).
+	v.add_child(_sub("Slot 1 · immer dabei"))
+	for id in ["rf", "ar"] + Data.WP_SLOT2:
 		# Startgewehr nur, solange man es hat; das Sturmgewehr ersetzt es
 		if id == "rf" and not S.own.has(id):
 			continue
+		if id == Data.WP_SLOT2[0]:
+			var sp := Control.new()
+			sp.custom_minimum_size.y = 4
+			v.add_child(sp)
+			v.add_child(UI.sep())
+			v.add_child(_sub("Slot 2 · eine Waffe wählen"))
 		var wp: Dictionary = Data.WP[id]
 		var own: bool = S.own.has(id)
 		var am: String = Data.AM_N[wp.get("am", "n")]

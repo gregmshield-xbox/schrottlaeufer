@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00066 – Reiter Waffen neu geordnet
+- Slot 1 (Start- bzw. Sturmgewehr) steht oben unter „Slot 1 · immer dabei“ und ist durch eine Linie von Slot 2 abgetrennt
+- Darunter „Slot 2 · eine Waffe wählen“ in der Reihenfolge Schrotflinte, Präzisionsgewehr, zuletzt Raketenwerfer
+- Nur die Anzeige im Menü ist neu; im Raid ändert sich nichts
+- Koop: 1.00064, 1.00065 und 1.00066 können zusammen spielen
+
 ## 1.00065 – Spielfigur realistisch
 - Weite Uniform mit Tarnflecken statt hautengem Anzug, Hosen über den Stiefeln gebauscht, schmalere Arme
 - Plattenträger mit Brust- und Rückenplatte, Bauchgurt, drei Magazintaschen und Funktasche; Knieschoner und Beintasche
