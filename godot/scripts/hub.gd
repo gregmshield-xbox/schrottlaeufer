@@ -683,53 +683,332 @@ func _act() -> void:
 	refresh()
 
 # ---------- Reiter: Medaillen und Outfit ----------
-## Medaille: Band oben, Zahnrad-Scheibe aus Metall; die Glutkern-Medaille glüht
+## Medaille: Band mit Streifen, Scheibe aus glänzendem Metall mit Prägung.
+## Jede Stufe sieht anders aus (Zahnrad, Lorbeer, Stern, Strahlen), über die
+## Scheibe läuft immer wieder ein Lichtreflex, die Glutkern-Medaille glüht.
 class MedalIcon extends Control:
 	var tier := 0
 	var dim := false
 	var t := 0.0
+	var big := false        ## große Medaille bei der Verleihung: mehr Funkeln
 	func _init(ti: int, sz: float, dm := false) -> void:
 		tier = clampi(ti, 0, Data.MEDALS.size() - 1)
 		dim = dm
+		big = sz >= 120
 		custom_minimum_size = Vector2(sz * 0.8, sz)
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		set_process(tier == Data.MEDALS.size() - 1 and not dm)
+		t = tier * 1.37
+		set_process(not dm)
 	func _process(dt: float) -> void:
 		t += dt
 		queue_redraw()
+
+	static func _circle(ce: Vector2, r: float, n := 40) -> PackedVector2Array:
+		var p := PackedVector2Array()
+		for i in n:
+			var a := TAU * i / n
+			p.append(ce + Vector2(cos(a), sin(a)) * r)
+		return p
+
+	static func _star(ce: Vector2, ro: float, ri: float, n: int, rot := -PI / 2) -> PackedVector2Array:
+		var p := PackedVector2Array()
+		for i in n * 2:
+			var a := rot + PI * i / n
+			p.append(ce + Vector2(cos(a), sin(a)) * (ro if i % 2 == 0 else ri))
+		return p
+
+	## Metall mit Verlauf: dunkler Rand, helle Mitte oben links
+	func _metal(ce: Vector2, r: float, c: Color) -> void:
+		var steps := 9
+		for i in steps:
+			var f := float(i) / (steps - 1)
+			var col := c.darkened(0.42).lerp(c.lightened(0.32), f)
+			draw_circle(ce + Vector2(-0.22, -0.26) * r * f, r * (1.0 - f * 0.82), col)
+
+	## Lorbeerkranz links und rechts der Scheibe
+	func _laurel(ce: Vector2, r: float, col: Color) -> void:
+		for sd: float in [-1.0, 1.0]:
+			for i in 7:
+				var a := PI * 0.5 + sd * (0.35 + i * 0.36)
+				var p := ce + Vector2(cos(a), sin(a)) * r * 1.12
+				var tg := Vector2(-sin(a), cos(a)) * sd
+				var nrm := (p - ce).normalized()
+				var lf := PackedVector2Array([p - tg * r * 0.16, p + nrm * r * 0.1, p + tg * r * 0.2, p - nrm * r * 0.08])
+				draw_colored_polygon(lf, col.darkened(0.15 * (i % 2)))
+				draw_line(p - tg * r * 0.14, p + tg * r * 0.16, col.darkened(0.45), maxf(1.0, r * 0.025))
+
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
 		var md: Dictionary = Data.MEDALS[tier]
 		var c := Data.hexcol(md.c)
 		var rc := Data.hexcol(md.r)
+		var glut := tier == Data.MEDALS.size() - 1
 		if dim:
-			c = Color(0.27, 0.25, 0.22)
-			rc = Color(0.2, 0.18, 0.16)
-		# Band
-		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.2, 0), Vector2(w * 0.8, 0), Vector2(w * 0.64, h * 0.48), Vector2(w * 0.36, h * 0.48)]), rc)
-		draw_line(Vector2(w * 0.5, 0), Vector2(w * 0.5, h * 0.46), rc.lightened(0.3), maxf(1.0, w * 0.08))
-		var ce := Vector2(w * 0.5, h * 0.64)
-		var r := minf(w * 0.46, h * 0.34)
-		var glut := tier == Data.MEDALS.size() - 1 and not dim
+			c = Color(0.25, 0.235, 0.21)
+			rc = Color(0.17, 0.155, 0.14)
+			glut = false
+		var pu := 0.5 + 0.5 * sin(t * 2.6)
+		var ce := Vector2(w * 0.5, h * 0.66)
+		var r := minf(w * 0.36, h * 0.27)
+		# Band: zwei Bahnen mit Streifen in der Metallfarbe, Falz in der Mitte
+		var bt := h * 0.47
+		var lb := PackedVector2Array([Vector2(w * 0.16, 0), Vector2(w * 0.5, 0), Vector2(w * 0.56, bt), Vector2(w * 0.38, bt)])
+		var rb := PackedVector2Array([Vector2(w * 0.5, 0), Vector2(w * 0.84, 0), Vector2(w * 0.62, bt), Vector2(w * 0.44, bt)])
+		draw_colored_polygon(lb, rc.darkened(0.12))
+		draw_colored_polygon(rb, rc)
+		var sc := c if not dim else rc.lightened(0.15)
+		draw_line(Vector2(w * 0.33, 0), Vector2(w * 0.47, bt), sc.darkened(0.1), maxf(1.0, w * 0.05))
+		draw_line(Vector2(w * 0.67, 0), Vector2(w * 0.53, bt), sc, maxf(1.0, w * 0.05))
+		draw_line(Vector2(w * 0.5, 0), Vector2(w * 0.5, bt * 0.95), rc.darkened(0.4), maxf(1.0, w * 0.015))
+		# Öse
+		draw_circle(Vector2(w * 0.5, ce.y - r * 1.05), maxf(1.5, r * 0.16), c.darkened(0.3))
+		# Hintergrund-Glühen und Strahlen (Glutkern)
 		if glut:
-			var pu := 0.5 + 0.5 * sin(t * 2.6)
-			for i in 4:
-				draw_circle(ce, r * (1.55 - i * 0.12), Color(1.0, 0.42, 0.08, 0.06 + 0.05 * pu))
-		# Zahnkranz
-		var dk := c.darkened(0.4)
-		for i in 10:
-			var a := TAU * i / 10.0 + 0.3
+			for i in 5:
+				draw_circle(ce, r * (1.9 - i * 0.16), Color(1.0, 0.42, 0.08, 0.05 + 0.05 * pu))
+			for i in 12:
+				var a := TAU * i / 12.0 + t * 0.25
+				var d := Vector2(cos(a), sin(a))
+				var q := Vector2(-d.y, d.x)
+				draw_colored_polygon(PackedVector2Array([ce + q * r * 0.12, ce + d * r * (1.75 + 0.15 * pu), ce - q * r * 0.12]), Color(1.0, 0.6, 0.2, 0.35))
+		# Form je Stufe
+		var dk := c.darkened(0.45)
+		if tier >= 2:
+			# Stern hinter der Scheibe (Stahl: 8 Zacken, Silber und Glutkern: 12)
+			var n := 8 if tier == 2 else 12
+			draw_colored_polygon(_star(ce, r * 1.32, r * 0.9, n, -PI / 2 + PI / n), dk)
+			draw_colored_polygon(_star(ce, r * 1.24, r * 0.86, n, -PI / 2 + PI / n), c.darkened(0.1))
+			var hp := _star(ce, r * 1.24, r * 0.86, n, -PI / 2 + PI / n)
+			for i in range(0, hp.size(), 2):
+				draw_line(ce + (hp[i] - ce) * 0.75, hp[i], c.lightened(0.35), maxf(1.0, r * 0.035))
+		else:
+			# Zahnkranz mit Nieten
+			for i in 12:
+				var a := TAU * i / 12.0 + 0.26
+				var d := Vector2(cos(a), sin(a))
+				draw_line(ce + d * r * 0.85, ce + d * r * 1.18, dk, r * 0.3)
+		if tier == 1 or tier == 3:
+			_laurel(ce, r, (Color(0.32, 0.6, 0.45) if tier == 1 else Color(0.82, 0.8, 0.72)) if not dim else c.darkened(0.15))
+		draw_circle(ce, r * 1.0, dk)
+		_metal(ce, r * 0.93, c)
+		# Prägung: Ring, Stern in der Mitte (Glutkern: glühender Kern)
+		draw_arc(ce, r * 0.72, 0, TAU, 40, c.darkened(0.3), maxf(1.0, r * 0.06))
+		draw_arc(ce, r * 0.76, PI * 1.05, PI * 1.6, 12, c.lightened(0.5), maxf(1.0, r * 0.05))
+		if glut:
+			draw_circle(ce, r * 0.55, Color(0.55, 0.16, 0.03))
+			draw_circle(ce, r * 0.46, Color(1.0, 0.5 + 0.15 * pu, 0.14))
+			draw_circle(ce, r * 0.3, Color(1.0, 0.78 + 0.1 * pu, 0.45))
+			draw_circle(ce, r * 0.15, Color(1.0, 0.97, 0.85))
+		else:
+			var st := _star(ce, r * 0.5, r * 0.21, 5)
+			draw_colored_polygon(_star(ce + Vector2(r * 0.04, r * 0.05), r * 0.5, r * 0.21, 5), c.darkened(0.5))
+			draw_colored_polygon(st, c.lightened(0.12) if not dim else c.lightened(0.05))
+			for i in range(0, st.size(), 2):
+				draw_line(ce, st[i], c.lightened(0.4) if i < 4 else c.darkened(0.2), maxf(1.0, r * 0.03))
+		if dim:
+			return
+		# Lichtreflex: ein schräger Streifen läuft alle paar Sekunden über die Scheibe
+		var per := 2.6 if big else 4.2
+		var ph := fmod(t, per) / 1.1
+		if ph < 1.0:
+			var x := lerpf(-1.6, 1.6, ph) * r
+			var dir := Vector2(1, -1).normalized()
+			var nrm := Vector2(1, 1).normalized()
+			var c0 := ce + nrm * x
+			var bw := r * 0.28
+			var band := PackedVector2Array([c0 - nrm * bw + dir * r * 3, c0 + nrm * bw + dir * r * 3, c0 + nrm * bw - dir * r * 3, c0 - nrm * bw - dir * r * 3])
+			for poly in Geometry2D.intersect_polygons(band, _circle(ce, r * 0.93)):
+				draw_colored_polygon(poly, Color(1, 1, 1, 0.38))
+			var thin := PackedVector2Array([c0 + nrm * (bw * 1.6) + dir * r * 3, c0 + nrm * (bw * 2.0) + dir * r * 3, c0 + nrm * (bw * 2.0) - dir * r * 3, c0 + nrm * (bw * 1.6) - dir * r * 3])
+			for poly in Geometry2D.intersect_polygons(thin, _circle(ce, r * 0.93)):
+				draw_colored_polygon(poly, Color(1, 1, 1, 0.25))
+		# Funkeln: kleine Lichtsterne am Rand
+		var nsp := 3 if big else 1
+		for k in nsp:
+			var tt := fmod(t * (0.8 + k * 0.23) + k * 0.7, 2.0)
+			if tt < 0.6:
+				var a2 := -PI * 0.75 + k * 2.1 + floorf(t * (0.8 + k * 0.23) / 2.0) * 1.3
+				var sp := ce + Vector2(cos(a2), sin(a2)) * r * (0.95 if tier < 2 else 1.15)
+				var s := sin(tt / 0.6 * PI) * r * 0.42
+				var col := Color(1, 0.95, 0.8, 0.95)
+				if s > 0.5:
+					draw_colored_polygon(_star(sp, s, s * 0.16, 4, 0.0), col)
+					draw_circle(sp, maxf(1.0, s * 0.14), Color(1, 1, 1))
+
+## Verleihung einer neuen Medaille nach dem Sieg: dunkler Hintergrund,
+## drehende Lichtstrahlen, die Medaille fällt mit Wucht herein, Funken sprühen.
+class MedalShow extends Control:
+	var tier := 0
+	var t := 0.0
+	var flash := 0.0
+	var sparks := []   ## [pos, vel, life, max]
+	var col := Color.WHITE
+	var medal: Control
+	signal done
+	func _init(ti: int) -> void:
+		tier = ti
+		col = Data.hexcol(Data.MEDALS[ti].c)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	func burst(n: int) -> void:
+		var ce := _ce()
+		for i in n:
+			var a := randf() * TAU
+			var v := randf_range(180, 620)
+			sparks.append([ce + Vector2(cos(a), sin(a)) * 60, Vector2(cos(a), sin(a)) * v, 0.0, randf_range(0.6, 1.5)])
+	func _ce() -> Vector2:
+		if is_instance_valid(medal) and medal.size.x > 0:
+			return medal.global_position - global_position + medal.size * Vector2(0.5, 0.66)
+		return Vector2(size.x * 0.5, size.y * 0.4)
+	func _process(dt: float) -> void:
+		t += dt
+		flash = maxf(0.0, flash - dt * 2.2)
+		if randf() < dt * 14.0:
+			var ce := _ce()
+			sparks.append([ce + Vector2(randf_range(-260, 260), randf_range(80, 220)), Vector2(randf_range(-20, 20), randf_range(-90, -40)), 0.0, randf_range(1.5, 3.0)])
+		for s in sparks:
+			s[2] += dt
+			s[1].y += 260.0 * dt * (1.0 if s[3] < 1.6 else -0.1)
+			s[1] *= 1.0 - dt * 0.8
+			s[0] += s[1] * dt
+		sparks = sparks.filter(func(s): return s[2] < s[3])
+		queue_redraw()
+	func _draw() -> void:
+		var ce := _ce()
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.025, 0.02, 0.9 * modulate.a))
+		var glut := tier == Data.MEDALS.size() - 1
+		var rc := Color(1.0, 0.55, 0.2) if glut else col.lightened(0.3)
+		var rl := size.length()
+		for i in 18:
+			var a := TAU * i / 18.0 + t * 0.12
 			var d := Vector2(cos(a), sin(a))
-			draw_line(ce + d * r * 0.7, ce + d * r * 1.1, dk, r * 0.32)
-		draw_circle(ce, r * 0.92, dk)
-		draw_circle(ce, r * 0.82, c)
-		draw_circle(ce, r * 0.55, c.darkened(0.18))
-		draw_arc(ce, r * 0.68, PI * 1.05, PI * 1.6, 10, c.lightened(0.45), maxf(1.0, r * 0.1))
-		if glut:
-			var pu2 := 0.5 + 0.5 * sin(t * 2.6)
-			draw_circle(ce, r * 0.45, Color(1.0, 0.55 + 0.15 * pu2, 0.18))
-			draw_circle(ce, r * 0.25, Color(1.0, 0.86, 0.55))
+			var q := Vector2(-d.y, d.x)
+			draw_polygon(PackedVector2Array([ce, ce + d * rl + q * rl * 0.09, ce + d * rl - q * rl * 0.09]),
+				PackedColorArray([Color(rc, 0.22), Color(rc, 0.0), Color(rc, 0.0)]))
+		for i in 6:
+			draw_circle(ce, 260.0 - i * 38.0, Color(rc, 0.035))
+		for s in sparks:
+			var f: float = 1.0 - s[2] / s[3]
+			var v: Vector2 = s[1]
+			draw_line(s[0], s[0] - v * 0.03, Color(1.0, 0.75 + 0.2 * f, 0.4, f), 2.0)
+		if flash > 0:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.95, 0.85, flash * 0.6))
+
+## Nach einem Sieg: die neue Medaille feierlich überreichen (einmal, dann gelöscht)
+func medal_check() -> void:
+	var n := int(Data.S.get("medal_neu", 0))
+	if n <= 0:
+		return
+	Data.S.erase("medal_neu")
+	Data.save()
+	medal_show(n)
+
+## Verleihung der Medaille des n-ten Siegs
+func medal_show(n: int) -> void:
+	var ti := clampi(n, 1, Data.MEDALS.size()) - 1
+	var ov := MedalShow.new(ti)
+	ov.z_index = 50
+	add_child(ov)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(cc)
+	var v := UI.vbox(4)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	cc.add_child(v)
+	var mi := MedalIcon.new(ti, 230)
+	mi.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(mi)
+	ov.medal = mi
+	var sp := Control.new()
+	sp.custom_minimum_size.y = 26
+	v.add_child(sp)
+	var texts: Array[Control] = []
+	var l1 := UI.lbl("NEUE MEDAILLE", "H3")
+	l1.add_theme_color_override("font_color", Data.C_ACC)
+	l1.add_theme_font_size_override("font_size", 18)
+	texts.append(l1)
+	var nm: String = Data.MEDALS[ti].n
+	if n > Data.MEDALS.size():
+		nm += "  × %d" % (n - Data.MEDALS.size() + 1)
+	var l2 := UI.lbl(nm.to_upper(), "H2")
+	l2.add_theme_font_override("font", UI.title_font(3))
+	l2.add_theme_font_size_override("font_size", 50)
+	l2.add_theme_color_override("font_color", Data.hexcol(Data.MEDALS[ti].c).lightened(0.15))
+	l2.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l2.add_theme_constant_override("shadow_offset_y", 3)
+	texts.append(l2)
+	var md: Array = Data.S.get("medals", [])
+	var sub := "%d. Sieg" % n
+	if not md.is_empty():
+		var wh := _medal_when(md[-1])
+		if wh != "":
+			sub += " · " + wh
+	texts.append(UI.lbl(sub, "Note"))
+	var o: Dictionary = Data.outfit_of_win(n)
+	if not o.is_empty():
+		var lo := UI.lbl("Neues Outfit freigeschaltet: %s" % o.n, "H3")
+		lo.add_theme_font_size_override("font_size", 17)
+		texts.append(lo)
+	var bh := UI.hbox(12)
+	bh.alignment = BoxContainer.ALIGNMENT_CENTER
+	var sp2 := Control.new()
+	sp2.custom_minimum_size.y = 14
+	texts.append(sp2)
+	texts.append(bh)
+	var close := func(to_tab: bool):
+		if not is_instance_valid(ov) or ov.get_meta("closing", false):
+			return
+		ov.set_meta("closing", true)
+		var tw := ov.create_tween()
+		tw.tween_property(ov, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(ov.queue_free)
+		if to_tab:
+			_tab("med", false)
+		elif Sfx.pad_on:
+			focus_first.call_deferred()
+	var wb := UI.btn("WEITER", func(): close.call(false), "Go")
+	wb.custom_minimum_size.x = 200
+	if not o.is_empty():
+		var ob := UI.btn("Outfit anziehen", func():
+			_pick_outfit(o.id)
+			close.call(true))
+		ob.custom_minimum_size.x = 200
+		bh.add_child(ob)
+	bh.add_child(wb)
+	for c in texts:
+		if c is Label:
+			c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.modulate.a = 0.0
+		v.add_child(c)
+	# Ablauf: abdunkeln, Medaille fällt herein, Aufprall mit Blitz und Funken, Texte
+	ov.modulate.a = 0.0
+	mi.modulate.a = 0.0
+	await get_tree().process_frame
+	if not is_instance_valid(ov):
+		return
+	mi.pivot_offset = mi.size * Vector2(0.5, 0.66)
+	mi.scale = Vector2(3.4, 3.4)
+	mi.rotation = -0.55
+	var tw := ov.create_tween()
+	tw.tween_property(ov, "modulate:a", 1.0, 0.3)
+	tw.tween_property(mi, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(mi, "scale", Vector2(0.9, 0.9), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(mi, "rotation", 0.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		ov.flash = 1.0
+		ov.burst(110)
+		Sfx.play("impact")
+		Sfx.play("fanfare")
+		Sfx.rumble(0.6, 0.8, 350))
+	tw.tween_property(mi, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for i in texts.size():
+		tw.parallel().tween_property(texts[i], "modulate:a", 1.0, 0.35).set_delay(0.15 + i * 0.12)
+	tw.tween_callback(func():
+		if Sfx.pad_on:
+			wb.grab_focus())
 
 ## Text zu einer Medaille: wann und mit wem (fehlt bei nachträglich vergebenen)
 func _medal_when(m: Dictionary) -> String:
@@ -751,7 +1030,7 @@ func _medal_strip() -> void:
 		c.queue_free()
 	var md: Array = Data.S.get("medals", [])
 	for i in mini(md.size(), Data.MEDALS.size()):
-		var mi := MedalIcon.new(i, 38)
+		var mi := MedalIcon.new(i, 42)
 		var tx := "%s · %d. Sieg" % [Data.MEDALS[i].n, i + 1]
 		var wh := _medal_when(md[i] if i < Data.MEDALS.size() - 1 else md[-1])
 		if wh != "":

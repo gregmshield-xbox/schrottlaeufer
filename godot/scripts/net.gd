@@ -15,7 +15,7 @@ const MAX_PL := 4
 ## 1.00048: nur Bildschirmtastatur im Menü, Raid unverändert
 ## 1.00049: nur Controller-Eingabe und Menü, Raid unverändert
 ## 1.00056: nur der Klang der Schrotflinte ist neu (gun_sg), sonst gleich
-const COMPAT := ["1.00056"]
+const COMPAT := ["1.00056", "1.00057"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]

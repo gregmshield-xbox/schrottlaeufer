@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00058 – Spektakulärere Medaillen
+- Jede Medaille sieht jetzt anders aus: Schrott mit Zahnkranz, Kupfer mit grünem Lorbeerkranz, Stahl mit achtzackigem Stern, Silber mit Stern und silbernem Lorbeer, Glutkern mit glühendem Kern und drehenden Strahlen
+- Glänzendes Metall mit Verlauf, geprägtem Stern und gestreiftem Band; über jede verdiente Medaille läuft immer wieder ein Lichtreflex, am Rand funkelt es
+- Neu: Verleihung nach dem Sieg. Zurück in der Basis wird der Bildschirm dunkel, Lichtstrahlen drehen sich, die Medaille fällt mit Wucht herein (Blitz, Funkenregen, Fanfare, Vibration am Controller). Darunter Name, Datum, Mitspieler und das neue Outfit, das man direkt mit „Outfit anziehen“ anziehen kann
+- Gilt für jeden Mitspieler im Koop, der eine Medaille bekommt; die Medaillen der Mitspieler in der Koop-Liste sehen ebenfalls neu aus
+- Koop: Mitspieler mit 1.00056 und 1.00057 können weiter mitspielen (bei ihnen bleiben die alten Medaillen)
+
 ## 1.00057 – Neuer Klang für die Schrotflinte
 - Die Schrotflinte „Brecher“ klingt jetzt wie Gregs Aufnahme `shotgun.mp3`: ein wuchtiger Knall mit tiefem, echtem Nachgrollen (3 Sekunden, dann sanft ausgeblendet). Das Durchladen danach klingt wie bisher
 - Gäste im Koop hören den neuen Schuss auch, wenn ein Mitspieler mit dem Brecher schießt

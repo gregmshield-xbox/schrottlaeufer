@@ -111,8 +111,14 @@ func run() -> void:
 	await until(func(): return main.res_o.visible, 600, "Ergebnis")
 	say("ERGEBNIS %s | %s" % [main.res_t.text, main.res_p.text.replace("\n", " / ")])
 	say("MEDAILLEN Rang %d Siege %d letzte=%s Teile %s" % [Data.rank(), Data.wins(), Data.S.medals[-1], Data.S.parts])
+	var neu := Data.S.has("medal_neu")
 	main.back_to_hub()
 	await wait(3.0)
+	var show: bool = main.hub.get_children().filter(func(c): return c.get("medal") != null).size() > 0
+	say("VERLEIHUNG erwartet=%s gezeigt=%s -> %s" % [neu, show, "OK" if neu == show else "FEHLER"])
+	if show and OS.get_environment("SHOTS") != "":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOTS") + "verleihung_%s.png" % role)
 	get_tree().quit()
 
 var god_off := false

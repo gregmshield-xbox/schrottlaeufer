@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00057"
+const VERSION := "1.00058"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -277,7 +277,7 @@ func aggr() -> float:
 ## Medaillen und Outfit bleiben.
 func new_round() -> void:
 	var d := default_state()
-	for k in KEEP_ON_RESET + ["log", "seen", "medals", "outfit"]:
+	for k in KEEP_ON_RESET + ["log", "seen", "medals", "outfit", "medal_neu"]:
 		if S.has(k):
 			d[k] = S[k]
 	d.rank = rank() + 1
@@ -357,6 +357,7 @@ func _late_medals() -> void:
 func add_medal(mates: Array) -> int:
 	_late_medals()
 	S.medals.append({"at": int(Time.get_unix_time_from_system()), "with": mates})
+	S.medal_neu = S.medals.size()   # Verleihung beim nächsten Blick ins Menü (hub.medal_check)
 	return S.medals.size()
 
 ## Zeitlimit eines Raids in Sekunden (danach fällt die Bombe)

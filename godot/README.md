@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00057** · ein Spiel von **Nebelwand**
+Version **1.00058** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -31,7 +31,8 @@ Jeder Sieg bringt eine Medaille, die ersten fünf auch ein Outfit (Schrott/Rost,
 
 - Farben: `OUTFITS` und `MEDALS` in `data.gd`; angezogen wird mit `dress()` in `raid.gd` (Spieler, Mitspieler, Vorschau).
 - Koop: `_info` in `net.gd` schickt `of` (Outfit) und `md` (Anzahl Siege). Fehlt oder unbekannt = Standard-Outfit. Halstuch und Schlafrolle bleiben in der Spielerfarbe.
-- Tests: `tests/medaillen.tscn` (PHASE=sieg/nachher/voll/alt) und `tests/koop_outfit.tscn` (ROLE/NR/N wie beim Koop-Test).
+- Aussehen: `MedalIcon` in `hub.gd` zeichnet die Medaillen (Form je Stufe, Lichtreflex). Nach einem Sieg setzt `add_medal` `medal_neu`; `main.back_to_hub` ruft `hub.medal_check`, das einmal die Verleihung (`MedalShow`) zeigt.
+- Tests: `tests/medaillen.tscn` (PHASE=sieg/nachher/voll/alt), `tests/medaillen_show.tscn` (Verleihung 1. bis 6. Sieg, Bilder mit SHOTS) und `tests/koop_outfit.tscn` (ROLE/NR/N wie beim Koop-Test, prüft auch die Verleihung).
 
 ## Höhen
 

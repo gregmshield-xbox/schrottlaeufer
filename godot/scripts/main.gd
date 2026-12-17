@@ -373,6 +373,7 @@ func back_to_hub() -> void:
 	get_tree().create_timer(0.3).timeout.connect(Sfx.music_start)
 	if Sfx.pad_on:
 		hub.focus_first.call_deferred()
+	hub.medal_check.call_deferred()
 
 func _build_toast(ov: Control) -> void:
 	toast_p = PanelContainer.new()
