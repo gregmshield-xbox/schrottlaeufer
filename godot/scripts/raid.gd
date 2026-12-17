@@ -672,7 +672,7 @@ func _setup() -> void:
 	var keep := [sp, Vector2(gen.x, gen.y), part_p]
 	for l in lifts:
 		keep.append(Vector2(l.x, l.y))
-	sta_max = 100.0 + (L - 1) * Data.LV_ST
+	sta_max = 100.0 + L * Data.LV_ST
 	sta = sta_max
 	for s in S.load:
 		if s != null:
@@ -684,7 +684,7 @@ func _setup() -> void:
 	p.x = sp.x
 	p.y = sp.y
 	p.ang = atan2(W / 2 - sp.y, W / 2 - sp.x)
-	p.mx = 100.0 + S.lv.panzer * 25 + (L - 1) * Data.LV_HP
+	p.mx = 100.0 + S.lv.panzer * 25 + L * Data.LV_HP
 	p.hp = p.mx
 	p.spd = 165.0 + S.lv.tempo * 16
 	p.dm = 1.0 + S.lv.waffe * 0.15
@@ -3682,7 +3682,6 @@ func end(ok: bool, why := "") -> void:
 	S.mat.s += ds
 	S.mat.e += de
 	var txt := ""
-	var ok_before: int = S.ok
 	var mi := int(S.map)
 	if won:
 		# Sieg: neuer Durchgang mit höherem Rang
@@ -3729,9 +3728,6 @@ func end(ok: bool, why := "") -> void:
 	S.log.push_front({"at": int(Time.get_unix_time_from_system()), "map": M.n, "ok": ok, "why": "Entkommen" if ok else why, "exit": exit_l if exit_l != "" else null,
 		"t": roundi(t), "loot": {"s": P.s, "e": P.e, "k": P.k}, "v": value(), "kills": kills, "pk": pk, "heals": heals_used, "ws": ws})
 	S.log = S.log.slice(0, 40)
-	for k in Data.LVL_NEED:
-		if k > ok_before and k <= S.ok:
-			txt += "\nStufe %d erreicht: mehr Leben und Ausdauer!" % Data.r_lvl()
 	if ok and carry and Data.parts_found() < Data.STORY.size():
 		var c: Dictionary = Data.STORY[Data.parts_found()]
 		txt += "\nNeu in der Story: Kapitel %d – „%s“" % [Data.parts_found() + 1, c.t]

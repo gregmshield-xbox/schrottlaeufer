@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00059"
+const VERSION := "1.00060"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -100,7 +100,6 @@ func chapter_text(i: int) -> Array:
 	return a
 
 ## Läuferstufe: steigt mit erfolgreichen Raids (unabhängig von der Story)
-const LVL_NEED := [1, 2, 4, 6]
 
 ## Gebiete. W = Kantenlänge (1 m = 27,6 Einheiten), biome = Klima und Bewuchs.
 ## b = Gebäude: n Anzahl, w/h Grundriss, hgt Höhe, gap Abstand, enter Anteil begehbar, bunker Anteil Bunker
@@ -185,15 +184,12 @@ func ziel_cost() -> Dictionary:
 func value(p: Dictionary) -> int:
 	return int(p.s + p.e * 3 + p.k * 8)
 
+## Stufe des Spielers = Ausrüstungsstufe (0 bis 5). Jede Stufe gibt mehr Leben und Ausdauer.
 func r_lvl() -> int:
-	var n := 1
-	for k in LVL_NEED:
-		if S.ok >= k:
-			n += 1
-	return n
+	return clampi(int(S.get("ausr", 0)), 0, AUSR.size() - 1)
 
 func max_lvl() -> int:
-	return LVL_NEED.size() + 1
+	return AUSR.size() - 1
 
 ## Kapitel lesbar? Wie die Gebiete: Kapitel i wird mit Gebiet i frei. Nach dem ersten Sieg bleibt alles offen.
 func chapter_open(i: int) -> bool:
@@ -444,7 +440,7 @@ func _testpaket() -> void:
 		S.mat = {"s": 999, "e": 999, "k": 99}
 		S.cr = 9999
 		S.key = 3
-		S.ok = maxi(int(S.ok), LVL_NEED[-1])
+		S.ok = maxi(int(S.ok), 6)
 		S.raids = maxi(int(S.raids), int(S.ok))
 		S.parts = [1, 1, 1, 1, 1, 0]
 		var gp: String = ProjectSettings.globalize_path(pth) if pth.begins_with("res://") else pth

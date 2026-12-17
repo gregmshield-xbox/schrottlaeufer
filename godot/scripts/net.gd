@@ -439,7 +439,7 @@ func _hello(ver: String, info: Dictionary) -> void:
 	var sl := 0
 	while sl in used:
 		sl += 1
-	peers[id] = {"name": clean_name(str(info.get("name", ""))), "slot": sl, "lvl": clampi(int(info.get("lvl", 1)), 1, 9), "cur": clampi(int(info.get("cur", 0)), 0, 5)}
+	peers[id] = {"name": clean_name(str(info.get("name", ""))), "slot": sl, "lvl": clampi(int(info.get("lvl", 0)), 0, 9), "cur": clampi(int(info.get("cur", 0)), 0, 5)}
 	_look(peers[id], info)
 	peers[id].rdy = false
 	notice.emit("%s ist beigetreten" % peers[id].name)
@@ -493,7 +493,7 @@ func _me_upd(info: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if is_host and peers.has(id):
 		peers[id].name = clean_name(str(info.get("name", "")))
-		peers[id].lvl = clampi(int(info.get("lvl", 1)), 1, 9)
+		peers[id].lvl = clampi(int(info.get("lvl", 0)), 0, 9)
 		peers[id].cur = clampi(int(info.get("cur", 0)), 0, 5)
 		_look(peers[id], info)
 		_send_lobby()

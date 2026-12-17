@@ -38,6 +38,7 @@ func _ready() -> void:
 	Data.S = Data.default_state()
 	Data.S.q = "niedrig"
 	Data.S.raids = 1
+	Data.S.ausr = nr + 1   # Stufe = Ausrüstungsstufe, je Spieler anders
 	Data.S.pname = ["Gregor", "Alex", "Sam", "Kim"][nr]
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -105,6 +106,10 @@ func run() -> void:
 	check(true, "Raid läuft bei allen, Spieler %d" % main.raid.co.all_p.size())
 	var rc := Net.ready_count()
 	check(rc[0] == 0, "Bereit nach Start zurückgesetzt (%d von %d)" % rc)
+	check(int(main.raid.p.mx) == 100 + Data.S.lv.panzer * 25 + Data.r_lvl() * Data.LV_HP, "Leben passt zur Ausrüstungsstufe %d: %d" % [Data.r_lvl(), int(main.raid.p.mx)])
+	if role == "host":
+		for id in Net.peers:
+			check(int(Net.peers[id].lvl) == ["Gregor", "Alex", "Sam", "Kim"].find(Net.peers[id].name) + 1, "Lobby-Stufe von %s: %d" % [Net.peers[id].name, int(Net.peers[id].lvl)])
 	await wait(2.0)
 	_end()
 

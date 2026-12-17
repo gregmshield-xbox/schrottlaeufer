@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00060 – Eine Stufe statt zwei
+- Die Stufe oben rechts ist jetzt dieselbe wie die Ausrüstungsstufe im Reiter „Ausrüstung“ (Start: Stufe 0, höchste: Stufe 5)
+- Leben und Ausdauer wachsen mit der Ausrüstung: jede Stufe +15 Leben und +20 Ausdauer (vorher hing das an der Zahl der erfolgreichen Raids)
+- Auch die Stufe im Raid (links unten), in der Koop-Lobby und in der Story zeigt diese Zahl
+- Koop: alle brauchen 1.00060
+
 ## 1.00059 – „Bereit“ in der Koop-Lobby
 - Jeder Gast meldet sich in der Lobby mit dem großen Knopf unten „BEREIT MELDEN“ bereit; noch einmal drücken nimmt es zurück
 - In der Gruppenliste steht bei jedem Gast „✓ bereit“ (grün) oder „nicht bereit“ (gelb), dazu eine kurze Meldung beim Gastgeber

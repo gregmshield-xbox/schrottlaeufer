@@ -262,8 +262,8 @@ func refresh(keep_focus := true) -> void:
 		fk = f.get_meta("key")
 	var S := Data.S
 	var L := Data.r_lvl()
-	var hp: int = 100 + S.lv.panzer * 25 + (L - 1) * Data.LV_HP
-	var st: int = 100 + (L - 1) * Data.LV_ST
+	var hp: int = 100 + S.lv.panzer * 25 + L * Data.LV_HP
+	var st: int = 100 + L * Data.LV_ST
 	lvl_big.text = str(L)
 	lvl_small.text = "%d Leben · %d Ausdauer%s" % [hp, st, (" · Rang %d" % Data.rank()) if Data.rank() > 0 else ""]
 	_medal_strip()
@@ -1478,7 +1478,7 @@ func _ausr_tab() -> void:
 	var A: Dictionary = Data.AUSR[lv]
 	var cs := _cols(2)
 	var v := _card(cs[0], "Ausrüstung")
-	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze.\nAb Stufe 1 hast du in jedem Raid einen Notluken-Schlüssel dabei: Er öffnet die Notluke sofort."
+	var tip := "So viel nimmst du in jeden Raid mit.\nPatronen: Start- und Sturmgewehr. Sondermunition: MP, Schrotflinte, Präzisionsgewehr. Geladene Magazine zählen mit. Kisten füllen nach, aber nie über die Grenze.\nAb Stufe 1 hast du in jedem Raid einen Notluken-Schlüssel dabei: Er öffnet die Notluke sofort.\nDie Ausrüstungsstufe ist auch deine Stufe oben rechts: jede Stufe +%d Leben, +%d Ausdauer." % [Data.LV_HP, Data.LV_ST]
 	v.get_parent().tooltip_text = _tip(tip)
 	var big := UI.hbox(6)
 	_mini_chip(big, str(A.ammo), "Patronen")
@@ -1548,7 +1548,7 @@ func _story_tab() -> void:
 		Data.save()
 	var cs := _cols(2)
 	var v := _card(cs[0], "Kapitel")
-	v.get_parent().tooltip_text = "Projekt Prometheus: Jedes Kapitel gehört zu einem Gebiet und wird frei, sobald das Gebiet frei wird – also mit jedem gesicherten Senderteil. Nach dem Sieg bekommt Kapitel 6 sein Ende.\nStufe %d/%d · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
+	v.get_parent().tooltip_text = "Projekt Prometheus: Jedes Kapitel gehört zu einem Gebiet und wird frei, sobald das Gebiet frei wird – also mit jedem gesicherten Senderteil. Nach dem Sieg bekommt Kapitel 6 sein Ende.\nStufe %d/%d (wie die Ausrüstung) · %d erfolgreiche Raids · jede Stufe +%d Leben, +%d Ausdauer" % [Data.r_lvl(), Data.max_lvl(), S.ok, Data.LV_HP, Data.LV_ST]
 	for i in n:
 		var c: Dictionary = Data.STORY[i]
 		var o := Data.chapter_open(i)
