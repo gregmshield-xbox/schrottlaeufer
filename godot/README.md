@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00050** · ein Spiel von **Nebelwand**
+Version **1.00051** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -95,6 +95,7 @@ Neu in Godot:
 - Echtes Gelände mit Terrain3D: sanfte Wellen im Spielfeld, Hügel und Berge rund um jedes Gebiet (je Gebiet eigene Form und Farben), Fels an steilen Hängen, Bäume und Felsen auf den Hügeln, der Zaun folgt dem Boden
 - Echte Menschen statt Klötzchen-Figuren: Spielfigur und andere Läufer aus den Quaternius-Paketen (Universal Base Characters, Universal Animation Library) mit Kleidung, Helm, Rucksack und Animationen fürs Stehen, Gehen, Laufen, Sprinten, Ducken, Zielen, Nachladen, Treffer und Sturz
 - Foto-Boden: Gelände und Felsen mit Foto-Texturen (Poly Haven, CC0) je Klima, siehe `FOTO` und `_foto_terrain` in `raid.gd`, Felsen `shaders/fels.gdshader`. Bilder vorher/nachher: `tests/stil_shot.tscn` (SL_FOTO=0 schaltet ab)
+- Gras und Büsche: Grasbüschel als drei gekreuzte Bildkarten (`assets/textures/pflanzen/gras_karte.png`, gebacken aus Poly Haven grass_medium_02), Büsche als Farne (`assets/pflanzen/fern_02`), Shader `shaders/pflanze.gdshader` (Wind, Raureif in Frostheim), siehe `_gras_karten`, `_farne`, `PFL_TINT` in `raid.gd`
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
 - Grafik-Einstellungen im Reiter „Mehr“: vier Qualitätsstufen (Niedrig, Mittel, Hoch, Ultra), Auflösung (im Fenster Fenstergröße, im Vollbild Berechnungsauflösung mit FSR), Vollbild (auch F11/Alt+Enter), VSync, Bildrate-Begrenzung und FPS-Anzeige
 - Screenshot mit F12: wird als PNG in C:\Godot\Schrottlaeufer\Screens gespeichert

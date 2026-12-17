@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 1.00051 – Echtes Gras und Farne
+- Die grünen Comic-Halme sind durch echte Grasbüschel aus fotografierten Gräsern ersetzt. Das Gras bewegt sich leicht im Wind
+- Statt der kantigen Kugel-Büsche wachsen echte Farne. Verstecken geht wie vorher
+- In Frostheim tragen Gras und Farne Raureif
+- Noch mehr Gras, auf „Niedrig“ und „Mittel“ etwas weniger als auf „Hoch“ und „Ultra“
+- Quellen in den Credits (Poly Haven, CC0)
+- Koop: Die Karte ist bei allen gleich. Alle brauchen 1.00051
+
 ## 1.00050 – Foto-Boden
 - Der Boden besteht jetzt aus echten Foto-Oberflächen mit Relief: Erde mit Steinchen, Schnee mit Spuren, Sand, Laubboden. An Hängen erscheint Fels
 - Felsen haben eine echte Gesteinsoberfläche und sind rund statt kantig, in Frostheim mit Schnee obendrauf

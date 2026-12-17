@@ -3906,6 +3906,70 @@ func _foto_terrain(g0, g1) -> void:
 		g.set("normal_depth", 1.2)
 
 var _fels: ShaderMaterial
+
+## Pflanzen mit Foto-Oberfläche: Färbung je Klima (Instanzfarbe, Weiß = Originalfarbe)
+const PFL_TINT := {"temperate": [Color(1, 1, 1), Color(0.9, 1.0, 0.85), Color(1.05, 1.0, 0.9)],
+	"city": [Color(1, 1, 1), Color(1.05, 1.0, 0.88)],
+	"snow": [Color(1.1, 1.08, 1.0), Color(1.2, 1.18, 1.12), Color(1.0, 0.98, 0.9)],
+	"desert": [Color(1.15, 1.0, 0.75), Color(1.1, 0.95, 0.7)],
+	"jungle": [Color(0.8, 1.05, 0.7), Color(0.75, 1.0, 0.65), Color(0.9, 1.05, 0.75)]}
+var _pfl_m := {}
+func _pfl_mat(card: bool) -> ShaderMaterial:
+	if not _pfl_m.has(card):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/pflanze.gdshader")
+		m.set_shader_parameter("card", card)
+		if card:
+			m.set_shader_parameter("alb_tex", load("res://assets/textures/pflanzen/gras_karte.png"))
+		else:
+			var d := "res://assets/pflanzen/fern_02/textures/fern_02_%s_1k.jpg"
+			m.set_shader_parameter("alb_tex", load(d % "diff"))
+			m.set_shader_parameter("nrm_tex", load(d % "nor_gl"))
+			m.set_shader_parameter("arm_tex", load(d % "arm"))
+			m.set_shader_parameter("use_nrm", true)
+			m.set_shader_parameter("use_arm", true)
+			m.set_shader_parameter("wind", 0.5)
+		if M.get("biome", "") == "snow":
+			m.set_shader_parameter("frost", 0.55 if card else 0.75)
+		_pfl_m[card] = m
+	return _pfl_m[card]
+
+## Grasbüschel als drei gekreuzte Karten (Bild: vier gebackene Büschel aus Poly-Haven-Gräsern)
+func _gras_karten() -> Array:
+	var out := []
+	for u in [[0.0, 0.25], [0.25, 0.5], [0.5, 0.75], [0.75, 1.0]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var wd := 22.0
+		var ht := 22.0
+		for k in 3:
+			var a := k * PI / 3.0 + 0.2
+			var d := Vector3(cos(a), 0, sin(a)) * wd / 2
+			var n := Vector3(-sin(a), 0, cos(a))
+			var p := [-d, d, d + Vector3(0, ht, 0), -d + Vector3(0, ht, 0)]
+			var uv := [Vector2(u[0], 1), Vector2(u[1], 1), Vector2(u[1], 0), Vector2(u[0], 0)]
+			for i in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(n)
+				st.set_uv(uv[i])
+				st.add_vertex(p[i])
+		out.append(st.commit())
+	return out
+
+## Farne als Büsche (Poly Haven fern_02, vier Formen), auf Spielmaß gebracht und etwas höher
+var _farn_cache: Array = []
+func _farne() -> Array:
+	if _farn_cache.is_empty():
+		var sc: Node3D = load("res://assets/pflanzen/fern_02/fern_02_1k.gltf").instantiate()
+		for mi in sc.find_children("*", "MeshInstance3D", true, false):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var ab: AABB = mi.mesh.get_aabb()
+			var k := 34.0 / maxf(ab.size.x, ab.size.z)
+			for s in mi.mesh.get_surface_count():
+				st.append_from(mi.mesh, s, Transform3D(Basis.from_scale(Vector3(k, k * 1.7, k)), Vector3(-ab.get_center().x * k, 0, -ab.get_center().z * k)))
+			_farn_cache.append(st.commit())
+		sc.free()
+	return _farn_cache
 ## Felsen mit Foto-Oberfläche (gleiche Gesteinsart wie die Hänge)
 func _fels_mat() -> ShaderMaterial:
 	if _fels == null:
@@ -4579,8 +4643,17 @@ func _build3d() -> void:
 	var pm := _prop_mat()
 	var gm2 := toon(Color.WHITE, 0.25, 0.0, true)
 	var grs := [Props.grass(0.3), Props.grass(1.7), Props.grass(4.1)]
-	var ng := int(1500 * hiN * M.veg * _af(2.6) * (2.5 if Gfx.foto else 1.0))
-	_inst_var(grs, gm2, free_spots(ng, 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4) * (1.5 if biome == "jungle" else 1.0), "ry": rnd(0, 6.28), "c": pick(M.grass)}), false)
+	var ng := int(1500 * hiN * M.veg * _af(2.6) * ([2.0, 2.5, 4.0, 4.0][ql] if Gfx.foto else 1.0))
+	var gl: Array = free_spots(ng, 5).map(func(q): return {"x": q.x, "z": q.z, "y": -0.5, "s": rnd(0.7, 1.4) * (1.5 if biome == "jungle" else 1.0), "ry": rnd(0, 6.28), "c": pick(M.grass)})
+	if Gfx.foto:
+		# echte Grasbüschel (Foto-Karten); Farbe je Klima nur leicht abgewandelt
+		var gt: Array = PFL_TINT.get(biome, PFL_TINT.temperate)
+		for q in gl:
+			q.c = gt[randi() % gt.size()]
+			q.y = -1.0
+		_inst_var(_gras_karten(), _pfl_mat(true), gl, false)
+	else:
+		_inst_var(grs, gm2, gl, false)
 	var bush_cols: Array = {"desert": [0x8a7a4a, 0x7a6a40, 0x9a8a5a], "snow": [0xc8ccc8, 0xb4bab4, 0x9aa49a], "jungle": [0x3a6a2a, 0x2f5a24, 0x467a30, 0x2a4a20]}.get(biome, [0x56652f, 0x66733a, 0x4c5a2b, 0x5e6a34])
 	_rs(3)
 	var nb := int((90 * M.veg + 30) * _af(2.6) * (0.4 if biome == "desert" else 1.0))
@@ -4591,7 +4664,13 @@ func _build3d() -> void:
 		bushes.append({"x": q.x, "y": q.z, "r": 13 * q.s})
 		# Busch ist fest; versteckt ist man, wenn man sich direkt daran duckt
 		_prop_wall(q.x, q.z, 8.5 * q.s, 8.5 * q.s, 18.0 * q.sy, 0.0, true)
-	_inst_var([Props.bush(0.0), Props.bush(2.2), Props.bush(4.4)], pm, bl, true)
+	if Gfx.foto:
+		var bt: Array = PFL_TINT.get(biome, PFL_TINT.temperate)
+		for q in bl:
+			q.c = bt[randi() % bt.size()]
+		_inst_var(_farne(), _pfl_mat(false), bl, true)
+	else:
+		_inst_var([Props.bush(0.0), Props.bush(2.2), Props.bush(4.4)], pm, bl, true)
 	if biome == "jungle":
 		var gm3 := toon(Color.WHITE, 0.3, 0.0, true)
 		_inst_var([Props.fern(0.0), Props.fern(1.3)], gm3, free_spots(int(700 * hiN * _af(2.6)), 10).map(func(q): return {"x": q.x, "z": q.z, "y": 0.0, "s": rnd(0.9, 1.8), "ry": rnd(0, 6.28), "c": pick([0xffffff, 0xd8e8c8, 0xc0d8b0])}), false)
