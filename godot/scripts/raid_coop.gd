@@ -14,7 +14,7 @@ const TYPES := ["d", "w", "t", "b", "h"]
 const STS := ["patrol", "sus", "search", "hunt"]
 const WVS := ["laser", "rakete", "flamme"]
 ## Nachrichten, die nur vom Gastgeber kommen dürfen
-const HOST_ONLY := ["go", "die", "hd", "sp", "lc", "lf", "rk", "st", "rev", "say", "cr", "pt", "pd", "fin"]
+const HOST_ONLY := ["go", "die", "hd", "sp", "lc", "lf", "rk", "st", "rev", "say", "cr", "pt", "pd", "fin", "pfin"]
 
 var R                      ## raid.gd
 var all_p := {}            ## {id: Player}, auch der eigene
@@ -44,6 +44,14 @@ var _carrier := 0
 var _view := 0
 var _in_recv := false
 var _fp := 0
+## PvP: Abschüsse und Tode je Spieler-Nummer, Zeit bis zum Aufstehen, Schutz danach
+var kills := {}
+var deaths := {}
+var respawn := 0.0
+var safe_t := 0.0
+var _last_by := 0
+var _last_t := -99.0
+var _pfin_sent := false
 
 static func hp_scale(n: int) -> float:
 	return 1.0 + 0.5 * (n - 1)
@@ -65,6 +73,8 @@ func _enter_tree() -> void:
 		q.slot = inf.slot
 		q.set_meta("of", str(inf.get("of", "std")))
 		all_p[id] = q
+		kills[id] = 0
+		deaths[id] = 0
 		if id != Net.me:
 			mates.append(q)
 			crew.append(str(inf.name))
@@ -87,6 +97,18 @@ func built() -> void:
 		q.tx = q.x; q.ty = q.y; q.fx0 = q.x; q.fy0 = q.y
 		q.tang = q.ang
 		i += 1
+	if R.pvp:
+		# PvP: jeder beginnt in einer anderen Ecke (Reihenfolge nach Spieler-Nummer, auf allen PCs gleich)
+		i = 0
+		for id in R.cfg.ids:
+			var q = all_p[id]
+			var c := pvp_start(i)
+			q.x = c.x; q.y = c.y
+			q.ang = atan2(R.W / 2 - c.y, R.W / 2 - c.x)
+			q.tx = q.x; q.ty = q.y; q.fx0 = q.x; q.fy0 = q.y
+			q.tang = q.ang
+			i += 1
+		safe_t = 1.0
 	R.lpx = R.p.x
 	R.lpy = R.p.y
 	for e in R.en:
@@ -101,6 +123,21 @@ func built() -> void:
 		_rdy[1] = true
 	else:
 		Net.send("rdy", [_fp], 1)
+
+## PvP-Startplatz Nummer i: die vier Ecken, etwas zur Mitte gerückt (dort stehen sonst die Aufzüge)
+func pvp_start(i: int) -> Vector2:
+	var e0: float = 260.0 + 160.0
+	var e1: float = R.W - e0
+	var cs := [Vector2(e0, e0), Vector2(e1, e1), Vector2(e1, e0), Vector2(e0, e1)]
+	var c: Vector2 = cs[i % cs.size()]
+	# freien Platz in der Nähe suchen (feste Reihenfolge, kein Zufall)
+	for r in range(0, 400, 20):
+		for k in 12:
+			var a := TAU * k / 12.0
+			var q := c + Vector2(cos(a), sin(a)) * r
+			if not R.in_wall(q.x, q.y, 30) and not R.in_house(q.x, q.y, 20):
+				return q
+	return c
 
 ## Prüfsumme über alles, was auf allen PCs gleich sein muss
 func fingerprint() -> int:
@@ -129,6 +166,11 @@ func _process(dt: float) -> void:
 		return
 	Net.beat(R, dt)
 	_flush(dt)
+	if R.pvp:
+		safe_t = maxf(0.0, safe_t - dt)
+		if Net.is_host:
+			_pvp_host_step()
+		return
 	if Net.is_host:
 		if _fin_t < 0.0:
 			var n := 0
@@ -397,7 +439,7 @@ func recv(id: int, k: String, a: Array) -> void:
 		return
 	if not _valid(k, a):
 		return
-	if k not in ["b", "hit", "ns", "say", "rl"]:
+	if k not in ["b", "hit", "ns", "say", "rl", "ph"]:
 		Net.klog("> %s %s" % [k, a if k != "rk" else a[0]])
 	_in_recv = true
 	_recv(id, k, a)
@@ -406,7 +448,7 @@ func recv(id: int, k: String, a: Array) -> void:
 ## Aufbau der Nachrichten: Zahl der Werte und Typen ("i" Zahl, "v" Vektor, "s" Text, "a" Liste, "b" ja/nein, "f" Kugeln)
 const SHAPE := {"rdy": "i", "go": "", "b": "f", "hit": "a", "ns": "i", "die": "iviii", "hd": "iiiii", "sp": "iiiis", "lc": "ivi",
 	"lf": "ivv", "rk": "ivvii", "st": "i", "rev": "ii", "say": "is", "cr": "ii", "gen": "", "lu": "i", "pq": "", "pt": "i", "pd": "ii",
-	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv"}
+	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv", "ph": "iii", "pk": "ii", "pfin": "ia"}
 
 func _valid(k: String, a: Array) -> bool:
 	if not SHAPE.has(k) or a.size() != SHAPE[k].length():
@@ -551,6 +593,12 @@ func _recv(id: int, k: String, a: Array) -> void:
 			# Rakete eines Mitspielers: nur zu sehen und zu hören, den Schaden meldet er selbst
 			q.mf_t = 0.1
 			R.prk(a[0], a[1], false)
+		"ph":
+			_pvp_hurt(q, a[0], a[1], a[2])
+		"pk":
+			_pvp_kill(int(a[0]), int(a[1]))
+		"pfin":
+			_pvp_fin(int(a[0]), a[1])
 
 ## Ernter nach Nummer; beim Gastgeber auch Nachschub-Drohnen, die erst im Raid dazukamen
 func _ent(id: int):
@@ -654,6 +702,9 @@ func on_end(ok: bool, why: String) -> void:
 	var p = R.p
 	if p.out > 0:
 		return
+	if R.pvp and why == "Ausgeschaltet":
+		_pvp_die()
+		return
 	if why == "Ausgeschaltet" and helper() and not p.down:
 		p.down = true
 		p.hp = 0.0
@@ -679,6 +730,15 @@ func idle(dt: float) -> void:
 	R.ads = 0.0
 	p.mov = false
 	p.hit = maxf(0.0, p.hit - dt)
+	if R.pvp:
+		if p.down and p.out == 0:
+			p.hp = 0.0
+			respawn -= dt
+			if respawn <= 0.0:
+				R.pvp_respawn()
+				safe_t = Data.PVP_SAFE
+				_send_me()
+		return
 	if p.down and p.out == 0:
 		p.hp = 0.0
 		var by := false
@@ -694,6 +754,8 @@ func idle(dt: float) -> void:
 
 ## Im eigenen Schritt: liegt ein Mitspieler neben mir, richte ich ihn auf
 func revive_step(dt: float) -> void:
+	if R.pvp:
+		return
 	var best = null
 	for q in mates:
 		if q.down and q.out == 0 and R.hyp(q.x - R.p.x, q.y - R.p.y) < REV_D and absf(q.el - R.el) < 40.0:
@@ -769,6 +831,10 @@ func _carrier_out(q, kind: int) -> void:
 	if _carrier != q.id:
 		return
 	_carrier = 0
+	if R.pvp and kind == 1:
+		# PvP: mit dem Senderteil entkommen = gewonnen, die Runde ist für alle vorbei
+		_pvp_over(q.id)
+		return
 	if kind == 1:
 		part_safe = true
 	else:
@@ -800,6 +866,8 @@ func left(id: int, n: String) -> void:
 		q.get_meta("lab").queue_free()
 	if not fin:
 		R.fx(R.p.x, R.p.y - 40, "%s hat die Gruppe verlassen" % n, "#f2c94c")
+	if R.pvp and Net.is_host and not fin:
+		_pvp_host_step()
 
 ## Verbindung zum Gastgeber weg
 func lost_host() -> void:
@@ -894,3 +962,123 @@ func _beam_fx(q) -> void:
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.6)
 	tw.tween_callback(n.queue_free)
 	Sfx.play_at(R, "heal", Vector3(q.x, R.gh(q.x, q.y) + 40.0, q.y), 1.0)
+
+# ---------- PvP: jeder gegen jeden ----------
+## Eigener Treffer an einem anderen Spieler: sein PC zieht das Leben ab
+func pvp_hit(q, dmg: float) -> void:
+	Net.send("ph", [clampf(dmg, 0.0, 600.0), R.p.x, R.p.y], q.id)
+
+## Treffer von einem anderen Spieler (beim Getroffenen)
+func _pvp_hurt(by, dmg: float, sx: float, sy: float) -> void:
+	if not R.pvp or by.out > 0:
+		return
+	if safe_t > 0.0 or not R.p.act():
+		return
+	_last_by = by.id
+	_last_t = R.t
+	R.hurt_p(clampf(dmg, 0.0, 600.0), sx, sy)
+
+## Eigener Spieler ist ausgeschaltet: allen melden, wer es war, dann nach ein paar Sekunden aufstehen
+func _pvp_die() -> void:
+	var p = R.p
+	if p.down:
+		return
+	var by := _last_by if R.t - _last_t < 6.0 else 0
+	p.down = true
+	p.hp = 0.0
+	respawn = Data.PVP_RESPAWN
+	R.heal_t = 0.0
+	R.rel_t = 0.0
+	R.spr = false
+	R.jz = 0.0; R.jv = 0.0; R.vault_t = 0.0
+	R.at = null
+	R.win_near = -1
+	R._ar_sound(false)
+	R.prun.die()
+	_last_by = 0
+	_send_me()
+	all("pk", [Net.me, by])
+	_pvp_kill(Net.me, by)
+
+## Abschuss zählen (auf allen PCs gleich, die Meldung kommt vom Getroffenen)
+func _pvp_kill(victim: int, by: int) -> void:
+	if not all_p.has(victim):
+		return
+	deaths[victim] = int(deaths.get(victim, 0)) + 1
+	var vn: String = all_p[victim].name
+	# Gastgeber: wer mit dem Senderteil fällt, lässt es liegen
+	if Net.is_host and _carrier == victim:
+		_carrier = 0
+		var vq = all_p[victim]
+		ev("pd", [vq.x, vq.y])
+		_drop(Vector2(vq.x, vq.y))
+	if by != 0 and by != victim and all_p.has(by):
+		kills[by] = int(kills.get(by, 0)) + 1
+		var bn: String = all_p[by].name
+		if by == Net.me:
+			R.fx(R.p.x, R.p.y - 30, "Du hast %s ausgeschaltet!" % vn, "#f2c94c")
+			Sfx.play("pickup")
+		elif victim == Net.me:
+			R.fx(R.p.x, R.p.y - 30, "%s hat dich ausgeschaltet" % bn, "#ff5a4d")
+		else:
+			R.fx(R.p.x, R.p.y - 30, "%s hat %s ausgeschaltet" % [bn, vn], "#d8d2c4")
+	elif victim == Net.me:
+		R.fx(R.p.x, R.p.y - 30, "Du bist gefallen", "#ff5a4d")
+	else:
+		R.fx(R.p.x, R.p.y - 30, "%s ist gefallen" % vn, "#d8d2c4")
+	feed.push_front({"t": 5.0, "txt": ("%s  ⟶  %s" % [all_p[by].name, vn]) if by != 0 and by != victim and all_p.has(by) else "✝  %s" % vn})
+	feed = feed.slice(0, 4)
+
+## Meldungen oben rechts (wer wen ausgeschaltet hat)
+var feed := []
+
+## Gastgeber: Ende ohne Sieger, wenn die Zeit um ist, keiner mehr mitspielt
+## oder alle anderen die Gruppe verlassen haben
+func _pvp_host_step() -> void:
+	if _pfin_sent or fin:
+		return
+	var n := 0
+	for id in all_p:
+		if all_p[id].out == 0:
+			n += 1
+	if R.t >= Data.PVP_T or n == 0 or all_p.size() <= 1:
+		_pvp_over(0)
+
+## Gastgeber: Runde beenden (winner = Spieler-Nummer, 0 = niemand) und allen melden
+func _pvp_over(winner: int) -> void:
+	if _pfin_sent or fin:
+		return
+	_pfin_sent = true
+	var l := []
+	for id in all_p:
+		l.append([id, int(kills.get(id, 0)), int(deaths.get(id, 0))])
+	ev("pfin", [winner, l])
+	_pvp_fin(winner, l)
+
+## Rangliste nach Abschüssen (bei Gleichstand: weniger Tode zuerst)
+func pvp_rows(l = null) -> Array:
+	var rows := []
+	if l == null:
+		l = []
+		for id in all_p:
+			l.append([id, int(kills.get(id, 0)), int(deaths.get(id, 0))])
+	for e in l:
+		if typeof(e) != TYPE_ARRAY or e.size() != 3:
+			continue
+		var id := int(e[0])
+		var q = all_p.get(id)
+		rows.append({"id": id, "n": q.name if q else "?", "k": int(e[1]), "d": int(e[2])})
+	rows.sort_custom(func(x, y): return x.k > y.k or (x.k == y.k and x.d < y.d))
+	return rows
+
+func _pvp_fin(winner: int, l: Array) -> void:
+	if fin:
+		return
+	fin = true
+	Net.klog("PvP-Runde zu Ende, Sieger %d" % winner)
+	Net.round_over()
+	var q = all_p.get(winner)
+	var rows := pvp_rows(l)
+	# wer das Senderteil hinausgebracht hat, steht oben
+	rows.sort_custom(func(x, y): return int(x.id == winner) > int(y.id == winner))
+	R.pvp_end(rows, winner if q else 0, q.name if q else "")

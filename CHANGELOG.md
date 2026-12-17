@@ -1,5 +1,18 @@
 # Versionsverlauf
 
+## 1.00069 – PvP-Modus
+- Neuer Menü-Reiter „PvP“: Mit Freunden (2 bis 4 Spieler) jeder gegen jeden; der Reiter „Koop“ heißt jetzt „PvE“
+- Beide Reiter nutzen dieselbe Gruppe und denselben Code. Der Gastgeber bestimmt mit seinem Reiter, ob PvE oder PvP gespielt wird; die Gäste wechseln automatisch mit
+- Die Ernter und die anderen Läufer sind wie im Raid dabei. Das Senderteil liegt in der Mitte: Wer es durch einen Ausgang bringt, gewinnt die Runde für alle sichtbar
+- Ausgänge öffnen sich im PvP nur für den, der das Senderteil trägt. Wer damit fällt, lässt es an Ort und Stelle liegen
+- Gleiche Bedingungen für alle: 200 Leben, Sturmgewehr „Stahlgewitter“ plus die zweite Waffe aus Slot 2 (sonst Schrotflinte), 300 Patronen, 60 Sondermunition, 2 Verbände
+- Kisten enthalten im PvP nur Munition und Verbände
+- Wer fällt, steht nach 5 Sekunden an einer anderen Stelle mit voller Ausrüstung wieder auf und ist 2 Sekunden geschützt
+- Anzeige im Spiel: Abschüsse und Tode aller Spieler links, Meldungen „wer hat wen“ oben rechts, Namen der Gegner nur bei freier Sicht, auf der Karte nur der Träger des Senderteils
+- Nach 10 Minuten ist die Runde ohne Sieger vorbei
+- PvP ändert nichts am Spielstand: keine Beute, keine Credits, kein Senderteil für die Story
+- Koop: nur 1.00069 mit 1.00069 (neue Nachrichten im Netz)
+
 ## 1.00068 – Echte Waffenmodelle
 - Sturmgewehr „Stahlgewitter“: Kampfgewehr mit Holzschaft (G3-Art)
 - Schrotflinte „Brecher“: vollautomatische Trommelflinte mit Vordergriff

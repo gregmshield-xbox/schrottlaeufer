@@ -177,11 +177,16 @@ func _process(_dt: float) -> void:
 		for k in pills:
 			pills[k].add_theme_font_size_override("normal_font_size", fs)
 			pills[k].add_theme_font_size_override("bold_font_size", fs)
-	_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b]" % Data.r_lvl())
+	if raid.pvp:
+		_setp("heal", "[b][color=#f5c51a]PvP[/color][/b]")
+		var mk: int = raid.co.kills.get(Net.me, 0)
+		_setp("st", "[b][color=#efe8da]⚔ %d %s[/color][/b]%s" % [mk, "Abschuss" if mk == 1 else "Abschüsse", " · [color=#5ad8ff]◆ du trägst das Senderteil[/color]" if raid.carry else ""])
+	else:
+		_setp("heal", "[b][color=#f5c51a]Stufe %d[/color][/b]" % Data.r_lvl())
 	var st: Array = [["Unentdeckt", "#5ad8ff"], ["Verdacht", "#ffc21a"], ["Gejagt", "#ff8a2a"], ["Entdeckt!", "#ff3b2a"]][raid.stl]
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
-	_setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
+	if not raid.pvp: _setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
 	kit.position = Vector2(12, vs.y - kit.size.y - 12)
 	kit.queue_redraw()
 	# Ausgang / Generator
@@ -195,6 +200,14 @@ func _process(_dt: float) -> void:
 		var vw = raid.view_p()
 		p_txt.text = ("Entkommen! " if raid.p.out == 1 else "Ausgeschieden. ") + ("Du siehst %s zu · wechseln: %s" % [vw.name, "A" if Sfx.pad_on else "Leertaste"] if vw != raid.p else "Warte auf das Ende des Raids …")
 		p_bar.size.x = 0
+	elif raid.pvp and raid.p.down:
+		prompt.visible = true
+		p_txt.text = "AUSGESCHALTET · du stehst in %d s woanders wieder auf" % ceili(maxf(0.0, raid.co.respawn))
+		p_bar.size.x = 340 * clampf(1.0 - raid.co.respawn / Data.PVP_RESPAWN, 0.0, 1.0)
+	elif raid.pvp and raid.co.safe_t > 0.0:
+		prompt.visible = true
+		p_txt.text = "Geschützt · noch %.1f s" % raid.co.safe_t
+		p_bar.size.x = 340 * raid.co.safe_t / Data.PVP_SAFE
 	elif raid.p.down:
 		prompt.visible = true
 		p_txt.text = "AM BODEN · ein Mitspieler kann dich aufrichten · %d s" % ceili(raid.co.bleed)
@@ -303,17 +316,17 @@ func _draw() -> void:
 		draw_rect(Rect2(bx, by + bh - 4, bw, 4), Color(0.35, 0.85, 1.0, al))
 		var fl := 0.5 + 0.5 * sin(R.t * 10.0)
 		_txt(Vector2(vs.x / 2, by + 34), "◆ SENDERTEIL GEFUNDEN ◆", 34, Color(Color("#5ad8ff").lerp(Color.WHITE, 0.35 * fl), al))
-		_txt(Vector2(vs.x / 2, by + 72), ("%s · Bring es zu einem Ausgang! Die Wachen jagen dich." if R.carry else "%s · Dein Mitspieler trägt es. Gebt ihm Deckung!") % Data.PARTS[R.map_i].n, 17, Color(0.94, 0.91, 0.85, al))
+		_txt(Vector2(vs.x / 2, by + 72), ("%s · Bring es zu einem Ausgang! Die Wachen jagen dich." if R.carry else ("%s · Ein Gegner trägt es. Holt es euch!" if R.pvp else "%s · Dein Mitspieler trägt es. Gebt ihm Deckung!")) % Data.PARTS[R.map_i].n, 17, Color(0.94, 0.91, 0.85, al))
 	if not R.strom().on and R.gen.prog > 0:
 		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
 		if s.ok:
 			_ring(s.p, 26, R.gen.prog / 3.0, Data.C_WARN, 5)
-	# Countdown bis zum Bombenabwurf: oben in der Mitte
+	# Countdown bis zum Bombenabwurf (PvP: bis zum Rundenende): unten in der Mitte
 	if R.nuke_t <= 0.0 and not R.over:
-		var left: float = maxf(0.0, Data.RAID_T - R.t)
+		var left: float = maxf(0.0, (Data.PVP_T if R.pvp else Data.RAID_T) - R.t)
 		var tc := Color("#efe8da") if left > 120.0 else (Color("#f2c94c") if left > 60.0 else Color("#ff4a3a"))
 		var blink := left <= 60.0 and int(R.t * 2.0) % 2 == 0
-		var ts := "☢ %d:%02d" % [int(ceil(left)) / 60, int(ceil(left)) % 60]
+		var ts := "%s %d:%02d" % ["⚔" if R.pvp else "☢", int(ceil(left)) / 60, int(ceil(left)) % 60]
 		var fs := 26
 		var tw := font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var box := Rect2(vs.x / 2 - tw / 2 - 16, vs.y - fs - 16 - 12, tw + 32, fs + 16)
@@ -374,7 +387,9 @@ func _draw() -> void:
 			c.a = minf(1.0, n.life * 2.5)
 			var pop := 1.0 + maxf(0.0, n.life - 0.6) * 3.0
 			_txt(s.p, n.txt, roundi(13.0 * pop), c)
-	if R.co:
+	if R.pvp:
+		_draw_pvp()
+	elif R.co:
 		_draw_mates()
 	# Treffer-Richtung
 	var rr := minf(vs.x, vs.y) * 0.3
@@ -413,7 +428,13 @@ func _draw() -> void:
 		R.hm -= dt
 		R.hm_k -= dt
 	if R.aa_t:
-		var s: Dictionary = R.proj(R.aa_t.x, 34.0 if R.aa_t.t == "h" else R.aa_t.h, R.aa_t.y)
+		var at = R.aa_t
+		var ah := 34.0
+		if at.get("t") != null:
+			ah = 34.0 if at.t == "h" else at.h
+		elif at.get("jz") != null:
+			ah = 34.0 + at.jz + at.el   # PvP: anderer Spieler
+		var s: Dictionary = R.proj(at.x, ah, at.y)
 		if s.ok:
 			var z := 16.0
 			var col := Color("#ff5a2a")
@@ -512,6 +533,56 @@ func _draw_mates() -> void:
 		if q.down:
 			_ring(s.p + Vector2(0, 26), 14, 0.5 + 0.5 * sin(R.t * 5.0), Data.C_BAD, 3)
 
+## PvP: Rangliste links, Namen über Gegnern nur bei freier Sicht, Abschussmeldungen oben rechts
+func _draw_pvp() -> void:
+	var R = raid
+	var co = R.co
+	var rows: Array = co.pvp_rows()
+	var y := 190.0
+	draw_rect(Rect2(10, y - 22, 168, 20), Color(0.05, 0.043, 0.035, 0.72))
+	draw_string(font, Vector2(18, y - 8), "PvP · Senderteil rausbringen", HORIZONTAL_ALIGNMENT_LEFT, 160, 11, Color("#f2c94c"))
+	for r in rows:
+		var q = co.all_p.get(r.id)
+		if q == null:
+			continue
+		var c: Color = co.col(q.slot)
+		var me: bool = q == R.p
+		draw_rect(Rect2(10, y, 168, 24), Color(0.12, 0.1, 0.07, 0.85) if me else Color(0.05, 0.043, 0.035, 0.72))
+		draw_rect(Rect2(10, y, 4, 24), c)
+		var st: String = (" ◆" if q.part else "") if q.out == 0 else " (raus)"
+		draw_string(font, Vector2(20, y + 16), String(q.name) + st, HORIZONTAL_ALIGNMENT_LEFT, 100, 12, Color.WHITE if q.out == 0 and not q.down else Data.C_MUTE)
+		draw_string(font, Vector2(120, y + 16), "%d / %d" % [r.k, r.d], HORIZONTAL_ALIGNMENT_RIGHT, 52, 12, Color("#f2c94c") if me else Color.WHITE)
+		y += 27.0
+	draw_string(font, Vector2(14, y + 10), "Abschüsse / gefallen", HORIZONTAL_ALIGNMENT_LEFT, 160, 9, Data.C_MUTE)
+	# Namen über den anderen Spielern: nur wenn man sie wirklich sieht
+	var cam: Vector3 = R.cam.global_position
+	for q in co.mates:
+		if q.out > 0 or q.down:
+			continue
+		var top: float = 70.0 + q.el + q.jz
+		if R.dist_p(q) > 1400.0 or not R.los(cam.x, cam.z, cam.y - R.gh(cam.x, cam.z), q.x, q.y, 50.0 + q.el + q.jz):
+			continue
+		var s: Dictionary = R.proj(q.x, top, q.y)
+		if not s.ok:
+			continue
+		_txt(s.p, q.name, 13, co.col(q.slot))
+	# Abschussmeldungen
+	var dt := minf(0.05, get_process_delta_time())
+	var vs := _vs()
+	var fy := 70.0
+	var keep := []
+	for f in co.feed:
+		f.t -= dt
+		if f.t <= 0.0:
+			continue
+		keep.append(f)
+		var al := minf(1.0, f.t)
+		var tw := font.get_string_size(f.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_rect(Rect2(vs.x - tw - 30, fy - 15, tw + 18, 22), Color(0.05, 0.043, 0.035, 0.7 * al))
+		draw_string(font, Vector2(vs.x - tw - 21, fy), f.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.94, 0.91, 0.85, al))
+		fy += 26.0
+	co.feed = keep
+
 ## Minikarte: Spieler in der Mitte, Blickrichtung zeigt immer nach oben (wie die Figur im Spiel).
 ## Welt (x, y) -> Karte: um den Spieler verschieben, so drehen, dass p.ang nach oben zeigt, verkleinern.
 func mini_rot() -> float:
@@ -571,7 +642,8 @@ func _draw_mini() -> void:
 		c.draw_string(UI.f_chakra, pp + Vector2(-tw / 2, fs * 0.36), L.n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#13120f"))
 	var on: bool = R.strom().on
 	var gp := mini_pt(R.gen.x, R.gen.y, true)
-	c.draw_rect(Rect2(gp.x - 7 * k, gp.y - 7 * k, 14 * k, 14 * k), Data.C_WARN if on else Color("#6b655a"))
+	if true:
+		c.draw_rect(Rect2(gp.x - 7 * k, gp.y - 7 * k, 14 * k, 14 * k), Data.C_WARN if on else Color("#6b655a"))
 	# Senderteil: pulsierende Raute
 	if not R.part_gone and R.part_n != null:
 		var q := mini_pt(R.part_p.x, R.part_p.y, true)
@@ -590,7 +662,14 @@ func _draw_mini() -> void:
 			continue
 		var col := (Color("#5fe08a") if h.disp == "freund" else Data.C_BAD) if h.rev else Color("#d8d2c4")
 		c.draw_circle(hp, 7 * k, col)
-	if R.co:
+	if R.pvp:
+		# PvP: nur wer das Senderteil trägt, ist auf der Karte zu sehen
+		for q in R.co.mates:
+			if q.out == 0 and q.part and not q.down:
+				var mp2 := mini_pt(q.x, q.y, true)
+				var rs2 := (14.0 + 4.0 * sin(R.t * 6.0)) * k
+				c.draw_colored_polygon(PackedVector2Array([mp2 + Vector2(0, -rs2), mp2 + Vector2(rs2 * 0.75, 0), mp2 + Vector2(0, rs2), mp2 + Vector2(-rs2 * 0.75, 0)]), Data.C_BAD)
+	if R.co and not R.pvp:
 		for q in R.co.mates:
 			if q.out == 0:
 				var mp := mini_pt(q.x, q.y, true)

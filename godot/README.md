@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00068** · ein Spiel von **Nebelwand**
+Version **1.00069** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -148,7 +148,7 @@ Der Spielstand der Web-Fassung (Browser) wird nicht übernommen; die App beginnt
 
 ## Koop
 
-Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen geben ihn ein (höchstens 4 Spieler, alle mit derselben Spielversion).
+Reiter „PvE“ (früher „Koop“): Einer eröffnet die Gruppe und schickt den Code, die anderen geben ihn ein (höchstens 4 Spieler, alle mit derselben Spielversion).
 
 - Technik: ENet über UDP, Port 24571, direkt zum PC des Gastgebers. Der Gastgeber braucht eine eigene öffentliche IPv4-Adresse und eine Portfreigabe (UPnP oder von Hand im Router).
 - `scripts/net.gd` (Autoload `Net`): Lobby, Code, Versand. `scripts/raid_coop.gd`: Mitspieler und Abgleich im Raid.
@@ -159,6 +159,16 @@ Reiter „Koop“: Einer eröffnet die Gruppe und schickt den Code, die anderen 
 - Bereit-Meldung: Gäste melden in der Lobby „Bereit“ (`Net.toggle_ready`, `peers[id].rdy`); der Gastgeber startet erst, wenn `Net.all_ready()`. Beim Start wird alles zurückgesetzt. Koop-Tests müssen beim Gast nach dem Beitritt `Net.toggle_ready()` aufrufen und beim Gastgeber auf `Net.all_ready()` warten. Test: `tests/bereit.tscn` (ROLE, NR, N, SHOT).
 - Raketenwerfer (`rl`): Ziel wird wie bei Kugeln sofort bestimmt, die Rakete fliegt sichtbar hin (`prk`, Meldung `pr` an alle, nur Bild und Ton). Die Druckwelle rechnet nur der Schütze (`_rl_blast`, Gast meldet mit `co.hit`). Test: `tests/raketen.tscn` (solo oder ROLE/NR/N).
 - Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
+
+## PvP
+
+Reiter „PvP“ (seit 1.00069): dieselbe Gruppe wie bei PvE (`Net.mode` = "pve"/"pvp", geht mit `_lobby` an alle). Der Gastgeber schaltet den Modus über den Reiter (`hub._tab` → `Net.set_mode`), Gäste folgen (`hub._follow_mode`). Start ab 2 Spielern (`Net.can_start`), `cfg.pvp`, Schwierigkeit immer Normal, Rang 0, alle Gebiete wählbar.
+
+- Raid wie sonst (Ernter, Läufer, Senderteil), dazu `raid.pvp`. `_pvp_setup`: gleiche Werte für alle (`Data.PVP_*`), Waffen `["ar", Data.pvp_slot2()]`. Kisten: `_pvp_loot` (nur Munition und Verbände, jeder für sich).
+- Treffer auf Spieler: `_trace_shot` und `_rl_blast` prüfen im PvP auch `co.mates`; der Schütze meldet mit `co.pvp_hit` → Nachricht `ph` an den Getroffenen, dessen PC zieht das Leben ab (`_pvp_hurt` → `hurt_p`). Raketen an Spielern × `PVP_RL`.
+- Tod: `on_end` → `_pvp_die` → `pk` [Opfer, Schütze] an alle, `_pvp_kill` zählt `kills`/`deaths`. Der Gastgeber lässt das Senderteil des Opfers fallen (`pd`). Aufstehen nach `PVP_RESPAWN` in `idle` → `raid.pvp_respawn`, danach `safe_t`.
+- Ausgänge: `avail()` nur mit `carry`. Entkommt der Träger, ruft `_carrier_out` → `_pvp_over(id)`; der Gastgeber schickt `pfin` [Sieger, Liste] an alle, `raid.pvp_end` zeigt das Ergebnis. Nach `PVP_T` ohne Sieger. Kein Speichern.
+- HUD: `_draw_pvp` in `raid_hud.gd`. Test: `tests/pvp.tscn` (ROLE/NR/N, Gast 1 schießt, holt das Teil, entkommt).
 
 ## Schwierigkeit
 

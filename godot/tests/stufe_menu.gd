@@ -54,6 +54,23 @@ func _ready() -> void:
 	if out != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out + "koop_schwierigkeit.png")
+	# PvP-Gruppe als Gastgeber mit vollem Code-Block und 4 Spielern
+	Net.peers = {1: Net._info(0), 2: {"name": "Alex", "slot": 1, "lvl": 2, "cur": 1, "rdy": true}, 3: {"name": "Sam", "slot": 2, "lvl": 2, "cur": 1}, 4: {"name": "Kim", "slot": 3, "lvl": 0, "cur": 0, "rdy": true}}
+	Net.upnp_state = "unklar"
+	Net.ext_ip = "1.2.3.4"
+	Net.mode = "pvp"
+	main.hub.cur_tab = "pvp"
+	main.hub.refresh(false)
+	for i in 6:
+		await get_tree().process_frame
+	var inner3: float = main.hub.content.size.y
+	print("PvP: Inhalt %.0f px, sichtbar %.0f px | %s" % [inner3, main.hub.scroll.size.y, main.hub.startbar.text])
+	if inner3 > main.hub.scroll.size.y + 1:
+		fehler += 1
+	if out != "":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out + "pvp_lobby.png")
+	Net.mode = "pve"
 	Net.active = false
 	Net.peers = {}
 	print("STUFE_MENU Fehler: ", fehler)

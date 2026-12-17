@@ -24,7 +24,8 @@ const MAX_PL := 4
 ## 1.00066: nur die Anzeige im Reiter Waffen ist neu, Raid und Meldungen gleich
 ## 1.00067: nur die Reihenfolge der Menü-Reiter ist neu (Koop vor Raid), Raid und Meldungen gleich
 ## 1.00068: nur die Waffenmodelle sind neu (Aussehen), Raid und Meldungen gleich
-const COMPAT := ["1.00064", "1.00065", "1.00066", "1.00067"]
+## 1.00069: PvP-Modus (Lobby kennt PvE/PvP, neue Meldungen „ph“, „pk“, „pfin“), ältere Versionen passen nicht
+const COMPAT := []
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -37,6 +38,9 @@ var me := 1
 var peers := {}
 var map := 0              ## Gebiet, das der Gastgeber gewählt hat
 var stufe := 0            ## Schwierigkeit, die der Gastgeber gewählt hat (Data.STUFEN)
+## "pve" = gemeinsam gegen die Ernter, "pvp" = jeder gegen jeden. Wählt der Gastgeber über den Menü-Reiter.
+var mode := "pve"
+const PVP_MIN := 2        ## so viele Spieler braucht eine PvP-Runde
 var in_round := false
 var ext_ip := ""          ## öffentliche Adresse laut Router
 var upnp_state := ""      ## "", "such", "ok" (offen), "unklar", "zu" (Adresse unbekannt), "privat"
@@ -225,6 +229,7 @@ func host() -> bool:
 	me = 1
 	map = Data.cur_map()
 	stufe = Data.stufe()
+	mode = "pve"
 	peers = {1: _info(0)}
 	klog("Gruppe eröffnet")
 	last_err = ""
@@ -266,6 +271,7 @@ func leave() -> void:
 	in_round = false
 	peers = {}
 	me = 1
+	mode = "pve"
 	if was_host and _mapped and _upnp:
 		_wait_task()
 		_mapped = false
@@ -458,14 +464,15 @@ func _reject(why: String) -> void:
 	_fail(why)
 
 func _send_lobby() -> void:
-	_lobby.rpc(peers, map, in_round, stufe)
+	_lobby.rpc(peers, map, in_round, stufe, mode)
 	changed.emit()
 
 @rpc("authority", "reliable")
-func _lobby(pp: Dictionary, m: int, ir: bool, st := 0) -> void:
+func _lobby(pp: Dictionary, m: int, ir: bool, st := 0, md := "pve") -> void:
 	peers = pp
 	map = clampi(m, 0, Data.MAPS.size() - 1)
 	stufe = clampi(st, 0, Data.STUFEN.size() - 1)
+	mode = "pvp" if md == "pvp" else "pve"
 	in_round = ir
 	joining = false
 	active = true
@@ -480,9 +487,31 @@ func set_stufe(st: int) -> void:
 		_send_lobby()
 
 func set_map(m: int) -> void:
-	if is_host and not in_round and Data.map_open(m):
+	# PvP: alle sechs Gebiete frei wählbar, PvE nur die schon erreichten
+	if is_host and not in_round and m >= 0 and m < Data.MAPS.size() and (mode == "pvp" or Data.map_open(m)):
 		map = m
 		_send_lobby()
+
+## Gastgeber wechselt zwischen PvE und PvP (über den Menü-Reiter). Alle melden sich danach neu bereit.
+func set_mode(md: String) -> void:
+	md = "pvp" if md == "pvp" else "pve"
+	if not is_host or in_round or md == mode:
+		return
+	mode = md
+	for id in peers:
+		if id != 1:
+			peers[id].rdy = false
+	if mode == "pve" and (not Data.map_open(map) or Data.part_done(map)):
+		map = Data.cur_map()
+	klog("Modus " + mode)
+	_send_lobby()
+
+func pvp() -> bool:
+	return active and mode == "pvp"
+
+## PvP braucht mindestens zwei Spieler
+func can_start() -> bool:
+	return all_ready() and (mode != "pvp" or peers.size() >= PVP_MIN)
 
 ## Nach einem Raid (oder Umbenennen) eigene Angaben auffrischen
 func update_me() -> void:
@@ -490,7 +519,7 @@ func update_me() -> void:
 		return
 	if is_host:
 		peers[1] = _info(peers[1].slot)
-		if not Data.map_open(map) or Data.part_done(map):
+		if mode == "pve" and (not Data.map_open(map) or Data.part_done(map)):
 			map = Data.cur_map()
 		_send_lobby()
 	else:
@@ -553,7 +582,7 @@ func _on_left(id: int) -> void:
 
 # ---------- Runde ----------
 func start_round() -> bool:
-	if not is_host or in_round or not all_ready():
+	if not is_host or in_round or not can_start():
 		return false
 	in_round = true
 	# nach der Runde meldet sich jeder neu bereit
@@ -566,6 +595,11 @@ func start_round() -> bool:
 	ids.sort()
 	_send_lobby()
 	var cfg := {"map": map, "seed": randi(), "rank": Data.rank(), "stufe": stufe, "ids": ids}
+	if mode == "pvp":
+		# PvP: immer die normale Kartengröße, kein Rang (es gibt keine Ernter)
+		cfg.stufe = 0
+		cfg.rank = 0
+		cfg.pvp = true
 	_start.rpc(cfg)
 	round_start.emit(cfg)
 	return true

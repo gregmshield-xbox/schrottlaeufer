@@ -7,8 +7,8 @@ signal play_intro
 var _wipe_ask := false
 signal open_credits
 
-const TABS := ["koop", "raid", "werk", "waff", "ausr", "med", "gesch", "log", "opt"]
-const TAB_N := {"raid": "Raid", "koop": "Koop", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "med": "Medaillen", "gesch": "Story", "log": "Log", "opt": "Mehr"}
+const TABS := ["koop", "pvp", "raid", "werk", "waff", "ausr", "med", "gesch", "log", "opt"]
+const TAB_N := {"raid": "Raid", "koop": "PvE", "pvp": "PvP", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "med": "Medaillen", "gesch": "Story", "log": "Log", "opt": "Mehr"}
 
 var cur_tab := "raid"
 var col: VBoxContainer
@@ -42,6 +42,7 @@ func _ready() -> void:
 	add_child(kbd)
 	refresh()
 	Net.changed.connect(func():
+		_follow_mode()
 		if is_inside_tree() and not (kbd and kbd.visible) and not (code_in and is_instance_valid(code_in) and code_in.has_focus() and not Net.active):
 			refresh())
 
@@ -294,6 +295,7 @@ func refresh(keep_focus := true) -> void:
 	match cur_tab:
 		"raid": _raid_tab()
 		"koop": _koop_tab()
+		"pvp": _pvp_tab()
 		"werk": _werk_tab()
 		"waff": _waff_tab()
 		"ausr": _ausr_tab()
@@ -309,20 +311,24 @@ func refresh(keep_focus := true) -> void:
 	startbar.text = "RAID STARTEN  ·  " + Data.MAPS[S.map].n + _stufe_txt(Data.stufe())
 	startbar.disabled = false
 	if Net.active:
-		startbar.visible = cur_tab == "raid" or cur_tab == "koop"
+		var pv := Net.mode == "pvp"
+		startbar.visible = cur_tab == "pvp" if pv else (cur_tab == "raid" or cur_tab == "koop")
+		var ziel: String = Data.MAPS[Net.map].n + ("" if pv else _stufe_txt(Net.stufe))
 		if Net.in_round:
-			startbar.text = "RAID DER GRUPPE LÄUFT NOCH …"
+			startbar.text = "PVP-RUNDE LÄUFT NOCH …" if pv else "RAID DER GRUPPE LÄUFT NOCH …"
 		elif Net.is_host:
 			var rc := Net.ready_count()
-			if Net.all_ready():
-				startbar.text = "KOOP-RAID STARTEN  ·  %s%s  ·  %d Spieler" % [Data.MAPS[Net.map].n, _stufe_txt(Net.stufe), Net.peers.size()]
+			if pv and Net.peers.size() < Net.PVP_MIN:
+				startbar.text = "WARTE AUF MITSPIELER  ·  PvP braucht mindestens %d Spieler" % Net.PVP_MIN
+			elif Net.all_ready():
+				startbar.text = "%s  ·  %s  ·  %d Spieler" % ["PVP-RUNDE STARTEN" if pv else "KOOP-RAID STARTEN", ziel, Net.peers.size()]
 			else:
 				startbar.text = "WARTE AUF MITSPIELER  ·  %d von %d bereit" % [rc[0], rc[1]]
 		elif Net.is_ready(Net.me):
 			startbar.text = "✓ BEREIT  ·  WARTE AUF DEN GASTGEBER"
 		else:
-			startbar.text = "BEREIT MELDEN  ·  %s%s" % [Data.MAPS[Net.map].n, _stufe_txt(Net.stufe)]
-		startbar.disabled = Net.in_round or (Net.is_host and not Net.all_ready())
+			startbar.text = "BEREIT MELDEN  ·  %s%s" % ["PvP · " if pv else "", ziel]
+		startbar.disabled = Net.in_round or (Net.is_host and not Net.can_start())
 	if fk != "":
 		_refocus.call_deferred(fk)
 
@@ -382,20 +388,40 @@ func _koop_tab() -> void:
 	else:
 		_koop_lobby()
 
-func _koop_start() -> void:
+## Reiter PvP: dieselbe Gruppe wie bei PvE, nur spielt jeder gegen jeden
+func _pvp_tab() -> void:
+	name_in = null
+	code_in = null
+	if not Net.active:
+		_koop_start(true)
+	else:
+		_pvp_lobby()
+
+## Der Gastgeber bestimmt mit dem Reiter, ob PvE oder PvP gespielt wird; Gäste folgen ihm
+func _follow_mode() -> void:
+	if not Net.active or Net.is_host or not cur_tab in ["koop", "pvp"]:
+		return
+	cur_tab = "pvp" if Net.mode == "pvp" else "koop"
+
+func _koop_start(pvp := false) -> void:
 	var c := _cols(3)
 	var a := _card(c[0], "Dein Name")
 	name_in = _edit(a, Net.my_name() if str(Data.S.get("pname", "")) != "" else "", "Spieler", 14, false, func(t: String): _save_name(t))
 	name_in.text_changed.connect(func(t): Data.S.pname = Net.clean_name(t))
 	name_in.focus_exited.connect(func(): Data.save())
 	_para(a, "So sehen dich deine Mitspieler.")
-	_para(a, "Koop ist für 2 bis 4 Spieler, gemeinsam gegen die Ernter. Jeder bringt seine eigene Ausrüstung mit und behält seinen eigenen Fortschritt und seine eigene Beute.")
-	_para(a, "Wer zu Boden geht, kann von Mitspielern aufgerichtet werden: einfach 3,5 Sekunden danebenstehen.")
+	if pvp:
+		_para(a, "PvP ist für 2 bis 4 Spieler, jeder gegen jeden, dazu die Ernter. Wer das Senderteil hinausbringt, gewinnt.")
+		_para(a, "Alle haben gleich viel Leben und Munition. Wer fällt, steht nach 5 Sekunden woanders wieder auf. Fortschritt, Beute und Ausrüstung bleiben unberührt.")
+	else:
+		_para(a, "PvE ist für 2 bis 4 Spieler, gemeinsam gegen die Ernter. Jeder bringt seine eigene Ausrüstung mit und behält seinen eigenen Fortschritt und seine eigene Beute.")
+		_para(a, "Wer zu Boden geht, kann von Mitspielern aufgerichtet werden: einfach 3,5 Sekunden danebenstehen.")
 	var b := _card(c[1], "Gruppe eröffnen")
 	_para(b, "Du bist der Gastgeber. Du bekommst einen Code, den du deinen Freunden schickst.")
 	b.add_child(UI.btn("GRUPPE ERÖFFNEN", func():
 		Data.save()
-		Net.host(), "Pri", "hostBtn"))
+		if Net.host() and pvp:
+			Net.set_mode("pvp"), "Pri", "hostBtn"))
 	_para(b, "Beim ersten Mal fragt Windows, ob das Spiel ins Netzwerk darf. Bitte zulassen.")
 	var d := _card(c[2], "Beitreten")
 	_para(d, "Gib den Code ein, den du bekommen hast.")
@@ -441,7 +467,91 @@ func _code_row(parent: Control, title: String, code: String, key: String) -> voi
 
 func _koop_lobby() -> void:
 	var c := _cols(2)
-	var a := _card(c[0], "Gruppe  ·  %d von %d" % [Net.peers.size(), Net.MAX_PL])
+	_lobby_list(c[0], false)
+	var b := _card(c[1], "Einsatz")
+	_map_row(b, false)
+	# Schwierigkeit: wählt der Gastgeber, gilt für alle
+	var hb3 := UI.hbox(8)
+	if Net.is_host and not Net.in_round:
+		var sl := _sbtn("◀", func(): Net.set_stufe(Net.stufe - 1), "", "stL")
+		sl.disabled = Net.stufe <= 0
+		hb3.add_child(sl)
+	var stl := UI.lbl("Schwierigkeit: " + Data.STUFEN[Net.stufe].n, "H3")
+	stl.add_theme_font_size_override("font_size", 17)
+	stl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb3.add_child(stl)
+	if Net.is_host and not Net.in_round:
+		var sr := _sbtn("▶", func(): Net.set_stufe(Net.stufe + 1), "", "stR")
+		sr.disabled = Net.stufe >= Data.STUFEN.size() - 1
+		hb3.add_child(sr)
+	b.add_child(hb3)
+	_para(b, Data.STUFEN[Net.stufe].d)
+	_para(b, "Das Senderteil zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer.")
+	if not Net.is_host:
+		_para(b, "Der Gastgeber wählt Gebiet und Schwierigkeit und startet den Raid, sobald alle bereit sind. Melde dich mit dem Knopf unten bereit; noch einmal drücken nimmt es zurück.")
+		return
+	b.add_child(UI.sep())
+	_codes(b)
+
+## Codes für Freunde (nur Gastgeber)
+func _codes(b: Control) -> void:
+	match Net.upnp_state:
+		"such":
+			_para(b, "Internet-Verbindung wird geprüft …", Data.C_WARN)
+		"ok":
+			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
+			_para(b, "✓ Port %d ist offen. Deine Freunde können beitreten." % Net.PORT, Data.C_OK)
+			_para(b, "Der Code enthält deine IP-Adresse. Gib ihn nur Freunden.")
+		"privat":
+			_para(b, "Dein Anschluss hat keine eigene öffentliche IPv4-Adresse. Über das Internet kann dir deshalb niemand beitreten. Lass einen Freund die Gruppe eröffnen.", Data.C_BAD)
+		"unklar":
+			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
+			_para(b, "Der Selbsttest kam nicht durch. Prüfe die Freigabe: UDP %d für das Gerät %s, dazu die Windows-Firewall. Manche Router lassen den Test nicht zu, dann klappt der Code trotzdem." % [Net.PORT, Net.lan_ip()], Data.C_WARN)
+		_:
+			_para(b, "Deine öffentliche Adresse war nicht zu ermitteln. Gib im Router UDP %d für das Gerät %s frei und schick deinen Freunden deine öffentliche IPv4-Adresse." % [Net.PORT, Net.lan_ip()], Data.C_WARN)
+	if Net.upnp_state in ["unklar", "zu", "privat"]:
+		b.add_child(UI.btn("Erneut prüfen", func(): Net.recheck(), "", "recheckBtn"))
+	var lan := Net.lan_ip()
+	if lan != "":
+		_code_row(b, "Code im selben Heimnetz", Net.encode(lan), "cpLan")
+
+## Gebietswahl (◀ Name ▶); PvP: alle sechs Gebiete
+func _map_row(b: Control, pvp: bool) -> void:
+	var hb2 := UI.hbox(8)
+	if Net.is_host and not Net.in_round:
+		var pv := _sbtn("◀", func(): Net.set_map(Net.map - 1), "", "mapL")
+		pv.disabled = Net.map <= 0
+		hb2.add_child(pv)
+	var ml := UI.lbl(Data.MAPS[Net.map].n, "H2")
+	ml.add_theme_font_size_override("font_size", 22)
+	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb2.add_child(ml)
+	if Net.is_host and not Net.in_round:
+		var nx := _sbtn("▶", func(): Net.set_map(Net.map + 1), "", "mapR")
+		nx.disabled = Net.map >= (Data.MAPS.size() - 1 if pvp else Data.cur_map())
+		hb2.add_child(nx)
+	b.add_child(hb2)
+
+## PvP-Lobby: Spieler, Gebiet, Regeln, Code
+func _pvp_lobby() -> void:
+	var c := _cols(2)
+	_lobby_list(c[0], true)
+	var b := _card(c[1], "PvP · jeder gegen jeden")
+	_map_row(b, true)
+	_para(b, "Jeder gegen jeden, dazu die Ernter. Wer das Senderteil durch einen Ausgang bringt, gewinnt. Für alle gleich: %d Leben, Sturmgewehr plus Waffe aus Slot 2." % int(Data.PVP_HP))
+	b.get_child(b.get_child_count() - 1).tooltip_text = "Ausgänge öffnen sich nur für den, der das Senderteil trägt. Wer damit fällt, lässt es liegen.\nIn den Kisten liegen Munition und Verbände. Wer fällt, steht nach %d Sekunden woanders wieder auf.\nNach %d Minuten ist Schluss, dann gewinnt niemand. Dein Fortschritt bleibt unberührt." % [int(Data.PVP_RESPAWN), int(Data.PVP_T / 60.0)]
+	b.get_child(b.get_child_count() - 1).mouse_filter = Control.MOUSE_FILTER_PASS
+	if not Net.is_host:
+		_para(b, "Der Gastgeber wählt das Gebiet und startet, sobald alle bereit sind. Melde dich mit dem Knopf unten bereit.")
+		return
+	b.add_child(UI.sep())
+	_codes(b)
+
+## Liste der Spieler in der Gruppe
+func _lobby_list(parent: Control, pvp: bool) -> void:
+	var a := _card(parent, "Gruppe  ·  %d von %d" % [Net.peers.size(), Net.MAX_PL])
 	var ids := Net.peers.keys()
 	ids.sort_custom(func(x, y): return Net.peers[x].slot < Net.peers[y].slot)
 	for id in ids:
@@ -465,7 +575,10 @@ func _koop_lobby() -> void:
 		n.add_theme_font_size_override("font_size", 18)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(n)
-		hb.add_child(UI.lbl("%sStufe %d · braucht Teil aus %s" % ["Gastgeber · " if id == 1 else "", q.lvl, Data.MAPS[q.cur].n], "Note"))
+		if pvp:
+			hb.add_child(UI.lbl("Gastgeber" if id == 1 else "", "Note"))
+		else:
+			hb.add_child(UI.lbl("%sStufe %d · braucht Teil aus %s" % ["Gastgeber · " if id == 1 else "", q.lvl, Data.MAPS[q.cur].n], "Note"))
 		if id != 1:
 			var rd := UI.lbl("✓ bereit" if Net.is_ready(id) else "nicht bereit", "Note")
 			rd.add_theme_color_override("font_color", Data.C_OK if Net.is_ready(id) else Data.C_WARN)
@@ -476,63 +589,6 @@ func _koop_lobby() -> void:
 	for i in Net.MAX_PL - Net.peers.size():
 		_para(a, "freier Platz")
 	a.add_child(UI.btn("Gruppe verlassen" if not Net.is_host else "Gruppe auflösen", func(): Net.leave(), "", "leaveBtn"))
-	var b := _card(c[1], "Einsatz")
-	var hb2 := UI.hbox(8)
-	if Net.is_host and not Net.in_round:
-		var pv := _sbtn("◀", func(): Net.set_map(Net.map - 1), "", "mapL")
-		pv.disabled = Net.map <= 0
-		hb2.add_child(pv)
-	var ml := UI.lbl(Data.MAPS[Net.map].n, "H2")
-	ml.add_theme_font_size_override("font_size", 22)
-	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hb2.add_child(ml)
-	if Net.is_host and not Net.in_round:
-		var nx := _sbtn("▶", func(): Net.set_map(Net.map + 1), "", "mapR")
-		nx.disabled = Net.map >= Data.cur_map()
-		hb2.add_child(nx)
-	b.add_child(hb2)
-	# Schwierigkeit: wählt der Gastgeber, gilt für alle
-	var hb3 := UI.hbox(8)
-	if Net.is_host and not Net.in_round:
-		var sl := _sbtn("◀", func(): Net.set_stufe(Net.stufe - 1), "", "stL")
-		sl.disabled = Net.stufe <= 0
-		hb3.add_child(sl)
-	var stl := UI.lbl("Schwierigkeit: " + Data.STUFEN[Net.stufe].n, "H3")
-	stl.add_theme_font_size_override("font_size", 17)
-	stl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hb3.add_child(stl)
-	if Net.is_host and not Net.in_round:
-		var sr := _sbtn("▶", func(): Net.set_stufe(Net.stufe + 1), "", "stR")
-		sr.disabled = Net.stufe >= Data.STUFEN.size() - 1
-		hb3.add_child(sr)
-	b.add_child(hb3)
-	_para(b, Data.STUFEN[Net.stufe].d)
-	_para(b, "Das Senderteil zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer.")
-	if not Net.is_host:
-		_para(b, "Der Gastgeber wählt Gebiet und Schwierigkeit und startet den Raid, sobald alle bereit sind. Melde dich mit dem Knopf unten bereit; noch einmal drücken nimmt es zurück.")
-		return
-	b.add_child(UI.sep())
-	match Net.upnp_state:
-		"such":
-			_para(b, "Internet-Verbindung wird geprüft …", Data.C_WARN)
-		"ok":
-			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
-			_para(b, "✓ Port %d ist offen. Deine Freunde können beitreten." % Net.PORT, Data.C_OK)
-			_para(b, "Der Code enthält deine IP-Adresse. Gib ihn nur Freunden.")
-		"privat":
-			_para(b, "Dein Anschluss hat keine eigene öffentliche IPv4-Adresse. Über das Internet kann dir deshalb niemand beitreten. Lass einen Freund die Gruppe eröffnen.", Data.C_BAD)
-		"unklar":
-			_code_row(b, "Code für Freunde im Internet", Net.encode(Net.ext_ip), "cpNet")
-			_para(b, "Der Selbsttest kam nicht durch. Prüfe die Freigabe: UDP %d für das Gerät %s, dazu die Windows-Firewall. Manche Router lassen den Test nicht zu, dann klappt der Code trotzdem." % [Net.PORT, Net.lan_ip()], Data.C_WARN)
-		_:
-			_para(b, "Deine öffentliche Adresse war nicht zu ermitteln. Gib im Router UDP %d für das Gerät %s frei und schick deinen Freunden deine öffentliche IPv4-Adresse." % [Net.PORT, Net.lan_ip()], Data.C_WARN)
-	if Net.upnp_state in ["unklar", "zu", "privat"]:
-		b.add_child(UI.btn("Erneut prüfen", func(): Net.recheck(), "", "recheckBtn"))
-	var lan := Net.lan_ip()
-	if lan != "":
-		_code_row(b, "Code im selben Heimnetz", Net.encode(lan), "cpLan")
 
 ## kleine Lager-Anzeige: Zahl und Name in einer Zeile
 func _mini_chip(parent: Control, big: String, small: String) -> void:
@@ -681,6 +737,10 @@ func focus_first() -> void:
 
 func _tab(t: String, focus: bool) -> void:
 	cur_tab = t
+	# Gastgeber: der Reiter bestimmt, ob die Gruppe PvE oder PvP spielt
+	if Net.active and Net.is_host and t in ["koop", "pvp"]:
+		Net.set_mode("pvp" if t == "pvp" else "pve")
+	_follow_mode()
 	scroll.scroll_vertical = 0
 	refresh(false)
 	if focus:

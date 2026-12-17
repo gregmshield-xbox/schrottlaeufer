@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00068"
+const VERSION := "1.00069"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -359,6 +359,21 @@ func add_medal(mates: Array) -> int:
 
 ## Zeitlimit eines Raids in Sekunden (danach fällt die Bombe)
 const RAID_T := 600.0
+## PvP (jeder gegen jeden, dazu die Ernter): Rundendauer wie im Raid, gleiche Werte für alle.
+## Es gewinnt, wer das Senderteil durch einen Ausgang bringt.
+const PVP_T := RAID_T
+const PVP_HP := 200.0
+const PVP_RESPAWN := 5.0
+const PVP_SAFE := 2.0        ## so lange ist man nach dem Aufstehen unverwundbar
+const PVP_AMMO := 300        ## Patronen
+const PVP_SP := 60           ## Sondermunition
+const PVP_MED := 2           ## Verbände
+const PVP_RL := 0.6          ## Raketen richten an Spielern weniger Schaden an als an Erntern
+## zweite Waffe im PvP: Slot 2 aus dem Reiter Waffen, auch wenn sie noch nicht gebaut ist; leer = Schrotflinte
+func pvp_slot2() -> String:
+	var l: Array = S.get("load", [])
+	var w = l[1] if l.size() > 1 else null
+	return w if w != null and WP_SLOT2.has(w) else "sg"
 
 const QN := ["niedrig", "mittel", "hoch", "ultra"]
 const QL := ["Niedrig", "Mittel", "Hoch", "Ultra"]

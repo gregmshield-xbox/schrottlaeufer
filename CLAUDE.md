@@ -4,7 +4,7 @@ Claude liest diese Datei am Anfang jedes Chats zu diesem Projekt. Eine neue Rege
 
 ## Worum es geht
 
-Ein PC-Spiel, das Gregor mit zwei Freunden im Online-Koop spielt. Spaß zu dritt geht vor allem anderen. Kein Verkauf, keine Veröffentlichung, keine Handy-Version, kein PvP.
+Ein PC-Spiel, das Gregor mit zwei Freunden im Online-Koop spielt. Spaß zu dritt geht vor allem anderen. Kein Verkauf, keine Veröffentlichung, keine Handy-Version. PvP nur unter Freunden (Reiter „PvP“, seit 1.00069), ohne Anti-Cheat.
 
 ## Zusammenarbeit
 

@@ -22,6 +22,7 @@ var story_close: Button
 var story_i := 0
 var pause_o: Control
 var coop_leave: Button
+var give_up: Button
 var coop_note: Label
 var res_o: Control
 var res_t: Label
@@ -309,11 +310,12 @@ func _build_pause(ov: Control) -> void:
 	t.add_theme_font_size_override("font_size", 28)
 	v.add_child(t)
 	v.add_child(UI.btn("WEITER", func(): set_pause(false), "Go"))
-	v.add_child(UI.btn("Aufgeben (Tasche verloren)", func():
+	give_up = UI.btn("Aufgeben (Tasche verloren)", func():
 		pause_o.visible = false
 		if raid and not raid.over:
 			raid.paused = false
-			raid.end(false, "Aufgegeben")))
+			raid.end(false, "Aufgegeben"))
+	v.add_child(give_up)
 	coop_leave = UI.btn("Koop-Gruppe verlassen", func():
 		pause_o.visible = false
 		if raid and raid.co and not raid.over:
@@ -334,6 +336,9 @@ func set_pause(on: bool) -> void:
 	pause_o.visible = on
 	coop_leave.visible = raid.co != null
 	coop_note.visible = raid.co != null
+	give_up.text = "Aufgeben (nur noch zuschauen)" if raid.pvp else "Aufgeben (Tasche verloren)"
+	coop_leave.text = "Gruppe verlassen" if raid.pvp else "Koop-Gruppe verlassen"
+	coop_note.text = ("PvP" if raid.pvp else "Koop") + ": Das Spiel läuft weiter, während dieses Menü offen ist."
 	if on:
 		Sfx.hush()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

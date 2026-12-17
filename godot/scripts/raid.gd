@@ -305,6 +305,8 @@ var p := Player.new()
 var co: Node = null
 ## rechnet dieser PC die Welt (Einzelspieler oder Gastgeber)?
 var auth := true
+## PvP: jeder gegen jeden, dazu die Ernter wie im Raid. Wer das Senderteil durch einen Ausgang bringt, gewinnt.
+var pvp := false
 ## Spieler, die Ernter und Läufer gerade angreifen können
 var tgts: Array = []
 var nobody := Player.new()
@@ -420,7 +422,7 @@ var exit_l := ""
 var kills := 0
 var pk := 0
 var stl := 0
-var aa_t: Ent = null
+var aa_t = null   ## Ziel der Zielhilfe: Ent oder (PvP) ein anderer Spieler
 var aim_lock := false
 var tap_fire := false
 var tap_at := 0
@@ -563,6 +565,7 @@ func _ready() -> void:
 		co.R = self
 		auth = Net.is_host
 		hp_k = co.hp_scale(cfg.ids.size())
+		pvp = bool(cfg.get("pvp", false))
 		add_child(co)
 	else:
 		Net.klog("Solo-Raid lädt: Gebiet %d, Startwert %d" % [map_i, map_seed])
@@ -579,6 +582,8 @@ func _ready() -> void:
 	ultra = ql == 3
 	_rs(1)
 	_setup()
+	if pvp:
+		_pvp_setup()
 	_finish_lvls()
 	Net.klog("Grundriss fertig")
 	_rs(2)
@@ -605,16 +610,9 @@ func _ready() -> void:
 	cl.add_child(hud)
 	# Ausrüstung: Patronen und Verbände nach Stufe; die Magazine werden aus dem Vorrat geladen
 	var A := Data.ausr()
-	heals = A.med
-	var pool := {"n": int(A.ammo), "s": int(A.sp)}
-	for id in slots:
-		var k: String = Data.WP[id].get("am", "n")
-		var per: int = int(Data.WP[id].get("per", 1))
-		var m: int = mini(Data.WP[id].mag, pool[k] / per)
-		ammo[id] = m
-		pool[k] -= m * per
-	res = pool.n
-	res_s = pool.s
+	if pvp:
+		A = {"ammo": Data.PVP_AMMO, "sp": Data.PVP_SP, "med": Data.PVP_MED}
+	_kit(A)
 	hum = AudioStreamPlayer3D.new()
 	hum.stream = Sfx.streams.get("hum")
 	hum.unit_size = 400.0
@@ -627,6 +625,134 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Data.raid_rank = -1
 	Data.raid_stufe = -1
+
+## Patronen, Sondermunition und Verbände ausgeben; die Magazine werden aus dem Vorrat geladen
+func _kit(A: Dictionary) -> void:
+	heals = int(A.med)
+	var pool := {"n": int(A.ammo), "s": int(A.sp)}
+	for id in slots:
+		var k: String = Data.WP[id].get("am", "n")
+		var per: int = int(Data.WP[id].get("per", 1))
+		var m: int = mini(Data.WP[id].mag, pool[k] / per)
+		ammo[id] = m
+		pool[k] -= m * per
+	res = pool.n
+	res_s = pool.s
+
+# ---------- PvP ----------
+## Karte, Ernter und Senderteil wie im Raid (gleicher Startwert = gleiche Karte bei allen).
+## Alle Spieler bekommen dieselben Werte, egal wie weit sie im Spiel sind.
+func _pvp_setup() -> void:
+	has_key = false
+	slots = ["ar", Data.pvp_slot2()]
+	p.mx = Data.PVP_HP
+	p.hp = p.mx
+	p.spd = 165.0
+	p.dm = 1.0
+	sta_max = 140.0
+	sta = sta_max
+
+## Freier Platz zum (Wieder-)Aufstehen, möglichst weit weg von allen anderen Spielern
+func pvp_spot() -> Vector2:
+	var best := Vector2(W / 2, W / 2)
+	var bd := -1.0
+	for i in 40:
+		var q := spot(450.0, part_p)
+		var d := 1e9
+		if co:
+			for m in co.mates:
+				if m.out == 0 and not m.down:
+					d = minf(d, q.distance_to(Vector2(m.x, m.y)))
+		if d > bd:
+			bd = d
+			best = q
+		if d > 900.0:
+			break
+	return best
+
+## Aufstehen nach dem Ausschalten: neuer Platz, volles Leben, volle Munition
+func pvp_respawn() -> void:
+	var q := pvp_spot()
+	p.x = q.x
+	p.y = q.y
+	p.ang = atan2(W / 2 - q.y, W / 2 - q.x)
+	p.pitch = -0.08
+	p.down = false
+	p.hp = p.mx
+	p.hit = 0.0
+	sta = sta_max
+	exh = false
+	el = 0.0
+	jz = 0.0
+	jv = 0.0
+	vault_t = 0.0
+	falling = false
+	fall_v = 0.0
+	heal_t = 0.0
+	rel_t = 0.0
+	cd = 0.3
+	_kit({"ammo": Data.PVP_AMMO, "sp": Data.PVP_SP, "med": Data.PVP_MED})
+	lpx = p.x
+	lpy = p.y
+	_ppx = p.x
+	_ppy = p.y
+	pvx = 0.0
+	pvy = 0.0
+	if prun:
+		prun.revive()
+	Sfx.play("heal")
+
+## Kiste im PvP: füllt Munition und Verbände auf (jeder kann jede Kiste einmal öffnen)
+func _pvp_loot(c: Crate) -> void:
+	var y := c.y
+	var n: int = mini(ri(30, 60), maxi(0, Data.PVP_AMMO - res))
+	if n > 0:
+		res += n
+		fx(c.x, y, "+%d Patronen" % n, "#f2c94c")
+		y -= 20
+	var n2: int = mini(ri(10, 20), maxi(0, Data.PVP_SP - res_s))
+	if n2 > 0:
+		res_s += n2
+		fx(c.x, y, "+%d Sondermunition" % n2, "#f5a23a")
+		y -= 20
+	if heals < Data.PVP_MED + 1:
+		heals += 1
+		fx(c.x, y, "+1 Verband", "#5fe08a")
+
+## Runde vorbei: Rangliste zeigen. Am Spielstand ändert sich nichts.
+func pvp_end(rows: Array, winner := 0, wname := "") -> void:
+	if over:
+		return
+	over = true
+	Sfx.hush()
+	if hum:
+		hum.stop()
+	_ar_sound(false)
+	var txt := ""
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		txt += "%d. %s  ·  %d %s  ·  %d-mal gefallen\n" % [i + 1, r.n, r.k, "Abschuss" if int(r.k) == 1 else "Abschüsse", r.d]
+	# Gewonnen hat, wer das Senderteil hinausgebracht hat; sonst niemand (Abschüsse nur zur Ehre)
+	var win := winner != 0 and winner == Net.me
+	var wn := winner
+	var title := "Sieg!" if win else ("Niederlage" if wn != 0 else "Kein Sieger")
+	var head := ""
+	if win:
+		head = "Du hast das Senderteil hinausgebracht!\n\n"
+	elif wn != 0:
+		head = "%s hat das Senderteil hinausgebracht.\n\n" % wname
+	else:
+		head = "Niemand hat das Senderteil rechtzeitig hinausgebracht.\n\n"
+	txt = head + "Abschüsse:\n" + txt
+	if win:
+		Sfx.play("win")
+	Sfx.rumble(0.4 if win else 0.2, 0.5, 500)
+	txt += "\nPvP zählt nicht für den Fortschritt: Beute, Ausrüstung und Senderteile bleiben, wie sie waren."
+	mv = null
+	am = null
+	mouse_down = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ended.emit(win, title, txt)
 
 ## Gebiet für die gewählte Schwierigkeit: größere Karte, dazu mit der Fläche mehr Häuser,
 ## Autos und Kisten; Maschinen nach ST.en, Beute nach ST.loot. Bewuchs und Felsen: sa in _build3d.
@@ -1800,9 +1926,13 @@ func need(L: Lift) -> float:
 	return 1.0 if L.t == "luke" else 3.0 + minf(9.0, (pouch.s + pouch.e * 3 + pouch.k * 8) / 12.0)
 
 func avail(L: Lift) -> bool:
+	if pvp and not carry:
+		return false   # PvP: Ausgänge nur für den, der das Senderteil trägt
 	return L.t == "offen" or (L.t == "zeit" and t >= L.at) or (L.t == "strom" and L.on) or (L.t == "luke" and has_key)
 
 func lock_txt(L: Lift) -> String:
+	if pvp and not carry:
+		return "Nur mit dem Senderteil"
 	match L.t:
 		"zeit": return "Öffnet in %d s" % ceili(L.at - t)
 		"strom": return "Kein Strom · Generator in der Mitte"
@@ -2283,6 +2413,10 @@ func aim_targets() -> Array:
 	for h in hu:
 		if h.hp > 0 and (h.rev or h.st == "hunt") and h.disp != "freund":
 			L.append({"x": h.x, "y": h.y, "h": 34.0, "r": 13.0, "e": h})
+	if pvp:
+		for q in co.mates:
+			if q.act():
+				L.append({"x": q.x, "y": q.y, "h": 34.0 + q.jz + q.el, "r": 13.0, "e": q})
 	return L
 
 func aim_t(rc: Dictionary) -> Dictionary:
@@ -2351,7 +2485,9 @@ func fire_p(w: Dictionary) -> void:
 		bul[-1].tr = true
 		var hd: float = hit.d
 		var hp: Vector3 = Vector3(x0, h0, z0) + dv * hd
-		if hit.e is Ent and hit.hu:
+		if hit.e is Player:
+			_my_hit_pl(hit.e, dmg, hp)
+		elif hit.e is Ent and hit.hu:
 			_my_hit_h(hit.e, dmg, hp)
 		elif hit.e is Ent:
 			_my_hit_e(hit.e, dmg, hp, Vector3(dv.x, dv.y, dv.z) * w.spd)
@@ -2456,6 +2592,14 @@ func _rl_blast(x: float, z: float, h: float, dmg: float, rad: float) -> void:
 		var d2 := c.distance_to(hp)
 		if d2 < rad:
 			_my_hit_h(hh, dmg * (1.0 - 0.4 * d2 / rad), hp)
+	if pvp:
+		for q in co.mates:
+			if not q.act():
+				continue
+			var qp := Vector3(q.x, gh(q.x, q.y) + 30.0 + q.jz + q.el, q.y)
+			var d3 := c.distance_to(qp)
+			if d3 < rad and los(x, z, h + 6.0, q.x, q.y, 30.0 + q.jz + q.el):
+				_my_hit_pl(q, dmg * Data.PVP_RL * (1.0 - 0.4 * d3 / rad), qp)
 
 ## Eigener Schuss als gerade Linie (Länge L): erster Ernter oder feindlicher Läufer davor,
 ## Wände und Boden halten auf. Ergebnis: {d = Entfernung bis Treffer/Einschlag, e = Ziel oder null, hu}
@@ -2492,6 +2636,15 @@ func _trace_shot(x0: float, z0: float, h0: float, dv: Vector3, L: float) -> Dict
 			var tt := clampf((h.x - x0) * dv.x + (h.y - z0) * dv.z, 0.0, L)
 			if tt < best or be == null:
 				best = tt; be = h; bhu = true
+	# PvP: die anderen Spieler (Säule wie beim eigenen Spieler, geduckt niedriger)
+	if pvp:
+		for q in co.mates:
+			if not q.act():
+				continue
+			if hit_body(x0, z0, h0, sb, q.x, q.y, 14.0, (36.0 if q.crouch else 54.0) + q.jz + q.el, q.jz + q.el):
+				var tt := clampf((q.x - x0) * dv.x + (q.y - z0) * dv.z, 0.0, L)
+				if tt < best or be == null:
+					best = tt; be = q; bhu = false
 	return {"d": best if be != null else L, "e": be, "hu": bhu}
 
 ## Eigener Treffer an einem Ernter (Einzelspieler/Gastgeber: Schaden sofort, Gast: an den Gastgeber melden)
@@ -2510,6 +2663,19 @@ func _my_hit_e(e: Ent, dmg: float, pos: Vector3, dir: Vector3) -> void:
 	else:
 		e.hit = 0.08
 		co.hit("e", e.id, dm, dir)
+
+## PvP: eigener Treffer an einem anderen Spieler. Den Schaden rechnet sein PC (Meldung „ph“).
+func _my_hit_pl(q: Player, dmg: float, pos: Vector3) -> void:
+	if q.run:
+		q.run.hit()
+	spark(pos.x, pos.z, 0xff4a2a, 4, pos.y)
+	Sfx.hit_body()
+	Sfx.rumble(0.2, 0.05, 45)
+	dmg_num(pos.x, pos.z, pos.y, dmg, "#ff5a2a" if q.hp - dmg <= 0 else "#ffffff")
+	hm = 0.16
+	if q.hp - dmg <= 0:
+		hm_k = 0.4
+	co.pvp_hit(q, dmg)
 
 ## Eigener Treffer an einem feindlichen Läufer
 func _my_hit_h(h: Ent, dmg: float, pos: Vector3) -> void:
@@ -2671,8 +2837,11 @@ func step(dt: float) -> void:
 	if nuke_t > 0.0:
 		_nuke_step(dt)
 		return
-	# Zeitlimit: Warnungen, dann die Bombe
-	var left := Data.RAID_T - t
+	# Zeitlimit: Warnungen, dann die Bombe (PvP: eigene Rundenzeit, siehe raid_coop.gd)
+	var left := Data.RAID_T - t if not pvp else 1e9
+	if pvp and Data.PVP_T - t <= 10.0 and int(ceil(Data.PVP_T - t)) != tick_s and Data.PVP_T - t > 0.0:
+		tick_s = int(ceil(Data.PVP_T - t))
+		Sfx.play("beep")
 	if left <= 0.0 and beam_t <= 0.0 and p.out == 0:
 		start_nuke()
 		return
@@ -3004,9 +3173,12 @@ func _player_step(dt: float) -> void:
 			continue
 		if dist_p(c) < 46 and absf(c.h - el) < 40.0:
 			c.prog += dt
-			if c.prog >= 0.7:
+			if c.prog >= 0.7:  # PvP: nur Munition und Verbände
 				c.open = true
-				loot(c)
+				if pvp:
+					_pvp_loot(c)
+				else:
+					loot(c)
 				Sfx.rumble(0.2, 0, 60)
 				Sfx.play("pickup")
 		else:
@@ -3166,7 +3338,7 @@ func _world_step(dt: float) -> void:
 			b.life = 0
 			spark(b.x, b.y, 0xff4a2a, 4, b.h)
 			continue
-		if b.team != "p" and not b.wz and p.act() and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz + el) < 75.0:
+		if (b.team != "p" or (pvp and b.gh)) and not b.wz and p.act() and seg_d3(bx0, by0, bh0, b.x, b.y, b.h, p.x, p.y, 34.0 + jz + el) < 75.0:
 			# knapp vorbei: Überschallknall und Pfeifen
 			b.wz = true
 			Sfx.play("whiz")
@@ -3880,6 +4052,11 @@ func win_reward_txt(nw: int) -> String:
 
 ## Koop: Verbindung zum Gastgeber weg. Die Tasche bleibt erhalten, der Raid zählt nicht.
 func _end_lost() -> void:
+	if pvp:
+		mouse_down = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		ended.emit(false, "Verbindung verloren", "Die Verbindung zum Gastgeber ist abgebrochen. Die PvP-Runde ist vorbei, am Spielstand ändert sich nichts.")
+		return
 	if p.out == 2:
 		pouch = {"s": 0, "e": 0, "k": 0}
 	for k in Data.MAT:
