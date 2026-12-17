@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00056 – Verband heilt vollständig
+- Ein Verband füllt das Leben jetzt ganz auf. Bisher gab er immer nur 48 Leben zurück, egal wie viel Leben die Figur durch Panzerung und Stufe hat
+- Das Heilen dauert weiter gut eine Sekunde; die grünen Zahlen zeigen, wie viel wirklich dazukommt
+- Gilt im Solo-Raid und im Koop für Gastgeber und Gäste
+- Koop: Alle brauchen 1.00056
+
 ## 1.00055 – Echte Spielfigur
 - Kleidung aus echtem Stoff mit Webmuster und Falten-Relief, Stiefel und Handschuhe aus Leder, Hosenbeine und Stiefel unten verdreckt
 - Helm, Schnallen und Waffen aus echtem Metall, Riemen aus Leder, Rucksack, Weste und Halstuch aus grobem Segeltuch

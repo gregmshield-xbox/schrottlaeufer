@@ -335,6 +335,7 @@ var ads := 0.0
 var ads_t := false
 var ads_prev := false
 var ads_t0 := 0.0
+const HEAL_T := 1.2   ## Dauer eines Verbands in Sekunden
 var heals := 1
 var heals_used := 0
 var res := 0        ## Patronen im Rucksack (ohne geladene Magazine)
@@ -394,6 +395,7 @@ var won := false
 var warn_lvl := 0
 var tick_s := -1
 var heal_tick := 0.0
+var heal_acc := 0.0   ## schon geheilte, noch nicht angezeigte Lebenspunkte
 var heal_ps: CPUParticles3D
 var hb2 := 0.0
 var _smk_m: StandardMaterial3D
@@ -2158,11 +2160,12 @@ func heal() -> void:
 		return
 	heals -= 1
 	heals_used += 1
-	heal_t = 1.2
+	heal_t = HEAL_T
 	Sfx.play("heal")
 	fx(p.x, p.y, "+ Verband", "#5fe08a")
 	Sfx.rumble(0.25, 0, 150)
 	heal_tick = 0.0
+	heal_acc = 0.0
 
 ## Munitionsvorrat passend zur Waffe (normale Patronen oder Sondermunition)
 func pool_of(w: Dictionary) -> int:
@@ -2801,13 +2804,21 @@ func _player_step(dt: float) -> void:
 		_move_player((-ca * iy - sa * ix) * spd * dt, (-sa * iy + ca * ix) * spd * dt)
 	_floor_step(dt)
 	if heal_t > 0:
+		# Ein Verband heilt vollständig: in HEAL_T Sekunden auf volles Leben,
+		# egal wie viel Leben die Figur durch Panzerung und Rang hat.
 		heal_t -= dt
-		p.hp = minf(p.mx, p.hp + 40 * dt)
+		var h0: float = p.hp
+		p.hp = minf(p.mx, p.hp + p.mx / HEAL_T * dt)
+		if heal_t <= 0:
+			p.hp = p.mx
+		heal_acc += p.hp - h0
 		heal_tick -= dt
-		if heal_tick <= 0:
+		if (heal_tick <= 0 or heal_t <= 0) and heal_acc >= 1.0:
 			heal_tick = 0.3
-			dmg_num(p.x, p.y, 50.0 + jz + el, 12, "#5fe08a")
-			dnum[-1].txt = "+12"
+			var n := roundi(heal_acc)
+			heal_acc -= n
+			dmg_num(p.x, p.y, 50.0 + jz + el, n, "#5fe08a")
+			dnum[-1].txt = "+%d" % n
 			Sfx.rumble(0.14, 0.0, 60)
 	cd -= dt
 	no_ammo_t -= dt
