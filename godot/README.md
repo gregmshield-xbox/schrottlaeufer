@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00054** · ein Spiel von **Nebelwand**
+Version **1.00055** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -99,6 +99,7 @@ Neu in Godot:
 - Bäume (Foto-Look, `_baeume_foto` in `raid.gd`): Stamm und Äste mit Foto-Rinde (`assets/textures/baum/*_alb/_nrm.webp`, Shader `fels.gdshader`), Tannen aus Zweigkarten (`baum_tanne.png`, gebacken aus Poly Haven fir_sapling), Laubbäume aus Laubballen-Karten (`baum_laub.png`, aus island_tree_02), Palmenwedel = einzelne Wedel aus fern_02 (`_farnwedel`). Rinde und Krone sind zwei MultiMeshes mit denselben Plätzen. `SL_BAUM=0` zeigt zum Vergleich die alten Bäume
 - Häuser (Foto-Look, `_haus_mat` in `raid.gd`, Shader `shaders/haus.gdshader`): Vertex-Alpha der Ruinen wählt Putz (grey_plaster_02, platzt per Rauschen ab), Ziegel (red_brick_03) oder Beton (dirty_concrete), Vertex-Farbe tönt. `SL_HAUS=0` zeigt die alten Häuser
 - Ernter (Foto-Look): Während `_enemy_mesh` ist `_metall_an` gesetzt, dann liefert `mat()` `_metall_mat` (Shader `shaders/metall.gdshader`, Bild rusty_metal_02, Alpha = Rostmaske, Projektion im Teil selbst). `SL_ERNTER=0` zeigt die alten Ernter
+- Figuren (Foto-Look): Körper mit `shaders/figur.gdshader` (Stoff denim_fabric_03, Leder brown_leather, Dreck unten, keine Kontur), Ausrüstung und Waffen über `fig()` → `_figur_mat` (metall.gdshader: Metall, Leder bei dunklen Teilen, sonst Segeltuch hessian_230, Uniform `stoff`). `SL_FIGUR=0` zeigt die alten Comic-Figuren
 - Grafik im Stil von Aethervale: gemalte Zwei-Ton-Schattierung mit Lichtkante, Verlaufs-Himmel (in der Sendeanlage mit Sternen), Licht aus dem Himmel, kräftigere Farben, Dunst in der Ferne, Vignette und feine Konturen an Figuren und Erntern
 - Grafik-Einstellungen im Reiter „Mehr“: vier Qualitätsstufen (Niedrig, Mittel, Hoch, Ultra), Auflösung (im Fenster Fenstergröße, im Vollbild Berechnungsauflösung mit FSR), Vollbild (auch F11/Alt+Enter), VSync, Bildrate-Begrenzung und FPS-Anzeige
 - Screenshot mit F12: wird als PNG in C:\Godot\Schrottlaeufer\Screens gespeichert

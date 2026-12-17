@@ -13,6 +13,7 @@ static var _lib: AnimationLibrary
 static var _scenes := {}
 static var _tex := {}
 static var _char_sh: Shader
+static var _fig_sh: Shader
 static var _outline: ShaderMaterial
 static var _eye: ShaderMaterial
 static var _brow: ShaderMaterial
@@ -59,14 +60,25 @@ func setup(female: bool, cols: Dictionary) -> void:
 	add_child(ch)
 	sk = ch.get_node("Armature/Skeleton3D")
 	body = ShaderMaterial.new()
-	body.shader = _char_sh
+	var foto := Gfx.foto and OS.get_environment("SL_FIGUR") != "0"
+	if foto:
+		# Foto-Look: echte Licht-Berechnung, Stoff und Leder mit Relief, Dreck unten, keine Comic-Kontur
+		if _fig_sh == null:
+			_fig_sh = load("res://shaders/figur.gdshader")
+		body.shader = _fig_sh
+		body.set_shader_parameter("stoff_alb", _load("res://assets/textures/foto/denim_fabric_03_alb.webp"))
+		body.set_shader_parameter("stoff_nrm", _load("res://assets/textures/foto/denim_fabric_03_nrm.webp"))
+		body.set_shader_parameter("leder_nrm", _load("res://assets/textures/foto/brown_leather_nrm.webp"))
+	else:
+		body.shader = _char_sh
 	body.set_shader_parameter("skin_tex", _load("res://assets/characters/skin_%s.png" % key))
 	body.set_shader_parameter("mask_tex", _load("res://assets/characters/mask_%s.png" % key))
 	for k in ["jacket", "pants", "boots", "gloves", "skin_tint"]:
 		if cols.has(k):
 			body.set_shader_parameter(k, cols[k])
-	body.set_shader_parameter("cam_fill", 0.16)
-	body.next_pass = _outline
+	body.set_shader_parameter("cam_fill", 0.1 if foto else 0.16)
+	if not foto:
+		body.next_pass = _outline
 	for mi in sk.get_children():
 		if mi is MeshInstance3D:
 			var n := String(mi.name).to_lower()

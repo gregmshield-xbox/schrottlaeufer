@@ -4303,7 +4303,39 @@ func toon(col: Color, paint := 0.6, metal := 0.0, double := false) -> ShaderMate
 	m.set_shader_parameter("metal_sheen", metal * 0.8)
 	return m
 
+# Ausrüstung und Waffen der Figuren im Foto-Look: Metall (Helm, Schnallen, Läufe), Leder (Riemen, dunkle Teile)
+# und Segeltuch (Rucksack, Weste, Halstuch). SL_FIGUR=0 zeigt die alten Comic-Figuren.
+var figur_foto := Gfx.foto and OS.get_environment("SL_FIGUR") != "0"
+
+func _figur_mat(col: int, metal: float) -> ShaderMaterial:
+	var key := "figur_%x_%.2f" % [col, metal]
+	if _mats.has(key):
+		return _mats[key]
+	var c := Data.hexcol(col)
+	var m: ShaderMaterial
+	if metal >= 0.3:
+		m = _metall_mat(c, metal)
+		m.set_shader_parameter("rost", 0.08)
+		m.set_shader_parameter("scale", 0.08)
+	else:
+		var leder := c.get_luminance() < 0.2
+		var t := "brown_leather" if leder else "hessian_230"
+		m = ShaderMaterial.new()
+		m.shader = load("res://shaders/metall.gdshader")
+		m.set_shader_parameter("col", c)
+		m.set_shader_parameter("alb_tex", load("res://assets/textures/foto/%s_alb.webp" % t))
+		m.set_shader_parameter("nrm_tex", load("res://assets/textures/foto/%s_nrm.webp" % t))
+		m.set_shader_parameter("metal", 0.0)
+		m.set_shader_parameter("rost", 0.0)
+		m.set_shader_parameter("stoff", 0.75 if leder else 1.0)
+		m.set_shader_parameter("scale", 0.07 if leder else 0.12)
+	m.set_shader_parameter("fill", 0.16)
+	_mats[key] = m
+	return m
+
 func fig(col: int, metal := 0.0) -> ShaderMaterial:
+	if figur_foto:
+		return _figur_mat(col, metal)
 	var m := toon(Data.hexcol(col), 0.0, metal)
 	m.set_shader_parameter("cam_fill", 0.12)
 	m.next_pass = _outline

@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00055 – Echte Spielfigur
+- Kleidung aus echtem Stoff mit Webmuster und Falten-Relief, Stiefel und Handschuhe aus Leder, Hosenbeine und Stiefel unten verdreckt
+- Helm, Schnallen und Waffen aus echtem Metall, Riemen aus Leder, Rucksack, Weste und Halstuch aus grobem Segeltuch
+- Die schwarzen Comic-Umrisse an den Figuren fallen weg; das gilt auch für die anderen Menschen im Raid und die Mitspieler im Koop
+- Quellen in den Credits (Poly Haven, CC0)
+- Koop: Alle brauchen 1.00055
+
 ## 1.00054 – Echtes Metall an den Erntern
 - Ernter, Drohnen und Geschütze sind jetzt aus lackiertem Blech mit Rost, Kratzern und Relief statt glatter Comic-Farbe
 - Dunkle Teile glänzen wie echtes Metall

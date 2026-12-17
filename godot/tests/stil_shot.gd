@@ -37,6 +37,11 @@ func _ready() -> void:
 	for i in 60:
 		r.p.hp = 9999
 		await get_tree().process_frame
+	if OS.get_environment("NUR") == "figur":
+		await _figur(main, r)
+		print("FERTIG")
+		get_tree().quit()
+		return
 	# 1: Blick über die Häuser (Richtung mit den meisten Wänden in 150..700)
 	var best_a := 0.0
 	var best_n := -1
@@ -128,6 +133,7 @@ func _ready() -> void:
 		r.p.ang = atan2(be.y - r.p.y, be.x - r.p.x)
 		r.p.pitch = 0.2 if typ == "d" else 0.05
 		await shot(main, "9_ernter_" + typ)
+	await _figur(main, r)
 	# Zeit pro Bild (nur Vergleich vorher/nachher, Software-Grafik)
 	r.p.ang = best_a
 	for i in 10: await get_tree().process_frame
@@ -136,3 +142,26 @@ func _ready() -> void:
 	print("MS_PRO_BILD %.1f" % ((Time.get_ticks_usec() - t0) / 30000.0))
 	print("FERTIG")
 	get_tree().quit()
+
+func _figur(main, r) -> void:
+	# 10: Spielfigur von vorn und schräg hinten (eigene Kamera, Spielkamera bleibt unverändert)
+	if r.prun != null:
+		r.p.ang = 0.7
+		r.p.pitch = 0.0
+		for i in 20: await get_tree().process_frame
+		r.hud.visible = false
+		var fc := Camera3D.new()
+		fc.fov = 40
+		r.add_child(fc)
+		var pn: Node3D = r.prun
+		var fw := Vector3(cos(r.p.ang), 0, sin(r.p.ang))
+		var c0: Vector3 = pn.global_position + Vector3(0, 30, 0)
+		for v in [["10_figur_vorn", fw * 80 + Vector3(0, 4, 0) + fw.cross(Vector3.UP) * 18], ["11_figur_hinten", -fw * 72 + Vector3(0, 12, 0) - fw.cross(Vector3.UP) * 30]]:
+			fc.global_position = c0 + v[1]
+			fc.look_at(c0, Vector3.UP)
+			fc.make_current()
+			await shot(main, v[0])
+		fc.current = false
+		r.cam.make_current()
+		fc.queue_free()
+		r.hud.visible = true
