@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00067 – Koop vor Raid im Menü
+- Im Hauptmenü steht der Reiter „Koop“ jetzt ganz links, „Raid“ an zweiter Stelle
+- Beim Start des Spiels ist weiter „Raid“ ausgewählt
+- Mit LB/RB (Controller) blättert man in der neuen Reihenfolge
+- Nur das Menü ist neu; im Raid ändert sich nichts
+- Koop: 1.00064 bis 1.00067 können zusammen spielen
+
 ## 1.00066 – Reiter Waffen neu geordnet
 - Slot 1 (Start- bzw. Sturmgewehr) steht oben unter „Slot 1 · immer dabei“ und ist durch eine Linie von Slot 2 abgetrennt
 - Darunter „Slot 2 · eine Waffe wählen“ in der Reihenfolge Schrotflinte, Präzisionsgewehr, zuletzt Raketenwerfer

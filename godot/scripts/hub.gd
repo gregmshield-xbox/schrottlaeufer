@@ -7,7 +7,7 @@ signal play_intro
 var _wipe_ask := false
 signal open_credits
 
-const TABS := ["raid", "koop", "werk", "waff", "ausr", "med", "gesch", "log", "opt"]
+const TABS := ["koop", "raid", "werk", "waff", "ausr", "med", "gesch", "log", "opt"]
 const TAB_N := {"raid": "Raid", "koop": "Koop", "werk": "Werkstatt", "waff": "Waffen", "ausr": "Ausrüstung", "med": "Medaillen", "gesch": "Story", "log": "Log", "opt": "Mehr"}
 
 var cur_tab := "raid"
