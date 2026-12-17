@@ -14,7 +14,7 @@ const SECTIONS := [
 	["ENGINE", ["Godot Engine 4.7", "godotengine.org · MIT-Lizenz"]],
 	["GELÄNDE", ["Terrain3D 1.1.0", "Cory Petkovsek, Roope Palmroos und Mitwirkende · MIT-Lizenz"]],
 	["FIGUREN & ANIMATIONEN", ["Quaternius", "Universal Base Characters · Universal Animation Library", "CC0 1.0 (gemeinfrei) · quaternius.com"]],
-	["FOTO-TEXTUREN (BODEN, FELSEN, HÄUSER)", ["Rob Tuytel · Poly Haven", "CC0 1.0 (gemeinfrei) · polyhaven.com"]],
+	["FOTO-TEXTUREN (BODEN, FELSEN, HÄUSER, ERNTER)", ["Rob Tuytel · Poly Haven", "CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GRAS UND FARNE", ["Rico Cilliers, Rob Tuytel · Poly Haven", "grass_medium_02, fern_02 · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["BÄUME UND PALMEN", ["Rob Tuytel, Rico Cilliers, Dimitrios Savva · Poly Haven", "fir_sapling, island_tree_02, fern_02, Rinden-Texturen · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GEBÄUDE", ["Kenney", "Starter Kit City Builder · MIT-Lizenz · kenney.nl"]],

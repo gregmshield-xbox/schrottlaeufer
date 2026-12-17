@@ -4262,7 +4262,12 @@ void light() {
 ## Gemalter Toon-Look aus Aethervale. fig = Figur mit feiner Kontur.
 func mat(col: int, rough := 0.85, metal := 0.0, fig := false) -> ShaderMaterial:
 	var key := "%x_%.2f_%.2f_%s" % [col, rough, metal, fig]
+	if _metall_an:
+		key = "metall_" + key
 	if _mats.has(key):
+		return _mats[key]
+	if _metall_an:
+		_mats[key] = _metall_mat(Data.hexcol(col), metal)
 		return _mats[key]
 	var m := toon(Data.hexcol(col), 0.0 if fig else 0.6, metal)
 	if fig:
@@ -4272,6 +4277,18 @@ func mat(col: int, rough := 0.85, metal := 0.0, fig := false) -> ShaderMaterial:
 	return m
 
 static var _toon_sh: Shader
+## Ernter im Foto-Look: während _enemy_mesh liefert mat() Foto-Metall statt Comic-Material
+var _metall_an := false
+func _metall_mat(c: Color, metal: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/metall.gdshader")
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("alb_tex", load("res://assets/textures/foto/rusty_metal_02_alb.webp"))
+	m.set_shader_parameter("nrm_tex", load("res://assets/textures/foto/rusty_metal_02_nrm.webp"))
+	var dark := c.get_luminance() < 0.3
+	m.set_shader_parameter("metal", 0.7 if metal >= 0.5 or dark else 0.15)
+	m.set_shader_parameter("rost", 0.12 if dark else 0.3)
+	return m
 static var _toon2_sh: Shader
 var _outline: ShaderMaterial
 
@@ -5585,6 +5602,11 @@ func _boss_mesh(e: Ent, g: Node3D, white, grey, orange, yel, dk) -> void:
 			i += 1
 
 func _enemy_mesh(e: Ent) -> void:
+	_metall_an = Gfx.foto and OS.get_environment("SL_ERNTER") != "0"
+	_enemy_mesh2(e)
+	_metall_an = false
+
+func _enemy_mesh2(e: Ent) -> void:
 	var g := Node3D.new()
 	var wk := e.t == "w"
 	var white := mat(0xe9e5dc, 0.35, 0.5, true)

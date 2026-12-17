@@ -114,6 +114,20 @@ func _ready() -> void:
 		r.p.ang = atan2(hc.y - r.p.y, hc.x - r.p.x)
 		r.p.pitch = 0.15
 		await shot(main, "8_haus_nah")
+	# 9: Ernter aus der Nähe (Läufer, Drohne, Geschütz)
+	for typ in ["w", "d", "t"]:
+		var be = null
+		for e in r.en:
+			if e.t == typ and e.node != null and (be == null or r.hyp(e.x - r.p.x, e.y - r.p.y) < r.hyp(be.x - r.p.x, be.y - r.p.y)):
+				be = e
+		if be == null:
+			continue
+		r.p.hp = 9999
+		r.p.x = be.x - 95
+		r.p.y = be.y + 20
+		r.p.ang = atan2(be.y - r.p.y, be.x - r.p.x)
+		r.p.pitch = 0.2 if typ == "d" else 0.05
+		await shot(main, "9_ernter_" + typ)
 	# Zeit pro Bild (nur Vergleich vorher/nachher, Software-Grafik)
 	r.p.ang = best_a
 	for i in 10: await get_tree().process_frame

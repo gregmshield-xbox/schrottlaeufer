@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00054 – Echtes Metall an den Erntern
+- Ernter, Drohnen und Geschütze sind jetzt aus lackiertem Blech mit Rost, Kratzern und Relief statt glatter Comic-Farbe
+- Dunkle Teile glänzen wie echtes Metall
+- Die schwarzen Comic-Umrisse an den Maschinen fallen weg
+- Quellen in den Credits (Poly Haven, CC0)
+- Koop: Alle brauchen 1.00054
+
 ## 1.00053 – Echte Häuser
 - Die Ruinen haben jetzt echte Foto-Oberflächen mit Relief: verdreckter Putz, darunter rotes Mauerwerk, wo der Putz abgeplatzt ist, und Beton an Sockeln, Kanten und Decken
 - Regenschlieren, Dreck am Boden und Brandspuren bleiben, wirken aber natürlicher
