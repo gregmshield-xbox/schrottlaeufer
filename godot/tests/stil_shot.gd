@@ -68,6 +68,31 @@ func _ready() -> void:
 		r.p.ang = 0.0
 		r.p.pitch = -0.3
 		await shot(main, "3_fels")
+	# 4: Bäume: Platz mit vielen Bäumen in der Nähe, aus etwas Abstand
+	var bt = null
+	var bn := -1
+	for i in range(0, r.tree_list.size(), 3):
+		var c: Vector2 = r.tree_list[i]
+		var n := 0
+		for o in r.tree_list:
+			if c.distance_to(o) < 260:
+				n += 1
+		if n > bn:
+			bn = n; bt = c
+	if bt != null:
+		var a0 := 0.7
+		r.p.x = bt.x - cos(a0) * 230
+		r.p.y = bt.y - sin(a0) * 230
+		r.p.ang = a0
+		r.p.pitch = 0.12
+		await shot(main, "4_baeume")
+		r.p.x = bt.x - cos(a0) * 90
+		r.p.y = bt.y - sin(a0) * 90
+		r.p.pitch = 0.3
+		await shot(main, "5_baeume_nah")
+		r.p.ang = a0 + PI
+		r.p.pitch = 0.15
+		await shot(main, "6_baeume_gegenrichtung")
 	# Zeit pro Bild (nur Vergleich vorher/nachher, Software-Grafik)
 	r.p.ang = best_a
 	for i in 10: await get_tree().process_frame

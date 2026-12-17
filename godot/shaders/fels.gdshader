@@ -10,6 +10,7 @@ uniform float scale = 0.012;      // Wiederholungen pro Spieleinheit
 uniform float tint = 0.25;        // wie stark die Instanzfarbe färbt
 uniform float snow = 0.0;         // Schnee auf Oberseiten (0..1)
 uniform bool use_vertex_color = true;
+uniform float hell = 1.0;         // Helligkeit (Rinde)
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
@@ -36,6 +37,7 @@ void fragment() {
 		vec3 t = COLOR.rgb / max(dot(COLOR.rgb, vec3(0.333)), 0.05);
 		c *= mix(vec3(1.0), clamp(t, 0.0, 2.0), tint);
 	}
+	c *= hell;
 	float rough = nm.a;
 	vec3 nmap = nm.rgb;
 	if (snow > 0.0) {

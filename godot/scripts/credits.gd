@@ -16,6 +16,7 @@ const SECTIONS := [
 	["FIGUREN & ANIMATIONEN", ["Quaternius", "Universal Base Characters · Universal Animation Library", "CC0 1.0 (gemeinfrei) · quaternius.com"]],
 	["FOTO-TEXTUREN (BODEN UND FELSEN)", ["Rob Tuytel · Poly Haven", "CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GRAS UND FARNE", ["Rico Cilliers, Rob Tuytel · Poly Haven", "grass_medium_02, fern_02 · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
+	["BÄUME UND PALMEN", ["Rob Tuytel, Rico Cilliers, Dimitrios Savva · Poly Haven", "fir_sapling, island_tree_02, fern_02, Rinden-Texturen · CC0 1.0 (gemeinfrei) · polyhaven.com"]],
 	["GEBÄUDE", ["Kenney", "Starter Kit City Builder · MIT-Lizenz · kenney.nl"]],
 	["SCHRIFTEN", ["Inter – The Inter Project Authors", "Barlow Condensed – The Barlow Project Authors", "Big Shoulders Stencil – The Big Shoulders Project Authors", "Chakra Petch – The Chakra Petch Project Authors", "SIL Open Font License 1.1"]],
 	["SPRACHAUSGABE", ["Systemstimmen von Windows (Microsoft)", "über die Sprachausgabe der Godot Engine"]],

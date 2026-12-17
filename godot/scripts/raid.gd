@@ -309,6 +309,7 @@ var map_i := 0
 var map_seed := 0
 ## Felsen (für Tests und Bilder)
 var rock_list := []
+var tree_list := []  # für Tests (Bilder)
 ## Start-Einstellungen vom Gastgeber: {map, seed, rank, ids}
 var cfg := {}
 var _eid := 0
@@ -3970,6 +3971,252 @@ func _farne() -> Array:
 			_farn_cache.append(st.commit())
 		sc.free()
 	return _farn_cache
+## ---------- Echte Bäume (Foto-Look) ----------
+## Stamm und Äste als Körper mit Foto-Rinde, Nadeln und Laub als Bildkarten
+## (gebacken aus Poly-Haven-Modellen: Tannen-Setzlinge und Inselbaum).
+const BAUM_RINDE := {"tanne": "pine_bark", "laub": "bark_brown_02", "tot": "tree_bark_03", "palme": "palm_tree_bark"}
+var _baum_m := {}
+func _rinde_mat(art: String) -> ShaderMaterial:
+	var key := "r_" + art
+	if not _baum_m.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/fels.gdshader")
+		var d := "res://assets/textures/baum/%s_%s.webp"
+		m.set_shader_parameter("alb_tex", load(d % [BAUM_RINDE[art], "alb"]))
+		m.set_shader_parameter("nrm_tex", load(d % [BAUM_RINDE[art], "nrm"]))
+		m.set_shader_parameter("scale", 0.03)
+		m.set_shader_parameter("tint", 0.1)
+		m.set_shader_parameter("hell", 0.65 if art == "palme" else 1.0)
+		if M.get("biome", "") == "snow":
+			m.set_shader_parameter("snow_tex", load(_foto_paths(0)[0]))
+			m.set_shader_parameter("snow", 0.7)
+		_baum_m[key] = m
+	return _baum_m[key]
+
+func _krone_mat(art: String) -> ShaderMaterial:
+	var key := "k_" + art
+	if not _baum_m.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/pflanze.gdshader")
+		m.set_shader_parameter("card", true)
+		m.set_shader_parameter("keep_n", true)
+		m.set_shader_parameter("alb_tex", load("res://assets/textures/baum/baum_%s.png" % art))
+		m.set_shader_parameter("wind", 0.45)
+		m.set_shader_parameter("backlight", 0.1 if art == "laub" else 0.0)
+		m.set_shader_parameter("base_dark", 0.55)
+		if M.get("biome", "") == "snow":
+			m.set_shader_parameter("frost", 0.5)
+		_baum_m[key] = m
+	return _baum_m[key]
+
+## Eine Bildkarte: Fuß bei a, Spitze bei b, Breite w, quer in Richtung side; n = Licht-Normale
+func _karte(st: SurfaceTool, a: Vector3, b: Vector3, side: Vector3, w: float, u0: float, u1: float, v0: float, v1: float, n: Vector3) -> void:
+	var h := side.normalized() * w * 0.5
+	var p := [a - h, a + h, b + h, b - h]
+	var uv := [Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(u0, v0)]
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(n)
+		st.set_uv(uv[i])
+		st.add_vertex(p[i])
+
+## Tanne: Stamm + Kegel aus Zweigkarten (Quirle) + gekreuzte Kernkarten. Gibt [Stamm, Krone] zurück.
+func _tanne(seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var H := rng.randf_range(270.0, 320.0)
+	var pr := Props.new()
+	pr.taper(Vector3(0, -8, 0), Vector3(0, H * 0.9, 0), 7.5, 1.2, Color(0.45, 0.4, 0.35), 8)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tw := 0.25  # ein Feld im Bild ist ein Viertel breit
+	# Kern: drei gekreuzte, ganze Setzlinge in Baumgröße (dichte Silhouette)
+	var R := H * 0.3
+	for k in 3:
+		var a := k * PI / 3.0 + rng.randf() * 0.5
+		var t := rng.randi() % 4
+		var sd := Vector3(cos(a), 0, sin(a))
+		_karte(st, Vector3(0, H * 0.12, 0), Vector3(0, H, 0), sd, R * 2.1, t * tw, (t + 1) * tw, 0.0, 1.0, Vector3(0, 1, 0))
+	# Quirle: Zweige von innen nach außen, leicht hängend
+	var wh := 15
+	for i in wh:
+		var f := i / float(wh - 1)
+		var y := lerpf(H * 0.2, H * 0.94, f) + rng.randf_range(-4, 4)
+		var L := lerpf(R * 1.05, R * 0.18, f) * rng.randf_range(0.85, 1.1)
+		var nb := 6 if f < 0.7 else 4
+		var off := rng.randf() * TAU
+		for j in nb:
+			var a := off + j * TAU / nb + rng.randf_range(-0.3, 0.3)
+			var dir := Vector3(cos(a), -rng.randf_range(0.15, 0.4), sin(a)).normalized()
+			var base := Vector3(0, y, 0) + dir * 3.0
+			var tip := base + dir * L
+			var hside := Vector3(-sin(a), 0, cos(a))
+			var vside := hside.cross(dir).normalized()
+			var n := (Vector3(cos(a), 0, sin(a)) + Vector3(0, 0.9, 0)).normalized()
+			var t := rng.randi() % 4
+			_karte(st, base, tip, hside, L * 0.8, t * tw, (t + 1) * tw, 0.0, 1.0, n)
+			_karte(st, base, tip, hside.lerp(vside, 0.6), L * 0.7, t * tw, (t + 1) * tw, 0.0, 1.0, n)
+	return [pr.done(), st.commit()]
+
+## Einzelne Farnwedel (Poly Haven fern_02) als Palmwedel: jeder Wedel liegt danach
+## mit dem Fuß im Ursprung und zeigt in +X. Länge in x = 1.
+static var _wedel_cache: Array = []
+func _farnwedel() -> Array:
+	if not _wedel_cache.is_empty():
+		return _wedel_cache
+	var sc: Node3D = load("res://assets/pflanzen/fern_02/fern_02_1k.gltf").instantiate()
+	for mi in sc.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		var c: Vector3 = mesh.get_aabb().get_center()
+		for si in mesh.get_surface_count():
+			var arr: Array = mesh.surface_get_arrays(si)
+			var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			# zusammenhängende Teile = einzelne Wedel
+			var par := []
+			par.resize(pos.size())
+			for i in pos.size():
+				par[i] = i
+			for t in range(0, idx.size(), 3):
+				var a := _uf(par, idx[t])
+				for k in [1, 2]:
+					var b := _uf(par, idx[t + k])
+					if a != b:
+						par[b] = a
+			var groups := {}
+			for t in range(0, idx.size(), 3):
+				var r := _uf(par, idx[t])
+				if not groups.has(r):
+					groups[r] = []
+				groups[r].append(t)
+			for r in groups:
+				var tris: Array = groups[r]
+				if tris.size() < 30:
+					continue
+				# Fuß = Punkt nahe der Pflanzenmitte, Spitze = am weitesten davon
+				var base := Vector3.ZERO
+				var bd := 1e9
+				for t in tris:
+					for k in 3:
+						var v: Vector3 = pos[idx[t + k]]
+						var d := Vector2(v.x - c.x, v.z - c.z).length()
+						if d < bd:
+							bd = d
+							base = v
+				var tip := base
+				for t in tris:
+					for k in 3:
+						var v: Vector3 = pos[idx[t + k]]
+						if Vector2(v.x - base.x, v.z - base.z).length() > Vector2(tip.x - base.x, tip.z - base.z).length():
+							tip = v
+				var fwd := Vector3(tip.x - base.x, 0, tip.z - base.z)
+				var L := fwd.length()
+				if L < 1e-4:
+					continue
+				fwd /= L
+				var side := fwd.cross(Vector3.UP)
+				var b := Basis(fwd, Vector3.UP, side).inverse()
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				for t in tris:
+					for k in 3:
+						var i: int = idx[t + k]
+						st.set_normal((b * nrm[i]).normalized())
+						st.set_uv(uv[i])
+						st.add_vertex(b * (pos[i] - base) / L)
+				_wedel_cache.append(st)
+	sc.free()
+	return _wedel_cache
+
+func _uf(par: Array, x: int) -> int:
+	while par[x] != x:
+		par[x] = par[par[x]]
+		x = par[x]
+	return x
+
+## Palme: gebogener Stamm mit Foto-Rinde, Krone aus 11 Wedeln. Gibt [Stamm, Krone] zurück.
+func _palme(seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var pr := Props.new()
+	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * rng.randf_range(0.2, 0.45)
+	var H := rng.randf_range(200.0, 240.0)
+	var pts := []
+	for i in 9:
+		var t := i / 8.0
+		pts.append(Vector3(0, -8 + t * (H + 8), 0) + lean * t * t * 120.0)
+	for i in 8:
+		pr.taper(pts[i], pts[i + 1], 7.0 - i * 0.4, 6.6 - i * 0.4, Color(0.5, 0.45, 0.4), 9)
+	var top: Vector3 = pts[8]
+	pr.prim(Props.sphere(7.5, 8, 5), Props.T(top + Vector3(0, 2, 0)), Color(0.4, 0.38, 0.3))
+	var wedel := _farnwedel()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 11
+	for k in n:
+		var a := k * TAU / n + rng.randf_range(-0.2, 0.2)
+		var L := rng.randf_range(105.0, 135.0)
+		# junge Wedel oben steiler, alte unten hängend
+		var pitch := rng.randf_range(-0.55, 0.35)
+		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3(0, 0, 1), pitch) * Basis.from_scale(Vector3(L, L * 0.7, L * 0.5)), top)
+		var w: SurfaceTool = wedel[rng.randi() % wedel.size()]
+		st.append_from(w.commit(), 0, xf)
+	st.generate_tangents()
+	return [pr.done(), st.commit()]
+
+## Laubbaum: Stamm mit Hauptästen + Krone aus Laub-Ballen (Bildkarten, nach außen gerichtet)
+func _laubbaum(seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var pr := Props.new()
+	var bark := Color(0.45, 0.42, 0.38)
+	var fork := Vector3(rng.randf_range(-6, 6), rng.randf_range(85, 105), rng.randf_range(-6, 6))
+	pr.taper(Vector3(0, -8, 0), fork, 9.0, 6.0, bark, 9)
+	var C := fork + Vector3(0, 70, 0)
+	var tips := []
+	for i in 4:
+		var a := i * TAU / 4.0 + rng.randf_range(-0.4, 0.4)
+		var tp := fork + Vector3(cos(a) * 48, rng.randf_range(45, 80), sin(a) * 48)
+		pr.taper(fork, tp, 5.0, 1.8, bark, 6)
+		tips.append(tp)
+	pr.taper(fork, fork + Vector3(0, 110, 0), 4.5, 1.2, bark, 6)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var RX := rng.randf_range(80.0, 95.0)
+	var RY := rng.randf_range(58.0, 68.0)
+	# Ballen auf einer Ellipsoid-Hülle, die Bildfläche zeigt nach außen
+	var nc := 26
+	for i in nc:
+		var yy := 1.0 - 2.0 * (i + 0.5) / nc
+		var yy2 := clampf(yy * 0.85 + 0.1, -0.75, 1.0)
+		var r := sqrt(maxf(0.0, 1.0 - yy2 * yy2))
+		var a := i * 2.39996 + rng.randf() * 0.4
+		var o := Vector3(cos(a) * r, yy2, sin(a) * r)
+		var pos := C + Vector3(o.x * RX, o.y * RY, o.z * RX) * rng.randf_range(0.6, 0.85)
+		var nrm := Vector3(o.x / RX, o.y / RY, o.z / RX).normalized()
+		var w := rng.randf_range(95.0, 125.0)
+		# Karte senkrecht zur Normale, zufällig um die Normale gedreht
+		var side := nrm.cross(Vector3.UP if absf(nrm.y) < 0.9 else Vector3.RIGHT).normalized()
+		var upv := side.cross(nrm).normalized()
+		var rot := rng.randf_range(-0.35, 0.35)
+		side = side.rotated(nrm, rot)
+		upv = upv.rotated(nrm, rot)
+		var t := rng.randi() % 4
+		var u0 := (t % 2) * 0.5
+		var v0 := (t >> 1) * 0.5
+		var hh := w * 0.25
+		_karte(st, pos - upv * hh, pos + upv * hh, side, w, u0, u0 + 0.5, v0, v0 + 0.5, nrm)
+	# Innen: drei gekreuzte, senkrechte Ballen, damit die Krone nicht hohl wirkt
+	for k in 3:
+		var a := k * PI / 3.0
+		var sd := Vector3(cos(a), 0, sin(a))
+		var t := rng.randi() % 4
+		var u0 := (t % 2) * 0.5
+		var v0 := (t >> 1) * 0.5
+		_karte(st, C - Vector3(0, RY * 0.9, 0), C + Vector3(0, RY * 0.9, 0), sd, RX * 2.0, u0, u0 + 0.5, v0, v0 + 0.5, Vector3.UP)
+	return [pr.done(), st.commit()]
+
 ## Felsen mit Foto-Oberfläche (gleiche Gesteinsart wie die Hänge)
 func _fels_mat() -> ShaderMaterial:
 	if _fels == null:
@@ -4261,6 +4508,7 @@ func _trees(list: Array, cast: bool) -> void:
 			sc = rnd(1.3, 2.0)
 		elif biome == "desert" and k == 1:
 			sc = rnd(0.45, 0.8)
+		tree_list.append(Vector2(q.x, q.z))
 		lists[k].append({"x": q.x, "z": q.z, "y": 0.0, "s": sc, "ry": rnd(0, 6.28), "c": Color(minf(1.0, g * rnd(0.95, 1.05)), minf(1.0, g), minf(1.0, g * rnd(0.92, 1.02)))})
 		# Stamm ist fest
 		_prop_wall(q.x, q.z, 6.0 * sc, 6.0 * sc, 220.0 * sc)
@@ -4271,7 +4519,52 @@ func _trees(list: Array, cast: bool) -> void:
 	for k in _tree_meshes.size():
 		# Palmwedel sind einseitige Flächen: beidseitiges Material
 		var is_palm: bool = (biome == "desert" or biome == "jungle") and k == 0
+		var art := _baum_art(biome, k)
+		if Gfx.foto and art != "" and OS.get_environment("SL_BAUM") != "0":
+			_baeume_foto(art, lists[k], cast)
+			continue
 		_inst_var(_tree_meshes[k], tm2 if is_palm else tm, lists[k], cast)
+
+## Welche Baumart in welcher Gruppe steckt
+func _baum_art(biome: String, k: int) -> String:
+	match biome:
+		"snow":
+			return ["tanne", "tot"][k]
+		"desert":
+			return ["palme", "tot"][k]
+		"jungle":
+			return ["palme", "laub"][k]
+	return ["tanne", "laub", "tot"][k]
+
+## Echte Bäume: je Variante zwei Schichten (Rinde, Krone) mit denselben Plätzen
+var _baum_cache := {}
+func _baeume_foto(art: String, list: Array, cast: bool) -> void:
+	if not _baum_cache.has(art):
+		var v := []
+		for i in 3:
+			match art:
+				"tanne":
+					v.append(_tanne(11 + i * 7))
+				"laub":
+					v.append(_laubbaum(5 + i * 13))
+				"palme":
+					v.append(_palme(3 + i * 17))
+				_:
+					v.append([Props.dead_tree(2.0 + i * 2.3), null])
+		_baum_cache[art] = v
+	var vs: Array = _baum_cache[art]
+	var parts := []
+	for i in vs.size():
+		parts.append([])
+	for q in list:
+		var q2: Dictionary = q.duplicate()
+		q2.c = Color.WHITE.lerp(q.c, 0.5) * (0.8 if art == "tanne" else 1.0)
+		q2.c.a = 1.0
+		parts[randi() % vs.size()].append(q2)
+	for i in vs.size():
+		inst(vs[i][0], _rinde_mat(art), parts[i], cast)
+		if vs[i][1] != null:
+			inst(vs[i][1], _pfl_mat(false) if art == "palme" else _krone_mat(art), parts[i], cast)
 
 ## Wetter: Schneefall, Sandwehen, Pollen im Dschungel (folgt der Kamera)
 func _weather(biome: String) -> void:

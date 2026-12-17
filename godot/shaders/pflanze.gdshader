@@ -13,6 +13,9 @@ uniform bool use_vertex_color = true;
 uniform float wind = 1.0;
 uniform float wind_h = 20.0;     // Höhe (Modell-Einheiten), ab der sich die Pflanze voll bewegt
 uniform float frost = 0.0;       // Raureif und Schnee (Frostheim)
+uniform bool keep_n = false;     // Bäume: Licht-Normalen aus dem Modell (Krone nach außen), auch auf der Rückseite
+uniform float backlight = 0.0;   // Licht scheint durch Blätter
+uniform float base_dark = 0.7;   // wie dunkel der Fuß einer Karte ist
 
 varying float sway_h;
 varying float up;
@@ -26,7 +29,7 @@ void vertex() {
 	VERTEX.x += w * h * h * wind * 1.4;
 	VERTEX.z += cos(TIME * 1.3 + ph) * h * h * wind * 0.6;
 	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
-	if (card) {
+	if (card && !keep_n) {
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.85));
 	}
 }
@@ -41,15 +44,26 @@ void fragment() {
 		ALPHA = a.a;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 		// unten im Büschel dunkler (Eigenschatten)
-		c *= mix(0.7, 1.05, smoothstep(0.0, 0.5, sway_h));
+		c *= mix(base_dark, 1.05, smoothstep(0.0, 0.5, sway_h));
 	}
 	if (frost > 0.0) {
 		float l = dot(c, vec3(0.299, 0.587, 0.114));
 		c = mix(c, vec3(l * 0.6 + 0.35), frost * (0.6 + 0.4 * abs(up)));
 	}
+	if (keep_n && !FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	ALBEDO = c;
+	if (backlight > 0.0) {
+		BACKLIGHT = c * backlight;
+	}
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.3;
+	if (keep_n) {
+		// Bäume: kein Glanz, sonst leuchten die Kronen gegen die Sonne weiß
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	}
 	if (use_nrm) {
 		NORMAL_MAP = texture(nrm_tex, UV).rgb;
 	}

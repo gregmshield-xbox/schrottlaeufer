@@ -1,5 +1,14 @@
 # Versionsverlauf
 
+## 1.00052 – Echte Bäume und Palmen
+- Tannen bestehen aus echten, fotografierten Tannenzweigen, in Frostheim mit Raureif
+- Laubbäume haben eine dichte Krone aus echtem Laub und Äste mit Foto-Rinde
+- Palmen in Glutsand und Grünschlund haben echte Palmrinde und große Wedel aus echten Blättern
+- Tote Bäume behalten ihre Form, bekommen aber echte Rinde
+- Die Baumkronen leuchten gegen die Sonne nicht mehr weiß
+- Quellen in den Credits (Poly Haven, CC0)
+- Koop: Die Karte ist bei allen gleich. Alle brauchen 1.00052
+
 ## 1.00051 – Echtes Gras und Farne
 - Die grünen Comic-Halme sind durch echte Grasbüschel aus fotografierten Gräsern ersetzt. Das Gras bewegt sich leicht im Wind
 - Statt der kantigen Kugel-Büsche wachsen echte Farne. Verstecken geht wie vorher
