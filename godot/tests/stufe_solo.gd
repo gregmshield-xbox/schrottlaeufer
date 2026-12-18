@@ -25,7 +25,7 @@ func _ready() -> void:
 	main.start_raid()
 	for i in 5: await get_tree().process_frame
 	var r = main.raid
-	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
+	if r.auf: r.auf.skip()   # Senderteil sofort freigeben (seit 1.00073/1.00077 erst nach der Aufgabe)
 	r.ended.connect(func(ok, ti, tx): res_ok = ok; res_txt = tx)
 	var e0 = r.en[0]
 	print("SOLO Stufe %s, Gebiet %d, W %d, Ernter %d, Leben Drohne %d (normal 55), Schaden× %.2f, Beute× %.2f" % [Data.mach_stufe().n, r.map_i, int(r.W), r.en.size(), int(r.en.filter(func(e): return e.t == "d")[0].mx), Data.dmg_mul(), r.M.loot])

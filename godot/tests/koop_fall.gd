@@ -28,7 +28,7 @@ func run() -> void:
 		Net.toggle_ready()
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): get_tree().quit(); return
 	r = main.raid
-	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
+	if r.auf: r.auf.skip()   # Senderteil sofort freigeben (seit 1.00073/1.00077 erst nach der Aufgabe)
 	await wait(1.0)
 	match fall:
 		"kampf": await kampf()

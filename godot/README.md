@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00076** · ein Spiel von **Nebelwand**
+Version **1.00077** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -158,7 +158,7 @@ Reiter „PvE“ (früher „Koop“): Einer eröffnet die Gruppe und schickt de
 - Neue Angriffe oder Gegenstände im Raid brauchen eine Meldung an die Gäste (`co.ev(...)`, Liste `SHAPE` in `raid_coop.gd`).
 - Bereit-Meldung: Gäste melden in der Lobby „Bereit“ (`Net.toggle_ready`, `peers[id].rdy`); der Gastgeber startet erst, wenn `Net.all_ready()`. Beim Start wird alles zurückgesetzt. Koop-Tests müssen beim Gast nach dem Beitritt `Net.toggle_ready()` aufrufen und beim Gastgeber auf `Net.all_ready()` warten. Test: `tests/bereit.tscn` (ROLE, NR, N, SHOT).
 - Raketenwerfer (`rl`): Ziel wird wie bei Kugeln sofort bestimmt, die Rakete fliegt sichtbar hin (`prk`, Meldung `pr` an alle, nur Bild und Ton). Die Druckwelle rechnet nur der Schütze (`_rl_blast`, Gast meldet mit `co.hit`). Test: `tests/raketen.tscn` (solo oder ROLE/NR/N).
-- Freigabe des Senderteils (seit 1.00073): erst nach `Data.part_need(map_i)` Maschinen-Punkten (`PART_KILLS` 3, 5, … 13; `KILL_PTS` große Ernter 2). `raid.gate_pts` zählt in `kill_e` jede Maschine, die ein Spieler zerstört – im Koop auf jedem PC über die Meldung „die“, also für die ganze Gruppe gleich, ohne eigene Meldung. Der Gastgeber prüft `gate_open()` auch bei „pq“. Anzeige: HUD-Feld „tor“, Banner `gate_banner`, Lichtsäule gelb/blau (`_gate_colors`). Nicht im PvP. Tests, die das Teil holen, setzen `r.gate_pts = 99`. Test: `tests/freigabe.tscn` (solo mit MAP/SHOT oder ROLE/NR/N).
+- Aufgaben je Gebiet (seit 1.00077, `scripts/raid_auf.gd`, im Raid `raid.auf`, im PvP null): Senderteil erst nach `auf.done()` (`raid.gate_open`). Stationen (`auf.st`) entstehen in `auf.setup` direkt nach `_setup` mit `_rs(77)` auf allen PCs gleich, Grauhang setzt dort auch Geschütztürme und schaltet den Koloss ab (`meta sleep`, `_ai_enemy`/`hit_e` übergehen ihn). Fortschritt `auf.pr` (k Maschinen = `raid.gate_pts`, sonst Bitmasken ky/hs/bd/cd/fu/ss, erledigt st/g/ko), gespeichert in `S.auf[Gebiet]` über `Data.auf_keep` (Normal immer, Schwer nur entkommen, Albtraum nie); Raid-Start mit `Data.auf_start`, im Koop `cfg.auf` vom Gastgeber. Erledigen: `auf.act` → allein sofort, Gast „auq“ → Gastgeber `auf.valid` → „au“ an alle → `auf.apply`. Maschinen zählt `kill_e` (über „die“), Koloss `auf.on_kill`, Generator `gen_on` → `auf.on_gen`, Raketen `_rl_blast` → `auf.blast`. Tests, die das Teil holen, rufen `r.auf.skip()`. Test: `tests/aufgaben.tscn` (MAP, STUFE, HALF/DIE/KEEP, SHOT oder ROLE/NR/N); `tests/freigabe.tscn` für Gebiet 1.
 - Tests mit mehreren Programmen: `tests/koop_bot.tscn` und `tests/koop_fall.tscn` (Umgebungsvariablen ROLE, NR, N, FALL).
 
 ## PvP

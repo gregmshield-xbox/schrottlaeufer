@@ -1,5 +1,19 @@
 # Versionsverlauf
 
+## 1.00077 – Aufgaben je Gebiet
+- Das Senderteil wird erst frei, wenn die Aufgabe des Gebiets erfüllt ist:
+  - Vorstadt Ostfeld: 5 Maschinen zerstören (große Ernter zählen 2)
+  - Bahnhof Tiefstadt-Nord: bei 3 Güterwagen je einen Weichenschlüssel holen, dann im Stellwerk den Zug umleiten. Er durchbricht das Gitter am Senderteil
+  - Frostheim: In jeder Ecke steht eine eingefrorene Heizsäule, ihr Wärmekern liegt ein Stück daneben. 3 Kerne zu ihren Säulen bringen (mit Kern läuft man etwas langsamer), dann schmilzt das Eis am Senderteil
+  - Glutsand: 2 Bunkertüren sprengen (Sprengladung anbringen oder Rakete) und die beiden Codehälften holen
+  - Grünschlund: 2 Kanister finden und in den Generator in der Mitte füllen, dann anwerfen. Der Schutzschild fällt
+  - Sendeanlage Grauhang: 3 Störsender zerstören, jeder von einem Geschützturm bewacht. Dann erwacht der Koloss am Sockel und muss fallen
+- Fortschritt: bei Normal bleibt er immer, bei Schwer nur, wenn du entkommst, bei Albtraum beginnt jeder Raid von vorn. Mit dem gesicherten Senderteil wird er gelöscht
+- Anzeige oben links, Markierungen im Bild und auf der Minikarte, Hinweis in der Mitte unten. Im Menü steht die Aufgabe mit Stand beim eigenen Gebiet
+- Koop: Die Gruppe arbeitet zusammen, es gilt der Stand des Gastgebers. Jeder, der das Gebiet braucht, bekommt den Fortschritt in seinen Spielstand
+- PvP bleibt unverändert
+- Koop: alle brauchen 1.00077
+
 ## 1.00076 – Freigabe des Senderteils im Menü
 - Reiter „Raid“: Beim eigenen Gebiet steht jetzt „frei nach 7 Maschinen“ (je nach Gebiet 3 bis 13)
 - Reiter „PvE“: Beim gewählten Gebiet steht, nach wie vielen zerstörten Maschinen das Senderteil frei wird und dass die Gruppe zusammen zählt

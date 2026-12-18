@@ -396,6 +396,9 @@ var part_banner := 0.0
 var gate_pts := 0
 var gate_banner := 0.0
 var part_pm: Array = []   ## Materialien der Lichtsäule (gesperrt gelb, frei blau)
+## Aufgabe des Gebiets (scripts/raid_auf.gd); null im PvP
+var auf: Node = null
+var _auf0 := {}
 ## Sieg: EMP-Sequenz
 const EMP_T := 17.0
 var emp_t := 0.0
@@ -565,6 +568,12 @@ func _ready() -> void:
 	map_seed = int(cfg.get("seed", randi()))
 	Data.raid_rank = int(cfg.get("rank", -1))
 	Data.raid_stufe = int(cfg.get("stufe", -1))
+	# Aufgabe: Fortschritt aus früheren Raids (im Koop der des Gastgebers)
+	var a0 = cfg.get("auf", null)
+	if typeof(a0) != TYPE_DICTIONARY:
+		a0 = Data.auf_start(map_i, Data.STUFEN.find(Data.mach_stufe()))
+	gate_pts = maxi(0, int(a0.get("k", 0)))
+	_auf0 = a0
 	if cfg.has("ids"):
 		co = preload("res://scripts/raid_coop.gd").new()
 		co.R = self
@@ -588,6 +597,12 @@ func _ready() -> void:
 	ultra = ql == 3
 	_rs(1)
 	_setup()
+	if not pvp:
+		_rs(77)
+		auf = preload("res://scripts/raid_auf.gd").new()
+		auf.R = self
+		add_child(auf)
+		auf.setup(_auf0)
 	if nomach:
 		# erst nach dem Aufbau entfernen, damit der Zufall und damit die Karte bei allen gleich bleibt
 		en.clear()
@@ -601,6 +616,8 @@ func _ready() -> void:
 	_build3d()
 	Net.klog("3D-Welt fertig")
 	_build_part()
+	if auf:
+		auf.build3d()
 	_tower_mesh()
 	_lod(world)
 	# Kisten sind fest (auch in oberen Stockwerken; Beutel nicht)
@@ -2618,6 +2635,8 @@ func smoke_fx_puff(pos: Vector3) -> void:
 
 ## Druckwelle der eigenen Rakete: Schaden an allem im Umkreis, nach außen schwächer
 func _rl_blast(x: float, z: float, h: float, dmg: float, rad: float) -> void:
+	if auf:
+		auf.blast(x, z, rad)
 	var gy := gh(x, z)
 	var c := Vector3(x, gy + h, z)
 	for e in en.duplicate():
@@ -3136,7 +3155,7 @@ func _player_step(dt: float) -> void:
 		if step_t <= 0:
 			step_t = 0.3
 			Sfx.rumble(0.08, 0.12, 40)
-	var spd := p.spd * (1 - 0.45 * ads) * (0.6 if heal_t > 0 else 1.0) * (0.55 if p.crouch else 1.0) * (1.6 if sprint else 1.0)
+	var spd := p.spd * (0.8 if auf and auf.carry == "kern" else 1.0) * (1 - 0.45 * ads) * (0.6 if heal_t > 0 else 1.0) * (0.55 if p.crouch else 1.0) * (1.6 if sprint else 1.0)
 	if not vaulting:
 		_move_player((-ca * iy - sa * ix) * spd * dt, (-sa * iy + ca * ix) * spd * dt)
 	_floor_step(dt)
@@ -3241,9 +3260,11 @@ func _player_step(dt: float) -> void:
 		part_banner -= dt
 	if gate_banner > 0.0:
 		gate_banner -= dt
-	# Generator
+	if auf:
+		auf.step(dt)
+	# Generator (Grünschlund: erst mit 2 Kanistern)
 	var L3 := strom()
-	if not L3.on and hyp(gen.x - p.x, gen.y - p.y) < 60:
+	if not L3.on and (auf == null or auf.gen_ok()) and hyp(gen.x - p.x, gen.y - p.y) < 60:
 		gen.prog += dt
 		if gen.prog >= 3:
 			gen_on()
@@ -3282,6 +3303,8 @@ func _player_step(dt: float) -> void:
 
 func gen_on() -> void:
 	strom().on = true
+	if auf:
+		auf.on_gen()
 	fx(gen.x, gen.y - 30, "Aufzug C hat Strom", "#f2c94c")
 
 ## Ein laufender Aufzug lockt die Ernter der Umgebung an
@@ -3458,6 +3481,8 @@ func _world_step(dt: float) -> void:
 func hit_e(e: Ent, dmg: float, dir: Vector3, q: Player) -> void:
 	if e.hp <= 0:
 		return
+	if auf and auf.asleep(e):
+		return
 	e.hp -= dmg
 	if q:
 		e.alert = 6
@@ -3478,6 +3503,8 @@ func hit_e(e: Ent, dmg: float, dir: Vector3, q: Player) -> void:
 func kill_e(e: Ent, dir: Vector3, q: Player, k: int, el: int) -> void:
 	e.hp = 0
 	enemy_die(e, dir)
+	if auf:
+		auf.on_kill(e)
 	Sfx.play_at(self, "explo", Vector3(e.x, e.h, e.y), 1.0)
 	var dd := dist_p(e)
 	if dd < 600 and Sfx.pad_on:
@@ -3613,6 +3640,8 @@ func stomp(e: Ent) -> void:
 		end(false, "Ausgeschaltet")
 
 func _ai_enemy(e: Ent, dt: float) -> void:
+	if e.has_meta("sleep"):
+		return   # Koloss in Grauhang: abgeschaltet, bis die Störsender aus sind
 	var p := _tq(e)
 	var d := maxf(1.0, hyp(e.x - p.x, e.y - p.y))
 	if e.alert > 0:
@@ -4027,6 +4056,9 @@ func end(ok: bool, why := "") -> void:
 	S.mat.e += de
 	var txt := ""
 	var mi := int(S.map)
+	# Aufgabe: Fortschritt merken (vor dem Sichern des Teils; danach wird er gelöscht)
+	if not pvp and not won:
+		Data.auf_keep(map_i, Data.STUFEN.find(Data.mach_stufe()), ok, auf.save_pr())
 	if won:
 		# Sieg: neuer Durchgang mit höherem Rang
 		var log_e := {"at": int(Time.get_unix_time_from_system()), "map": M.n, "ok": true, "why": "Sieg – Sender gezündet", "exit": exit_l if exit_l != "" else null,
@@ -4060,6 +4092,8 @@ func end(ok: bool, why := "") -> void:
 				pa.append(0)
 			pa[mi] = 1
 			S.parts = pa
+			if typeof(S.get("auf")) == TYPE_DICTIONARY:
+				S.auf.erase(str(mi))
 			var left := Data.PARTS.size() - Data.parts_found()
 			txt = "◆ Senderteil „%s“ gesichert! %s ist geschafft.\n" % [Data.PARTS[mi].n, M.n] + txt
 			if left > 0:
@@ -4077,6 +4111,13 @@ func end(ok: bool, why := "") -> void:
 	if ok and carry and Data.parts_found() < Data.STORY.size():
 		var c: Dictionary = Data.STORY[Data.parts_found()]
 		txt += "\nNeu in der Story: Kapitel %d – „%s“" % [Data.parts_found() + 1, c.t]
+	# Aufgabe: sagen, was vom Fortschritt bleibt
+	if not pvp and not Data.part_done(map_i) and map_i == Data.cur_map():
+		var st := Data.STUFEN.find(Data.mach_stufe())
+		var kept := st == 0 or (st == 1 and ok)
+		txt += "\nAufgabe %s: %s" % [Data.MAPS[map_i].n, Data.auf_txt(map_i) if kept else Data.auf_stand(map_i, auf.save_pr()) + " – " + ("bei Albtraum beginnt jeder Raid von vorn" if st >= 2 else "auf Schwer bleibt der Fortschritt nur, wenn du entkommst")]
+		if kept and gate_open():
+			txt += " · Senderteil bleibt frei"
 	if co:
 		txt += co.note
 	if dl:
@@ -7342,7 +7383,7 @@ func gate_need() -> int:
 	return 0 if pvp else Data.part_need(map_i)
 
 func gate_open() -> bool:
-	return gate_pts >= gate_need()
+	return pvp or auf == null or auf.done()
 
 ## eine Maschine wurde von einem Spieler zerstört (läuft bei allen im Koop gleich, über „die“)
 func gate_count(e: Ent) -> void:

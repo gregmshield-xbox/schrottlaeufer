@@ -55,7 +55,7 @@ func run() -> void:
 		say("LOBBY %s" % [Net.peers.values().map(func(q): return "%s of=%s md=%d" % [q.name, q.get("of", "-"), q.get("md", -1)])])
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): get_tree().quit(); return
 	r = main.raid
-	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
+	if r.auf: r.auf.skip()   # Senderteil sofort freigeben (seit 1.00073/1.00077 erst nach der Aufgabe)
 	await wait(2.0)
 	await until(func(): return r.co.mates.all(func(q): return q.node != null), 10, "Figuren da")
 	_check("Start")

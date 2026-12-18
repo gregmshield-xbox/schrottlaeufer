@@ -19,7 +19,7 @@ func _ready() -> void:
 	main.start_raid()
 	for i in 3: await get_tree().process_frame
 	var r = main.raid
-	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
+	if r.auf: r.auf.skip()   # Senderteil sofort freigeben (seit 1.00073/1.00077 erst nach der Aufgabe)
 	r.carry = true
 	r.pm.visible = false
 	r.start_emp()

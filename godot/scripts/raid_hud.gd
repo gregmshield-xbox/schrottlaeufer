@@ -193,7 +193,7 @@ func _process(_dt: float) -> void:
 		if raid.gate_open():
 			_setp("tor", "[b][color=#5ad8ff]◆ Senderteil freigegeben · hol es dir![/color][/b]")
 		else:
-			_setp("tor", "[b][color=#f2a33a]◆ Senderteil gesperrt · Maschinen %d/%d[/color][/b]" % [raid.gate_pts, raid.gate_need()])
+			_setp("tor", "[b][color=#f2a33a]◆ Aufgabe: %s[/color][/b]" % raid.auf.hud_txt())
 	if not raid.pvp: _setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
 	kit.position = Vector2(12, vs.y - kit.size.y - 12)
 	kit.queue_redraw()
@@ -237,11 +237,14 @@ func _process(_dt: float) -> void:
 		prompt.visible = true
 		p_txt.text = "Senderteil aufnehmen …"
 		p_bar.size.x = 340 * minf(1.0, raid.part_prog / 1.5)
+	elif raid.auf and raid.auf.prompt != "":
+		prompt.visible = true
+		p_txt.text = raid.auf.prompt
+		p_bar.size.x = 340 * raid.auf.prompt_f
 	elif not raid.pvp and not raid.part_gone and raid.part_n != null and not raid.gate_open() and raid.hyp(raid.part_p.x - p.x, raid.part_p.y - p.y) < 90:
 		prompt.visible = true
-		var rest: int = raid.gate_need() - raid.gate_pts
-		p_txt.text = "Senderteil gesperrt · noch %d %s zerstören" % [rest, "Maschine" if rest == 1 else "Maschinen"]
-		p_bar.size.x = 340 * clampf(float(raid.gate_pts) / raid.gate_need(), 0.0, 1.0)
+		p_txt.text = "Senderteil gesperrt · erst die Aufgabe: " + raid.auf.hud_txt()
+		p_bar.size.x = 0
 	elif raid.win_near >= 0 and raid.vault_t <= 0.0:
 		prompt.visible = true
 		var wn: Dictionary = raid.wins[raid.win_near]
@@ -315,13 +318,35 @@ func _draw() -> void:
 			var dm: float = R.hyp(R.part_p.x - p.x, R.part_p.y - p.y) / 27.6
 			if lk:
 				_txt(dp + Vector2(0, 26), "SENDERTEIL GESPERRT · %d m" % int(dm), 14, pc)
-				_txt(dp + Vector2(0, 44), "Maschinen %d/%d" % [R.gate_pts, R.gate_need()], 13, pc)
+				_txt(dp + Vector2(0, 44), Data.auf_stand(R.map_i, R.auf.save_pr()), 13, pc)
 			else:
 				_txt(dp + Vector2(0, 26), "SENDERTEIL · %d m" % int(dm), 14, pc)
 		if R.part_prog > 0.0:
 			var s2: Dictionary = R.proj(R.part_p.x, 40, R.part_p.y)
 			if s2.ok:
 				_ring(s2.p, 30, minf(1.0, R.part_prog / 1.5), Color("#5ad8ff"), 5)
+	# Aufgabe: Stationen markieren (Raute, Name, Entfernung)
+	if R.auf:
+		# Namen nur am nächsten Ziel und in der Nähe, sonst nur die Raute (weniger Gedränge)
+		var near_d := 1e9
+		for mk in R.auf.marks():
+			near_d = minf(near_d, R.hyp(mk[0] - p.x, mk[1] - p.y))
+		for mk in R.auf.marks():
+			var sm: Dictionary = R.proj(mk[0], 110, mk[1])
+			if not sm.ok:
+				continue
+			var mp := Vector2(sm.p)
+			var mc: Color = mk[3]
+			var dia2 := PackedVector2Array([mp + Vector2(0, -9), mp + Vector2(7, 0), mp + Vector2(0, 9), mp + Vector2(-7, 0)])
+			draw_colored_polygon(dia2, Color(mc, 0.85 * mc.a))
+			draw_polyline(dia2 + PackedVector2Array([dia2[0]]), Color(1, 1, 1, 0.6 * mc.a), 1.2)
+			var dd: float = R.hyp(mk[0] - p.x, mk[1] - p.y)
+			if dd <= near_d + 1.0 or dd < 700.0:
+				_txt(mp + Vector2(0, 22), "%s · %d m" % [mk[2], int(dd / 27.6)], 12, mc)
+		if R.auf.prog > 0.0 and R.auf.prog_s != null and R.auf.prog_s.has("x"):
+			var s3: Dictionary = R.proj(R.auf.prog_s.x, 40, R.auf.prog_s.y)
+			if s3.ok:
+				_ring(s3.p, 24, R.auf.prompt_f, Color("#f2c94c"), 4)
 	# großes Banner nach dem Fund
 	if R.part_banner > 0.0:
 		var al := minf(1.0, R.part_banner / 0.6) * minf(1.0, (5.0 - R.part_banner) / 0.25)
@@ -682,6 +707,11 @@ func _draw_mini() -> void:
 		var mc := Color("#5ad8ff") if R.gate_open() else Color("#f2a33a")
 		c.draw_circle(q, rs * 1.5, Color(mc, 0.18))
 		c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -rs), q + Vector2(rs * 0.75, 0), q + Vector2(0, rs), q + Vector2(-rs * 0.75, 0)]), mc)
+	if R.auf:
+		for mk in R.auf.marks():
+			var mq := mini_pt(mk[0], mk[1], true)
+			var ms := 9.0 * k
+			c.draw_colored_polygon(PackedVector2Array([mq + Vector2(0, -ms), mq + Vector2(ms * 0.75, 0), mq + Vector2(0, ms), mq + Vector2(-ms * 0.75, 0)]), mk[3])
 	var p = R.p
 	var rot := mini_rot()
 	for h in R.hu:

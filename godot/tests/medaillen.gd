@@ -29,7 +29,7 @@ func _ready() -> void:
 			main.start_raid()
 			for i in 5: await get_tree().process_frame
 			var r = main.raid
-			r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
+			if r.auf: r.auf.skip()   # Senderteil sofort freigeben (seit 1.00073/1.00077 erst nach der Aufgabe)
 			r.ended.connect(func(ok, ti, tx): res_txt = tx)
 			print("MED Spielerfarben Jacke=", r.prun.body.get_shader_parameter("jacket").to_html(false))
 			r.p.x = r.part_p.x + 20; r.p.y = r.part_p.y

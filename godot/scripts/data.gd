@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00076"
+const VERSION := "1.00077"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -202,13 +202,85 @@ func chapter_lock(i: int) -> String:
 
 ## Senderteile: in jedem Gebiet liegt eines in der Kartenmitte. Erst wenn es nach Tiefstadt
 ## gebracht wurde, ist das Gebiet geschafft und das nächste wird zum Einsatzgebiet.
-## Senderteil erst nach so vielen zerstörten Maschinen freigegeben (je Gebiet, im Koop zählt die Gruppe zusammen)
-const PART_KILLS := [3, 5, 7, 9, 11, 13]
+## Aufgabe je Gebiet: erst danach ist das Senderteil frei (im Koop zählt die Gruppe zusammen).
+## Gebiet 1: 5 Maschinen zerstören; die anderen Gebiete haben eigene Aufgaben (scripts/raid_auf.gd).
+const PART_KILLS := [5]
+const AUF_N := ["5 Maschinen zerstören", "Weichenschlüssel, Stellwerk", "Heizsäulen starten", "Bunker sprengen, Codes holen", "Generator betanken", "Störsender, dann Koloss"]
+const AUF_D := ["5 Maschinen zerstören (Drohnen und Geschütze zählen 1, Ernter-Läufer und Koloss 2).",
+	"In 3 Güterwagen je einen Weichenschlüssel holen, dann im Stellwerk den Zug umleiten. Er durchbricht die Sperre am Senderteil.",
+	"In jeder Ecke steht eine eingefrorene Heizsäule, ihr Wärmekern liegt ein Stück daneben. Bring 3 Kerne zu ihren Säulen, dann schmilzt das Eis am Senderteil.",
+	"2 Bunkertüren sprengen (Sprengladung anbringen oder Rakete) und die beiden Codehälften holen. Dann öffnet sich das Gitter am Senderteil.",
+	"2 Kanister finden und in den Generator in der Mitte füllen, dann anwerfen. Der Schutzschild am Senderteil fällt.",
+	"3 Störsender zerstören, jeder von einem Geschützturm bewacht. Dann erwacht der Koloss am Sockel und muss fallen."]
 ## große Ernter zählen doppelt (Ernter-Läufer, Koloss)
 const KILL_PTS := {"w": 2, "b": 2}
 
 static func part_need(mi: int) -> int:
 	return PART_KILLS[clampi(mi, 0, PART_KILLS.size() - 1)]
+
+## Gespeicherter Fortschritt der Aufgabe eines Gebiets ({"k": zerstörte Maschinen}), leer = nichts
+func auf_saved(mi: int) -> Dictionary:
+	var a = S.get("auf", {})
+	if typeof(a) != TYPE_DICTIONARY:
+		return {}
+	var v = a.get(str(mi), {})
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+## Womit ein Raid beginnt: Normal und Schwer mit dem gespeicherten Fortschritt, Albtraum immer bei null
+func auf_start(mi: int, st: int) -> Dictionary:
+	return {} if st >= 2 else auf_saved(mi).duplicate()
+
+## Fortschritt nach dem Raid merken: Normal immer, Schwer nur nach Entkommen, Albtraum nie.
+## Ist das Senderteil des Gebiets schon gesichert, wird er gelöscht.
+func auf_keep(mi: int, st: int, ok: bool, prog: Dictionary) -> void:
+	if typeof(S.get("auf")) != TYPE_DICTIONARY:
+		S.auf = {}
+	if part_done(mi):
+		S.auf.erase(str(mi))
+		return
+	if st >= 2 or (st == 1 and not ok):
+		return
+	var old := auf_saved(mi)
+	var nw := old.duplicate()
+	for k in prog:
+		# Zähler: größerer Wert, Bitmasken und erledigt: zusammenlegen
+		nw[k] = maxi(int(old.get(k, 0)), int(prog[k])) if k == "k" else (int(old.get(k, 0)) | int(prog[k]))
+	S.auf[str(mi)] = nw
+
+static func _bits(v: int) -> int:
+	var n := 0
+	while v > 0:
+		n += v & 1
+		v >>= 1
+	return n
+
+## Text der Aufgabe für Menüs, z. B. „5 Maschinen zerstören · 2/5“
+func auf_txt(mi: int) -> String:
+	return AUF_N[clampi(mi, 0, 5)] + " · " + auf_stand(mi, auf_saved(mi))
+
+## Stand einer Aufgabe in Kurzform
+static func auf_stand(mi: int, pr: Dictionary) -> String:
+	var v := func(k): return int(pr.get(k, 0))
+	match mi:
+		0: return "%d/%d" % [mini(v.call("k"), part_need(0)), part_need(0)]
+		1: return "erledigt" if v.call("st") == 1 else "%d/3 Schlüssel" % _bits(v.call("ky"))
+		2: return "%d/3 Säulen" % mini(3, _bits(v.call("hs")))
+		3: return "erledigt" if _bits(v.call("cd")) >= 2 else "%d/2 Codes" % _bits(v.call("cd"))
+		4: return "erledigt" if v.call("g") == 1 else "%d/2 Kanister" % _bits(v.call("fu"))
+		5: return "erledigt" if v.call("ko") == 1 else ("Koloss besiegen" if v.call("ss") == 7 else "%d/3 Störsender" % _bits(v.call("ss")))
+	return ""
+
+## Zeile im HUD während des Raids
+static func auf_line(mi: int, pr: Dictionary, carry: String) -> String:
+	var v := func(k): return int(pr.get(k, 0))
+	match mi:
+		0: return "5 Maschinen zerstören · %d/5" % mini(v.call("k"), 5)
+		1: return ("Stellwerk umstellen" if _bits(v.call("ky")) >= 3 else "Weichenschlüssel in den Waggons · %d/3" % _bits(v.call("ky")))
+		2: return ("Wärmekern zur Heizsäule bringen" if carry == "kern" else "Heizsäulen in den Ecken starten") + " · %d/3" % mini(3, _bits(v.call("hs")))
+		3: return "Bunker sprengen %d/2 · Codehälften %d/2" % [_bits(v.call("bd")), _bits(v.call("cd"))]
+		4: return ("Kanister zum Generator bringen" if carry == "tank" else ("Generator anwerfen" if _bits(v.call("fu")) >= 2 else "Kanister finden")) + " · %d/2" % _bits(v.call("fu"))
+		5: return "Koloss am Sockel besiegen" if v.call("ss") == 7 else "Störsender zerstören · %d/3" % _bits(v.call("ss"))
+	return ""
 
 const PARTS := [
 	{"n": "Energiekammer", "d": "Erzeugt die Leistung für den Impuls"},
@@ -423,7 +495,7 @@ func pay(c: Dictionary) -> void:
 func default_state() -> Dictionary:
 	return {"mat": {"s": 0, "e": 0, "k": 0}, "cr": 0, "lv": {"waffe": 0, "panzer": 0, "tempo": 0, "drohne": 0},
 		"ausr": 0, "key": 0, "raids": 0, "ok": 0, "own": ["rf"], "load": ["rf", null], "sv": SAVE_VER, "snd": true,
-		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "ps": "normal", "pinv": false, "voice": true, "mus": true, "q": "", "stufe": 0}
+		"map": 0, "parts": [0, 0, 0, 0, 0, 0], "rank": 0, "story_v": 3, "seen": [], "log": [], "medals": [], "outfit": "std", "rb": "normal", "af": true, "ts": "normal", "aa": "", "ps": "normal", "pinv": false, "voice": true, "mus": true, "q": "", "stufe": 0, "auf": {}}
 
 func load_state() -> void:
 	var d := default_state()

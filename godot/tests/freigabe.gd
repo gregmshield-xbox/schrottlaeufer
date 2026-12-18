@@ -86,7 +86,7 @@ func run() -> void:
 	r.rein = 1e9
 	await wait(1.0)
 	var need: int = r.gate_need()
-	check(need == [3, 5, 7, 9, 11, 13][r.map_i], "Gebiet %d verlangt %d Maschinen" % [r.map_i, need])
+	check(need == 5, "Gebiet %d verlangt %d Maschinen" % [r.map_i, need])
 	check(r.gate_pts == 0 and not r.gate_open(), "Zähler beginnt bei 0, Teil gesperrt")
 	var actor := role == "" or (role == "gast" and nr == 1)
 	if actor:
@@ -137,8 +137,8 @@ func run() -> void:
 			var L = r.lifts[0]
 			var res_ok := [false]
 			r.ended.connect(func(o, _ti, _tx): res_ok[0] = o)
-			var t2 := Time.get_ticks_msec()
-			while not r.over and Time.get_ticks_msec() - t2 < 120000:
+			var t2: float = r.t
+			while not r.over and r.t - t2 < 120.0:
 				if r.beam_t <= 0:
 					r.p.x = L.x; r.p.y = L.y; r.pa = -1e9; r.el = 0.0
 				await get_tree().process_frame

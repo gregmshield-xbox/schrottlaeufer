@@ -14,7 +14,7 @@ const TYPES := ["d", "w", "t", "b", "h"]
 const STS := ["patrol", "sus", "search", "hunt"]
 const WVS := ["laser", "rakete", "flamme"]
 ## Nachrichten, die nur vom Gastgeber kommen dürfen
-const HOST_ONLY := ["go", "die", "hd", "sp", "lc", "lf", "rk", "st", "rev", "say", "cr", "pt", "pd", "fin", "pfin"]
+const HOST_ONLY := ["go", "die", "hd", "sp", "lc", "lf", "rk", "st", "rev", "say", "cr", "pt", "pd", "fin", "pfin", "au"]
 
 var R                      ## raid.gd
 var all_p := {}            ## {id: Player}, auch der eigene
@@ -448,7 +448,7 @@ func recv(id: int, k: String, a: Array) -> void:
 ## Aufbau der Nachrichten: Zahl der Werte und Typen ("i" Zahl, "v" Vektor, "s" Text, "a" Liste, "b" ja/nein, "f" Kugeln)
 const SHAPE := {"rdy": "i", "go": "", "b": "f", "hit": "a", "ns": "i", "die": "iviii", "hd": "iiiii", "sp": "iiiis", "lc": "ivi",
 	"lf": "ivv", "rk": "ivvii", "st": "i", "rev": "ii", "say": "is", "cr": "ii", "gen": "", "lu": "i", "pq": "", "pt": "i", "pd": "ii",
-	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv", "ph": "iii", "pk": "ii", "pfin": "iai"}
+	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv", "ph": "iii", "pk": "ii", "pfin": "iai", "auq": "ii", "au": "iii"}
 
 func _valid(k: String, a: Array) -> bool:
 	if not SHAPE.has(k) or a.size() != SHAPE[k].length():
@@ -564,6 +564,14 @@ func _recv(id: int, k: String, a: Array) -> void:
 		"lu":
 			if Net.is_host:
 				R.lure(R.lifts[clampi(int(a[0]), 0, R.lifts.size() - 1)])
+		"auq":
+			# Aufgabe: Gast hat etwas erledigt; der Gastgeber prüft und meldet es allen
+			if Net.is_host and R.auf and R.auf.valid(int(a[0]), int(a[1]), id):
+				R.auf.apply(int(a[0]), int(a[1]), id)
+				ev("au", [int(a[0]), int(a[1]), id])
+		"au":
+			if R.auf:
+				R.auf.apply(int(a[0]), int(a[1]), int(a[2]))
 		"pq":
 			if Net.is_host and not R.part_gone and q.act() and R.gate_open():
 				part_by(id)
