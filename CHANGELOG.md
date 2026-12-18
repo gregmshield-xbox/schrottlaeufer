@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## 1.00081 – Schritte und Sprung etwas leiser
+- Schritte (eigene und die der Mitspieler) etwa 30 % leiser, der Sprung etwa 20 % leiser
+- Im Koop passen 1.00077 bis 1.00081 zusammen
+
 ## 1.00080 – Neue Geräusche für Laufen und Springen
 - Schritte nach Gregs Aufnahme: Beim Gehen, Rennen und Schleichen hört man jetzt echte Schritte (8 verschiedene, nie zweimal derselbe hintereinander). Rennen ist schneller und lauter, Schleichen langsam und leise, im Stillstand und in der Luft ist Ruhe
 - Sprung nach Gregs Aufnahme: neuer Klang beim Absprung und beim Sprung durchs Fenster (statt des alten Waffenwechsel-Klangs). Die Landung ist als kräftiger Schritt zu hören

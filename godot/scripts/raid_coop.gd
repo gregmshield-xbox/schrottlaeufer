@@ -715,7 +715,7 @@ func _mate_steps(q, dt: float) -> void:
 	var pos := Vector3(q.x, R.gh(q.x, q.y) + q.el + 4.0, q.y)
 	var up: bool = q.tjz > 2.0
 	if up and not q.air:
-		Sfx.play_at(R, "jump", pos, 0.8)
+		Sfx.play_at(R, "jump", pos, 0.65)
 	elif q.air and not up:
 		Sfx.step_at(R, pos, 0.7)
 		q.st_t = R.STEP_T

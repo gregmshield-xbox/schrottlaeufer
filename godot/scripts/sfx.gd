@@ -7,6 +7,8 @@ const NAMES := ["gun_rf", "gun_ar", "gun_rl", "gun_sg", "gun_sn", "mech_pump", "
 
 ## Anzahl der Schritt-Klänge step_0 … (aus Gregs laufen.mp3, tests/make_schritte.py)
 const STEPS := 8
+## Gesamtlautstärke der Schritte (Greg 18.12.: „etwas leiser“, seit 1.00081)
+const STEP_VOL := 0.7
 
 ## Lautstärke der PvP-Musik (leiser als Schüsse)
 const PVP_MUS_DB := -9.0
@@ -143,12 +145,12 @@ func _step_name() -> String:
 ## eigener Schritt (seit 1.00080)
 func step(vol := 0.45, pitch := 1.0) -> void:
 	n_step += 1
-	play(_step_name(), vol, pitch * _rng.randf_range(0.94, 1.06))
+	play(_step_name(), vol * STEP_VOL, pitch * _rng.randf_range(0.94, 1.06))
 
 ## Schritt eines Mitspielers an seiner Stelle
 func step_at(parent: Node3D, pos: Vector3, vol := 0.55) -> void:
 	n_step_at += 1
-	play_at(parent, _step_name(), pos, vol)
+	play_at(parent, _step_name(), pos, vol * STEP_VOL)
 
 ## Geräusch an einer Stelle der Welt (Raid). parent = 3D-Szene.
 func play_at(parent: Node3D, n: String, pos: Vector3, vol := 1.0) -> void:

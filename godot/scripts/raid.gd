@@ -3132,7 +3132,7 @@ func _player_step(dt: float) -> void:
 		p.crouch = false
 		sta -= 8
 		sta_d = 0.6
-		Sfx.play("jump", 0.75)
+		Sfx.play("jump", 0.6)
 		vaulting = true
 	elif want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6 and (not falling or coyote_t > 0.0):
 		jv = JUMP_V
@@ -3144,7 +3144,7 @@ func _player_step(dt: float) -> void:
 		p.crouch = false
 		sta -= 6
 		sta_d = 0.6
-		Sfx.play("jump", 0.75)
+		Sfx.play("jump", 0.6)
 	if not vaulting and (jz > 0.0 or jv > 0.0):
 		# oben kurz schweben, beim Fallen etwas schneller: fühlt sich weicher und satter an
 		var g := JUMP_G_UP if jv > 0.0 else JUMP_G_DOWN

@@ -33,7 +33,7 @@ const MAX_PL := 4
 ## 1.00077: Aufgaben je Gebiet (neue Meldungen „auq“, „au“, Stationen und Türme auf der Karte) – passt nicht zu älteren
 ## 1.00078: Raider sprechen mit Aufnahmen statt Windows-Stimme, Meldungen gleich wie 1.00077
 ## 1.00079: nur Aussehen (Aufgaben-Objekte im Foto-Look, Grauhang heller), Karte und Meldungen gleich wie 1.00078
-const COMPAT := ["1.00077", "1.00078", "1.00079"]
+const COMPAT := ["1.00077", "1.00078", "1.00079", "1.00080"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
