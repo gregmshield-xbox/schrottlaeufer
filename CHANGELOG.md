@@ -1,5 +1,18 @@
 # Versionsverlauf
 
+## 1.00079 – Grauhang heller, Aufgaben-Objekte mit Details
+- Sendeanlage Grauhang ist deutlich heller: wärmeres Abendlicht statt Rot, mehr Licht vom Himmel, heller Nebel. Die Dämmerung mit Sternen bleibt
+- Die Objekte der Gebietsaufgaben sehen jetzt aus wie der Rest der Welt (echte Beton-, Stahl-, Ziegel-, Holz- und Stofftexturen) und haben viel mehr Einzelteile:
+  - Glutsand-Bunker: abgeschrägte Betondecke, Sandwälle, Schießscharten, Stahltür mit Handrad, Nieten und Warnstreifen, Sandsäcke, Lüfter, Antenne, Risse und Schutt
+  - Heizsäulen (Frostheim): Betonsockel mit Bolzen, Flansche, Kupferrohre in den Boden, Leiter, Schaltkasten mit Anzeige, Gitterkorb oben. Eingefroren mit Eiszapfen und Schneehaube, angeheizt glühen Kopf und Ringe
+  - Wärmekerne: Stahlgestell mit Streben, Ringen und Tragegriff
+  - Stellwerk (Bahnhof): Ziegelsockel, Holzaufbau mit Fenstern, Satteldach, Schornstein, Schild und Hebelbank
+  - Weichenschlüssel- und Code-Kisten: Militärkisten mit Griffen und Verschlüssen, obenauf ein großer Schlüssel oder eine Mappe
+  - Kanister (Grünschlund): Blechkanister mit X-Prägung, Dreifachgriff und Ausguss
+  - Störsender (Grauhang): Gerätekasten mit Lüftern und Kabeln, Gittermast mit Richtschüsseln. Zerstört bleibt ein verbogener Stumpf mit Funken
+  - Gitter um das Senderteil: rostiger Stahl, Pfosten, Stacheldraht und Warnschilder
+- Spielablauf unverändert, im Koop passen 1.00078 und 1.00079 zusammen
+
 ## 1.00078 – Echte Stimmen für die Raider
 - Die anderen Menschen im Raid sprechen jetzt mit echten Aufnahmen statt mit der Windows-Sprachausgabe: alle 24 Sätze je einmal von einer Frau und einem Mann, mit passender Stimmung (rufen, keuchen, flüstern, spotten)
 - Die Stimmen kommen aus der Richtung des Raiders und werden mit Abstand leiser. Im Koop hören alle dieselbe Aufnahme

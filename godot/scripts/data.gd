@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00078"
+const VERSION := "1.00079"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -128,7 +128,7 @@ const MAPS := [
 	 "fac": [0x9aa48a, 0x8a9a7a, 0xa8a890], "grass": [0x3f7a2a, 0x4f8a34, 0x5a9a3a, 0x2f6a24], "vis": 0.6},
 	{"n": "Sendeanlage Grauhang", "d": "Funkmast in der Dämmerung. Sehr gefährlich.", "diff": 5, "W": 3800.0, "biome": "temperate",
 	 "b": {"n": 30, "w": [240, 420], "h": [220, 400], "hgt": [190, 330], "gap": 110, "enter": 0.65}, "mast": true, "cars": 10, "veg": 0.6, "trees": 40, "rocks": 60, "barrels": 30, "crates": 36, "rare": 11, "dr": 30, "wk": 8, "tu": 4, "boss": true, "rein": 32.0, "loot": 2.0,
-	 "sun": {"el": 0.035, "col": 0xff7a5a, "i": 1.5}, "hemi": [0x8080c0, 0x2a2238, 0.95], "fog": [0x5a4a6a, 0.0008], "bg": 0x3a3050, "exp": 0.92, "sky": [4.0, 3.0],
+	 "sun": {"el": 0.035, "col": 0xffb088, "i": 2.3}, "hemi": [0xb4b8dc, 0x5a5268, 1.25], "fog": [0x8a7c96, 0.0007], "bg": 0x6a6290, "exp": 1.2, "sky": [4.0, 3.0],
 	 "fac": [0x9a96a0, 0x8a8592, 0xa8a2ac], "grass": [0x4e5a3a, 0x5a6644, 0x3e4a30, 0x66704a], "vis": 0.7},
 ]
 
