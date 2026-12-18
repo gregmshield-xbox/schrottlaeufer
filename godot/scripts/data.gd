@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00077"
+const VERSION := "1.00078"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -142,6 +142,33 @@ const LINES := {
 	"xSearch": ["Wo steckst du?", "Ich weiß, dass du hier bist.", "Komm raus!", "Versteck dich nur."],
 	"xHit": ["Argh! Das wirst du bereuen!", "Verdammt!", "Du kleiner Mistkerl!"],
 	"fHurt": ["Ich bin getroffen!", "Die erwischen mich!", "Hilf mir!"],
+}
+## Sprachaufnahmen der Raider (assets/audio/stimmen/NN_w.wav und NN_m.wav, seit 1.00078)
+const VOICE := {
+	"Don't shoot!": "01",
+	"Hier, nimm den Verband!": "02",
+	"Nimm das, ich hab genug Schrott!": "03",
+	"Ernter gesichtet!": "04",
+	"Ich geb dir Deckung!": "05",
+	"Achtung, Drohne!": "06",
+	"Feuer frei!": "07",
+	"Pass auf, da kommt noch eine!": "08",
+	"Ich bin getroffen!": "09",
+	"Die erwischen mich!": "10",
+	"Hilf mir!": "11",
+	"Lauf weiter. Ohne mich.": "12",
+	"Stirb!": "13",
+	"Da bist du ja!": "14",
+	"Gib endlich auf!": "15",
+	"Lauf ruhig, ich krieg dich!": "16",
+	"Stirb endlich!": "17",
+	"Wo steckst du?": "18",
+	"Ich weiß, dass du hier bist.": "19",
+	"Komm raus!": "20",
+	"Versteck dich nur.": "21",
+	"Argh! Das wirst du bereuen!": "22",
+	"Verdammt!": "23",
+	"Du kleiner Mistkerl!": "24",
 }
 const OUTFIT := [[0x6f8a5a, 0x3f3d36, 0x8a8f7a], [0x8a4a3a, 0x4a4038, 0xd8d0bc], [0x4a5a7a, 0x2f3440, 0xc8c0ae], [0x9a8a5a, 0x4a4a3f, 0x5a6a4a], [0x5a5a5a, 0x2c2a28, 0xa8352a], [0x2f6e6a, 0x3a3631, 0xe2dccd]]
 

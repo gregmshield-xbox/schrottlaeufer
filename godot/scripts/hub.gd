@@ -1807,7 +1807,7 @@ func _opt_tab() -> void:
 	var items := [
 		["sndBtn", "Ton: " + ("An" if S.snd else "Aus"), ""],
 		["musBtn", "Menümusik: " + ("Aus" if S.mus == false else "An"), ""],
-		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An"), "" if Sfx.tts_ok() else "Auf diesem Gerät nicht unterstützt."],
+		["voxBtn", "Sprachausgabe: " + ("Aus" if S.voice == false else "An"), "" if Sfx.voice_ok() else "Auf diesem Gerät nicht unterstützt."],
 		["aaBtn", "Zielhilfe: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[Data.aim_assist()], ""],
 		["rbBtn", "Vibration: " + {"aus": "Aus", "normal": "Normal", "stark": "Stark"}[S.get("rb", "normal")], "Schüsse, Treffer, Explosionen, Sprint und Flucht."],
 		["rbTest", "Vibration testen", ""],

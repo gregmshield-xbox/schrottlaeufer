@@ -30,6 +30,11 @@ func _ready() -> void:
 		var s = load("res://assets/audio/%s.wav" % n)
 		if s:
 			streams[n] = s
+	for nr in Data.VOICE.values():
+		for g in ["w", "m"]:
+			var vs = load("res://assets/audio/stimmen/%s_%s.wav" % [nr, g])
+			if vs:
+				streams["v%s_%s" % [nr, g]] = vs
 	for ln in ["hum", "flame", "mg_loop", "ar_loop"]:
 		var h: AudioStreamWAV = streams.get(ln)
 		if h:
@@ -213,6 +218,14 @@ func _load_voices() -> void:
 
 func tts_ok() -> bool:
 	return voices.size() > 0
+
+## Aufnahme für einen Raider-Satz (leer = keine, dann Windows-Sprachausgabe)
+func voice_key(text: String, fem: bool) -> String:
+	var k := "v%s_%s" % [Data.VOICE.get(text, "00"), "w" if fem else "m"]
+	return k if streams.has(k) else ""
+
+func voice_ok() -> bool:
+	return streams.has("v01_w") or tts_ok()
 
 const FEM_RX := "(katja|hedda|amala|seraphina|louisa|elke|anna|petra|helena|marlene|vicki|sabine|hannah|aria|jenny|michelle|ava|emma|sonia|libby|female|zira|samantha|frau|weiblich)"
 const MAL_RX := "(conrad|killian|florian|stefan|hans|markus|yannick|jonas|ralf|bernd|guy|davis|tony|ryan|eric|christopher|andrew|brian|male|david|mark|daniel|alex|mann|männlich)"

@@ -28,7 +28,8 @@ const SECTIONS := [
 	["GEBÄUDE", ["Kenney", "Starter Kit City Builder · MIT-Lizenz · kenney.nl"]],
 	["PVP-MUSIK UND KILL-KLÄNGE", ["Voicy · voicy.network (ausgewählt von Nebelwand)", "„Head shot“, „Double kill“, „Multi kill“ · Musik: Unreal-Tournament-Thema (Epic Games)", "nur für private Runden unter Freunden"]],
 	["SCHRIFTEN", ["Inter – The Inter Project Authors", "Barlow Condensed – The Barlow Project Authors", "Big Shoulders Stencil – The Big Shoulders Project Authors", "Chakra Petch – The Chakra Petch Project Authors", "SIL Open Font License 1.1"]],
-	["SPRACHAUSGABE", ["Systemstimmen von Windows (Microsoft)", "über die Sprachausgabe der Godot Engine"]],
+	["STIMMEN DER RAIDER", ["Erstellt mit ElevenLabs · elevenlabs.io", "Stimmen „Lola“ und „Roderich“ aus der ElevenLabs-Stimmbibliothek · Regie: Nebelwand"]],
+	["SPRACHAUSGABE", ["Systemstimmen von Windows (Microsoft)", "über die Sprachausgabe der Godot Engine (wenn keine Aufnahme da ist)"]],
 	["VIDEO- UND TONFORMATE", ["Ogg Theora und Vorbis – Xiph.Org Foundation", "in der Godot Engine enthalten"]],
 	["WERKZEUGE FÜR TRAILER UND BRIEFING", ["Python · Cairo · OpenCV · NumPy · SciPy · FFmpeg"]],
 ]

@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00078 – Echte Stimmen für die Raider
+- Die anderen Menschen im Raid sprechen jetzt mit echten Aufnahmen statt mit der Windows-Sprachausgabe: alle 24 Sätze je einmal von einer Frau und einem Mann, mit passender Stimmung (rufen, keuchen, flüstern, spotten)
+- Die Stimmen kommen aus der Richtung des Raiders und werden mit Abstand leiser. Im Koop hören alle dieselbe Aufnahme
+- Sätze ohne Aufnahme spricht weiter die Windows-Stimme
+- Credits: ElevenLabs
+
 ## 1.00077 – Aufgaben je Gebiet
 - Das Senderteil wird erst frei, wenn die Aufgabe des Gebiets erfüllt ist:
   - Vorstadt Ostfeld: 5 Maschinen zerstören (große Ernter zählen 2)

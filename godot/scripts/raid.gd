@@ -2124,6 +2124,10 @@ func say(h: Ent, txt: String, force := false) -> void:
 	say_t = nw + 2600
 	h.say_t = nw + 7000
 	var fem := Data.FEM.has(h.n)
+	var vk := Sfx.voice_key(txt, fem)
+	if vk != "":
+		Sfx.play_at(self, vk, Vector3(h.x, 40 + gh(h.x, h.y), h.y), maxf(0.45, 1 - d / 650))
+		return
 	var shout := txt.ends_with("!")
 	var fr := h.disp == "freund"
 	var pitch := clampf((1.12 if fem else 0.88) + h.vp + (0.12 if shout else 0.0) - (0.0 if fr else 0.06) + rnd(-0.05, 0.05), 0.1, 2.0)

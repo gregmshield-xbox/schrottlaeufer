@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00077** · ein Spiel von **Nebelwand**
+Version **1.00078** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -49,7 +49,7 @@ Alles aus der Web-Fassung 0.90006:
 - Credits pro Raid (ab 1.00061): nach der Extraktion 1 je Schrott, 1 je Elektronik, 3 je Glutkern und 1 je besiegtem Gegner (Ernter und feindliche Läufer, die man selbst erledigt hat); `Data.value(p, kills)` mit `CR_S/CR_E/CR_K/CR_KILL`. Jeder Mitspieler bekommt seine Credits selbst; die Rufdauer am Ausgang hängt weiter nur am Beutegewicht
 - Sechs Gebiete mit eigener Tageszeit, Nebel und Himmel
 - Ernter (Drohnen und Wächter) mit Sichtkegel, Schleichen, Büsche, Lärm, Verstärkung
-- Andere Läufer, freundlich oder feindlich, mit Sprachausgabe
+- Andere Läufer, freundlich oder feindlich, mit Sprachaufnahmen (seit 1.00078: `assets/audio/stimmen/NN_w.wav` / `NN_m.wav`, Satz → Nummer in `Data.VOICE`, abgespielt über `Sfx.voice_key` in `raid.say`; ohne Aufnahme Windows-Sprachausgabe). Neuer Satz = neue Zeile in `Data.VOICE` + zwei Aufnahmen. Test: `tests/stimmen.tscn`, `tests/stimmen_raid.tscn` (auch ROLE/NR/N)
 - Vier Waffen, Zielen über die Schulter, Zielhilfe, Zielfernrohr
 - Ausgänge A, B (Zeitsperre), C (Strom vom Generator) und Notluke
 - Treffer-Richtung, Schützen-Markierung, Treffermarker, Minikarte
