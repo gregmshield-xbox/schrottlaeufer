@@ -63,7 +63,7 @@ static func col(slot: int) -> Color:
 	return Data.hexcol(col_i(slot))
 
 func _enter_tree() -> void:
-	Net.klog("Raid lädt: Gebiet %d, Startwert %d, Spieler %d, ich %s" % [R.map_i, R.map_seed, R.cfg.ids.size(), "Gastgeber" if Net.is_host else "Gast"])
+	Net.klog("Raid lädt: %s, Gebiet %d, Startwert %d, Spieler %d, ich %s" % ["PvP" if R.pvp else "PvE", R.map_i, R.map_seed, R.cfg.ids.size(), "Gastgeber" if Net.is_host else "Gast"])
 	Net.patience(true)
 	for id in R.cfg.ids:
 		var q = R.p if id == Net.me else R.Player.new()

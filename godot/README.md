@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00071** · ein Spiel von **Nebelwand**
+Version **1.00072** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -162,7 +162,7 @@ Reiter „PvE“ (früher „Koop“): Einer eröffnet die Gruppe und schickt de
 
 ## PvP
 
-Reiter „PvP“ (seit 1.00069): dieselbe Gruppe wie bei PvE (`Net.mode` = "pve"/"pvp", geht mit `_lobby` an alle). Der Gastgeber schaltet den Modus über den Reiter (`hub._tab` → `Net.set_mode`), Gäste folgen (`hub._follow_mode`). Start ab 2 Spielern (`Net.can_start`), `cfg.pvp`, Schwierigkeit immer Normal, Rang 0, alle Gebiete wählbar.
+Reiter „PvP“ (seit 1.00069): dieselbe Gruppe wie bei PvE (`Net.mode` = "pve"/"pvp", geht mit `_lobby` an alle). Der Gastgeber schaltet den Modus über den Reiter (`hub._tab` → `Net.set_mode`), Gäste folgen (`hub._follow_mode`). `hub._sync_mode` (in `refresh`) zieht den Modus nach, wenn der Gastgeber während einer Runde den Reiter gewechselt hat (Test `tests/modus_sync.tscn`). Start ab 2 Spielern (`Net.can_start`), `cfg.pvp`, Schwierigkeit immer Normal, Rang 0, alle Gebiete wählbar.
 
 - Raid wie sonst (Ernter, Läufer, Senderteil), dazu `raid.pvp`. `_pvp_setup`: gleiche Werte für alle (`Data.PVP_*`), Waffen `["ar", Data.pvp_slot2()]`. Kisten: `_pvp_loot` (nur Munition und Verbände, jeder für sich).
 - Treffer auf Spieler: `_trace_shot` und `_rl_blast` prüfen im PvP auch `co.mates`; der Schütze meldet mit `co.pvp_hit` → Nachricht `ph` an den Getroffenen, dessen PC zieht das Leben ab (`_pvp_hurt` → `hurt_p`). Raketen an Spielern × `PVP_RL`.

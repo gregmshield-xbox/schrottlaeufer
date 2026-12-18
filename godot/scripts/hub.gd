@@ -261,6 +261,7 @@ func refresh(keep_focus := true) -> void:
 	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if keep_focus and f and f.has_meta("key") and is_ancestor_of(f):
 		fk = f.get_meta("key")
+	_sync_mode()
 	var S := Data.S
 	var L := Data.r_lvl()
 	var hp: int = 100 + S.lv.panzer * 25 + L * Data.LV_HP
@@ -321,7 +322,7 @@ func refresh(keep_focus := true) -> void:
 			if pv and Net.peers.size() < Net.PVP_MIN:
 				startbar.text = "WARTE AUF MITSPIELER  ·  PvP braucht mindestens %d Spieler" % Net.PVP_MIN
 			elif Net.all_ready():
-				startbar.text = "%s  ·  %s  ·  %d Spieler" % ["PVP-RUNDE STARTEN" if pv else "KOOP-RAID STARTEN", ziel, Net.peers.size()]
+				startbar.text = "%s  ·  %s  ·  %d Spieler" % ["PVP-RUNDE STARTEN" if pv else "PVE-RAID STARTEN", ziel, Net.peers.size()]
 			else:
 				startbar.text = "WARTE AUF MITSPIELER  ·  %d von %d bereit" % [rc[0], rc[1]]
 		elif Net.is_ready(Net.me):
@@ -396,6 +397,15 @@ func _pvp_tab() -> void:
 		_koop_start(true)
 	else:
 		_pvp_lobby()
+
+## Gastgeber: steht er im Reiter PvE oder PvP, gilt immer dieser Modus. Auch wenn er den Reiter
+## gewechselt hat, während noch eine Runde lief (dann konnte der Modus nicht wechseln). (1.00072)
+func _sync_mode() -> void:
+	if not Net.active or not Net.is_host or Net.in_round or not cur_tab in ["koop", "pvp"]:
+		return
+	var want := "pvp" if cur_tab == "pvp" else "pve"
+	if Net.mode != want:
+		Net.set_mode.call_deferred(want)
 
 ## Der Gastgeber bestimmt mit dem Reiter, ob PvE oder PvP gespielt wird; Gäste folgen ihm
 func _follow_mode() -> void:

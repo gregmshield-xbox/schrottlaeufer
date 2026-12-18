@@ -204,7 +204,8 @@ func run() -> void:
 		r.cur = 0
 		r._build_gun()
 		r.p.pitch = -0.08
-		await wait(0.6)
+		# Kamera nach dem Versetzen erst einschwingen lassen
+		await wait(1.5)
 		edge_check(h)
 		for i in 6:
 			r.fire_p(Data.WP.ar)

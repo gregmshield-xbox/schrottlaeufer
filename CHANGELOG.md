@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00072 – PvP startet sicher als PvP
+- Fehler behoben: Wechselte der Gastgeber den Reiter (PvE/PvP), während die Gruppe noch in einer Runde war, blieb der alte Modus stehen. Die nächste Runde konnte dann PvE sein, obwohl der Reiter PvP zeigte. Jetzt gilt immer der Reiter, in dem der Gastgeber steht
+- Der Startknopf heißt im PvE jetzt „PVE-RAID STARTEN“ (vorher „KOOP-RAID STARTEN“), damit man den Modus sofort sieht
+- Das Koop-Protokoll der vorigen Sitzung bleibt als koop_log_vorher.txt erhalten, das Protokoll vermerkt den Modus jeder Runde
+- Koop: 1.00072 passt zu 1.00070 und 1.00071
+
 ## 1.00071 – PvP: Musik und Kill-Klänge
 - Im PvP-Raid läuft eigene Hintergrundmusik (Schalter „Musik“ im Reiter „Mehr“ gilt auch hier)
 - Kill an einem Mitspieler: Kill-Klang. Der 2. Kill ohne selbst zu sterben: „Double Kill“, jeder weitere: „Multi Kill“ (mit Schrift im Bild)

@@ -27,7 +27,8 @@ const MAX_PL := 4
 ## 1.00069: PvP-Modus (Lobby kennt PvE/PvP, neue Meldungen „ph“, „pk“, „pfin“), ältere Versionen passen nicht
 ## 1.00070: PvP mit 2 Leben, Sieg durch Ausschalten („pfin“ hat 3 Werte), Rangliste in der Lobby – passt nicht zu 1.00069
 ## 1.00071: nur PvP-Musik und Kill-Klänge (jeder PC für sich), Meldungen gleich
-const COMPAT := ["1.00070"]
+## 1.00072: nur Menü (Reiter bestimmt den Modus sicher) und Protokoll, Meldungen gleich
+const COMPAT := ["1.00070", "1.00071"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
@@ -90,6 +91,7 @@ func _exit_tree() -> void:
 # ---------- Koop-Protokoll: jede Zeile landet sofort auf der Platte, damit sie einen Absturz übersteht ----------
 const LOG := "user://koop_log.txt"
 const LOG_OLD := "user://koop_absturz.txt"
+const LOG_PREV := "user://koop_log_vorher.txt"
 var crashed := false      ## in den letzten drei Tagen wurde eine Koop-Sitzung nicht sauber beendet
 var _log: FileAccess
 
@@ -115,7 +117,9 @@ func _log_check() -> void:
 		var o := FileAccess.open(LOG_OLD, FileAccess.WRITE)
 		if o:
 			o.store_string(t)
-	DirAccess.remove_absolute(LOG)
+	# letztes Protokoll aufheben (zum Nachsehen nach einer seltsamen Runde)
+	DirAccess.remove_absolute(LOG_PREV)
+	DirAccess.rename_absolute(LOG, LOG_PREV)
 
 func crash_text() -> String:
 	return FileAccess.get_file_as_string(LOG_OLD).right(14000)
@@ -629,6 +633,7 @@ func start_round() -> bool:
 		cfg.stufe = 0
 		cfg.rank = 0
 		cfg.pvp = true
+	klog("Runde startet: %s, Reiter-Modus %s" % ["PvP" if cfg.get("pvp", false) else "PvE", mode])
 	_start.rpc(cfg)
 	round_start.emit(cfg)
 	return true
