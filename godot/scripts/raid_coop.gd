@@ -503,6 +503,8 @@ func _recv(id: int, k: String, a: Array) -> void:
 			if e:
 				if e.node == null:
 					R.en.erase(e)
+				if int(a[2]) != 0 and not all_p.has(int(a[2])):
+					R.gate_count(e)   # Schütze hat das Spiel verlassen: zählt trotzdem für die Freigabe
 				R.kill_e(e, a[1], all_p.get(int(a[2])), int(a[3]), int(a[4]))
 				R.en.erase(e)
 				_eid.erase(e.id)
@@ -563,7 +565,7 @@ func _recv(id: int, k: String, a: Array) -> void:
 			if Net.is_host:
 				R.lure(R.lifts[clampi(int(a[0]), 0, R.lifts.size() - 1)])
 		"pq":
-			if Net.is_host and not R.part_gone and q.act():
+			if Net.is_host and not R.part_gone and q.act() and R.gate_open():
 				part_by(id)
 				ev("pt", [id])
 				R.part_taken(q)

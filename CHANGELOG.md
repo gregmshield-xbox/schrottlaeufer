@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 1.00073 – Senderteil erst nach Kampf
+- Das Senderteil lässt sich erst einsammeln, wenn in diesem Raid genug Maschinen zerstört sind: im 1. Gebiet 3, dann 5, 7, 9, 11 und im 6. Gebiet 13
+- Nur Maschinen zählen, andere Menschen nicht. Große Ernter (Ernter-Läufer und Koloss) zählen doppelt
+- Im Koop zählen die Abschüsse der ganzen Gruppe zusammen. Der Zähler beginnt in jedem Raid wieder bei null
+- Oben links steht „Senderteil gesperrt · Maschinen 2/5“. Sobald es reicht, kommt die Meldung „Senderteil freigegeben“ und die Lichtsäule wechselt von Gelb auf Blau
+- Nicht im PvP (dort bleibt alles wie bisher)
+- Koop: alle brauchen 1.00073
+
 ## 1.00072 – PvP startet sicher als PvP
 - Fehler behoben: Wechselte der Gastgeber den Reiter (PvE/PvP), während die Gruppe noch in einer Runde war, blieb der alte Modus stehen. Die nächste Runde konnte dann PvE sein, obwohl der Reiter PvP zeigte. Jetzt gilt immer der Reiter, in dem der Gastgeber steht
 - Der Startknopf heißt im PvE jetzt „PVE-RAID STARTEN“ (vorher „KOOP-RAID STARTEN“), damit man den Modus sofort sieht

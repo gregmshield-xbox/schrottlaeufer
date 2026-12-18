@@ -11,6 +11,7 @@ func _start(map_parts: Array) -> Object:
 	main.start_raid()
 	for i in 5: await get_tree().process_frame
 	var r = main.raid
+	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
 	r.ended.connect(func(ok, ti, tx): res_ok = ok; res_title = ti; res_txt = tx)
 	return r
 

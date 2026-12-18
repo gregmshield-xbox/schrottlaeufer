@@ -391,6 +391,10 @@ var part_light: OmniLight3D
 var part_prog := 0.0
 var carry := false
 var part_banner := 0.0
+## Freigabe: zerstörte Maschinen in diesem Raid (große Ernter zählen 2; im Koop die ganze Gruppe)
+var gate_pts := 0
+var gate_banner := 0.0
+var part_pm: Array = []   ## Materialien der Lichtsäule (gesperrt gelb, frei blau)
 ## Sieg: EMP-Sequenz
 const EMP_T := 17.0
 var emp_t := 0.0
@@ -3221,7 +3225,7 @@ func _player_step(dt: float) -> void:
 		else:
 			c.prog = maxf(0, c.prog - dt)
 	# Senderteil aufnehmen
-	if not part_gone and part_n != null and hyp(part_p.x - p.x, part_p.y - p.y) < 55:
+	if not part_gone and part_n != null and gate_open() and hyp(part_p.x - p.x, part_p.y - p.y) < 55:
 		part_prog += dt
 		if part_prog >= 1.5:
 			take_part()
@@ -3229,6 +3233,8 @@ func _player_step(dt: float) -> void:
 		part_prog = maxf(0.0, part_prog - dt * 2.0)
 	if part_banner > 0.0:
 		part_banner -= dt
+	if gate_banner > 0.0:
+		gate_banner -= dt
 	# Generator
 	var L3 := strom()
 	if not L3.on and hyp(gen.x - p.x, gen.y - p.y) < 60:
@@ -3472,6 +3478,7 @@ func kill_e(e: Ent, dir: Vector3, q: Player, k: int, el: int) -> void:
 	spark(e.x, e.y, 0xff7a2a, 24, e.h)
 	if q == null:
 		return
+	gate_count(e)
 	if q == p:
 		hm_k = 0.4
 		Sfx.rumble(0.4, 0.3, 90)
@@ -7312,6 +7319,7 @@ func _build_part() -> void:
 	part_pillar = addm(cy(7, 9, 1800, 12, false), pm1, 0, 900, 0, part_n, false)
 	var pm2 := _glow_add(Color(col, 0.05))
 	addm(cy(20, 26, 1800, 12, false), pm2, 0, 900, 0, part_pillar, false).position = Vector3.ZERO
+	part_pm = [pm1, pm2]
 	part_light = OmniLight3D.new()
 	part_light.light_color = col
 	part_light.omni_range = 240.0
@@ -7319,8 +7327,48 @@ func _build_part() -> void:
 	part_light.position.y = 40.0
 	part_light.shadow_enabled = false
 	part_n.add_child(part_light)
+	_gate_colors()
+
+## ---------- Freigabe des Senderteils ----------
+## Wie viele Maschinen-Punkte nötig sind (0 = keine Bedingung, z. B. PvP)
+func gate_need() -> int:
+	return 0 if pvp else Data.part_need(map_i)
+
+func gate_open() -> bool:
+	return gate_pts >= gate_need()
+
+## eine Maschine wurde von einem Spieler zerstört (läuft bei allen im Koop gleich, über „die“)
+func gate_count(e: Ent) -> void:
+	if pvp:
+		return
+	var was := gate_open()
+	gate_pts += int(Data.KILL_PTS.get(e.t, 1))
+	if not was and gate_open():
+		_gate_unlocked()
+
+func _gate_colors() -> void:
+	if part_pillar == null:
+		return
+	var col := Color("#5ad8ff") if gate_open() else Color("#f2a33a")
+	if part_pm.size() == 2:
+		part_pm[0].albedo_color = Color(col, 0.16)
+		part_pm[1].albedo_color = Color(col, 0.05)
+	if not part_gone:
+		part_light.light_color = col
+
+func _gate_unlocked() -> void:
+	_gate_colors()
+	if part_gone or over:
+		return
+	gate_banner = 5.0
+	Sfx.play("fanfare")
+	Sfx.rumble(0.4, 0.4, 300)
+	fx(p.x, p.y - 40, "Senderteil freigegeben!", "#5ad8ff")
 
 func take_part() -> void:
+	if not gate_open():
+		part_prog = 0.0
+		return
 	if co and not auth:
 		co.all("pq", [])   # der Gastgeber entscheidet, wer zuerst da war
 		part_prog = 0.0

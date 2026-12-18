@@ -43,7 +43,7 @@ func _ready() -> void:
 	st_bg = _bar_bg(150, 7)
 	v.add_child(st_bg)
 	st_bar = _bar_fill(st_bg, Color("#f5c51a"))
-	for k in ["heal", "st"]:
+	for k in ["heal", "st", "tor"]:
 		var p := PanelContainer.new()
 		p.theme_type_variation = "Pill"
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -186,6 +186,14 @@ func _process(_dt: float) -> void:
 	var st: Array = [["Unentdeckt", "#5ad8ff"], ["Verdacht", "#ffc21a"], ["Gejagt", "#ff8a2a"], ["Entdeckt!", "#ff3b2a"]][raid.stl]
 	var hid: bool = p.crouch and raid.in_bush(p.x, p.y)
 	var hidden: bool = hid and raid.stl == 0
+	# Freigabe des Senderteils (nicht im PvP)
+	var tor_on: bool = not raid.pvp and not raid.part_gone and raid.part_n != null
+	pills["tor"].get_parent().visible = tor_on
+	if tor_on:
+		if raid.gate_open():
+			_setp("tor", "[b][color=#5ad8ff]◆ Senderteil freigegeben · hol es dir![/color][/b]")
+		else:
+			_setp("tor", "[b][color=#f2a33a]◆ Senderteil gesperrt · Maschinen %d/%d[/color][/b]" % [raid.gate_pts, raid.gate_need()])
 	if not raid.pvp: _setp("st", "[b][color=%s]%s[/color][/b]%s" % ["#3db54a" if hidden else st[1], "Versteckt" if hidden else st[0], " · geduckt" if p.crouch else ""])
 	kit.position = Vector2(12, vs.y - kit.size.y - 12)
 	kit.queue_redraw()
@@ -229,6 +237,11 @@ func _process(_dt: float) -> void:
 		prompt.visible = true
 		p_txt.text = "Senderteil aufnehmen …"
 		p_bar.size.x = 340 * minf(1.0, raid.part_prog / 1.5)
+	elif not raid.pvp and not raid.part_gone and raid.part_n != null and not raid.gate_open() and raid.hyp(raid.part_p.x - p.x, raid.part_p.y - p.y) < 90:
+		prompt.visible = true
+		var rest: int = raid.gate_need() - raid.gate_pts
+		p_txt.text = "Senderteil gesperrt · noch %d %s zerstören" % [rest, "Maschine" if rest == 1 else "Maschinen"]
+		p_bar.size.x = 340 * clampf(float(raid.gate_pts) / raid.gate_need(), 0.0, 1.0)
 	elif raid.win_near >= 0 and raid.vault_t <= 0.0:
 		prompt.visible = true
 		var wn: Dictionary = raid.wins[raid.win_near]
@@ -292,14 +305,19 @@ func _draw() -> void:
 	if not R.part_gone and R.part_n != null:
 		var sp: Dictionary = R.proj(R.part_p.x, 150, R.part_p.y)
 		if sp.ok:
-			var pc := Color("#5ad8ff")
+			var lk: bool = not R.gate_open()
+			var pc := Color("#f2a33a") if lk else Color("#5ad8ff")
 			var pul := 0.75 + 0.25 * sin(R.t * 4.0)
 			var dp := Vector2(sp.p)
 			var dia := PackedVector2Array([dp + Vector2(0, -13), dp + Vector2(10, 0), dp + Vector2(0, 13), dp + Vector2(-10, 0)])
 			draw_colored_polygon(dia, Color(pc, 0.85 * pul))
 			draw_polyline(dia + PackedVector2Array([dia[0]]), Color(1, 1, 1, 0.8), 1.5)
 			var dm: float = R.hyp(R.part_p.x - p.x, R.part_p.y - p.y) / 27.6
-			_txt(dp + Vector2(0, 26), "SENDERTEIL · %d m" % int(dm), 14, pc)
+			if lk:
+				_txt(dp + Vector2(0, 26), "SENDERTEIL GESPERRT · %d m" % int(dm), 14, pc)
+				_txt(dp + Vector2(0, 44), "Maschinen %d/%d" % [R.gate_pts, R.gate_need()], 13, pc)
+			else:
+				_txt(dp + Vector2(0, 26), "SENDERTEIL · %d m" % int(dm), 14, pc)
 		if R.part_prog > 0.0:
 			var s2: Dictionary = R.proj(R.part_p.x, 40, R.part_p.y)
 			if s2.ok:
@@ -317,6 +335,19 @@ func _draw() -> void:
 		var fl := 0.5 + 0.5 * sin(R.t * 10.0)
 		_txt(Vector2(vs.x / 2, by + 34), "◆ SENDERTEIL GEFUNDEN ◆", 34, Color(Color("#5ad8ff").lerp(Color.WHITE, 0.35 * fl), al))
 		_txt(Vector2(vs.x / 2, by + 72), ("%s · Bring es zu einem Ausgang! Die Wachen jagen dich." if R.carry else ("%s · Ein Gegner trägt es. Holt es euch!" if R.pvp else "%s · Dein Mitspieler trägt es. Gebt ihm Deckung!")) % Data.PARTS[R.map_i].n, 17, Color(0.94, 0.91, 0.85, al))
+	# Banner, sobald das Senderteil freigegeben ist
+	if R.gate_banner > 0.0 and R.part_banner <= 0.0:
+		var al := minf(1.0, R.gate_banner / 0.6) * minf(1.0, (5.0 - R.gate_banner) / 0.25)
+		var by := vs.y * 0.24
+		var bw := minf(vs.x * 0.7, 760.0)
+		var bh := 96.0
+		var bx := vs.x / 2 - bw / 2
+		draw_rect(Rect2(bx, by, bw, bh), Color(0.03, 0.06, 0.08, 0.82 * al))
+		draw_rect(Rect2(bx, by, bw, 4), Color(0.35, 0.85, 1.0, al))
+		draw_rect(Rect2(bx, by + bh - 4, bw, 4), Color(0.35, 0.85, 1.0, al))
+		var fl := 0.5 + 0.5 * sin(R.t * 10.0)
+		_txt(Vector2(vs.x / 2, by + 34), "◆ SENDERTEIL FREIGEGEBEN ◆", 34, Color(Color("#5ad8ff").lerp(Color.WHITE, 0.35 * fl), al))
+		_txt(Vector2(vs.x / 2, by + 72), "%s · Jetzt kannst du es in der Mitte des Gebiets einsammeln." % Data.PARTS[R.map_i].n, 17, Color(0.94, 0.91, 0.85, al))
 	if not R.strom().on and R.gen.prog > 0:
 		var s: Dictionary = R.proj(R.gen.x, 55, R.gen.y)
 		if s.ok:
@@ -648,8 +679,9 @@ func _draw_mini() -> void:
 	if not R.part_gone and R.part_n != null:
 		var q := mini_pt(R.part_p.x, R.part_p.y, true)
 		var rs := (17.0 + 4.0 * sin(R.t * 5.0)) * k
-		c.draw_circle(q, rs * 1.5, Color(0.35, 0.85, 1.0, 0.18))
-		c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -rs), q + Vector2(rs * 0.75, 0), q + Vector2(0, rs), q + Vector2(-rs * 0.75, 0)]), Color("#5ad8ff"))
+		var mc := Color("#5ad8ff") if R.gate_open() else Color("#f2a33a")
+		c.draw_circle(q, rs * 1.5, Color(mc, 0.18))
+		c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -rs), q + Vector2(rs * 0.75, 0), q + Vector2(0, rs), q + Vector2(-rs * 0.75, 0)]), mc)
 	var p = R.p
 	var rot := mini_rot()
 	for h in R.hu:

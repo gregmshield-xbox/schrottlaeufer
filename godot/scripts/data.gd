@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00072"
+const VERSION := "1.00073"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -202,6 +202,14 @@ func chapter_lock(i: int) -> String:
 
 ## Senderteile: in jedem Gebiet liegt eines in der Kartenmitte. Erst wenn es nach Tiefstadt
 ## gebracht wurde, ist das Gebiet geschafft und das nächste wird zum Einsatzgebiet.
+## Senderteil erst nach so vielen zerstörten Maschinen freigegeben (je Gebiet, im Koop zählt die Gruppe zusammen)
+const PART_KILLS := [3, 5, 7, 9, 11, 13]
+## große Ernter zählen doppelt (Ernter-Läufer, Koloss)
+const KILL_PTS := {"w": 2, "b": 2}
+
+static func part_need(mi: int) -> int:
+	return PART_KILLS[clampi(mi, 0, PART_KILLS.size() - 1)]
+
 const PARTS := [
 	{"n": "Energiekammer", "d": "Erzeugt die Leistung für den Impuls"},
 	{"n": "Quanten-Synchronisator", "d": "Stimmt die Sender aufeinander ab"},

@@ -68,6 +68,7 @@ func run() -> void:
 		say("Lobby: %s" % [Net.peers.values().map(func(q): return "%s/%d" % [q.name, q.slot])])
 	if not await until(func(): return main.raid != null and main.raid.co != null and not main.raid.co.wait, 100, "Raid läuft"): return
 	r = main.raid
+	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
 	say("los: Karte %d, Stufe %s, W %d, Prüfsumme gleich=%s, Spieler %d, Ernter %d mit Leben %d, Schaden× %.2f" % [r.map_i, Data.mach_stufe().n, int(r.W), not r.co.map_bad, r.co.all_p.size(), r.en.size(), r.en[0].hp, Data.dmg_mul()])
 	await wait(1.0)
 	# 1. Bewegung: alle laufen, Positionen vergleichen

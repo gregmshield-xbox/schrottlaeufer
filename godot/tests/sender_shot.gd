@@ -25,6 +25,7 @@ func _ready() -> void:
 	main.start_raid()
 	for i in 5: await get_tree().process_frame
 	var r = main.raid
+	r.gate_pts = 99   # Senderteil sofort freigeben (seit 1.00073 erst nach Abschüssen)
 	r.paused = false
 	var a := 0.8
 	r.p.x = r.part_p.x + cos(a) * 330; r.p.y = r.part_p.y + sin(a) * 330
