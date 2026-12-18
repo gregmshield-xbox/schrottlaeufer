@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00074 – PvP ohne Maschinen
+- In der PvP-Gruppe gibt es neben dem Gebiet die Zeile „Maschinen-Gegner: an/aus“. Der Gastgeber schaltet sie mit einem Knopf um, die Gäste sehen die Wahl
+- Bei „aus“ gibt es im PvP-Raid keine Ernter, Drohnen, Geschütze und keinen Koloss, auch keinen Drohnen-Nachschub. Die Karte bleibt sonst genau gleich, die anderen Menschen im Raid sind weiter da
+- PvE und Solo bleiben unverändert
+- Koop: alle brauchen 1.00074
+
 ## 1.00073 – Senderteil erst nach Kampf
 - Das Senderteil lässt sich erst einsammeln, wenn in diesem Raid genug Maschinen zerstört sind: im 1. Gebiet 3, dann 5, 7, 9, 11 und im 6. Gebiet 13
 - Nur Maschinen zählen, andere Menschen nicht. Große Ernter (Ernter-Läufer und Koloss) zählen doppelt

@@ -307,6 +307,7 @@ var co: Node = null
 var auth := true
 ## PvP: jeder gegen jeden, dazu die Ernter wie im Raid. Wer das Senderteil durch einen Ausgang bringt, gewinnt.
 var pvp := false
+var nomach := false   ## PvP ohne Maschinen-Gegner (vom Gastgeber gewählt, gilt auf allen PCs)
 ## Spieler, die Ernter und Läufer gerade angreifen können
 var tgts: Array = []
 var nobody := Player.new()
@@ -570,6 +571,7 @@ func _ready() -> void:
 		auth = Net.is_host
 		hp_k = co.hp_scale(cfg.ids.size())
 		pvp = bool(cfg.get("pvp", false))
+		nomach = pvp and bool(cfg.get("nomach", false))
 		add_child(co)
 	else:
 		Net.klog("Solo-Raid lädt: Gebiet %d, Startwert %d" % [map_i, map_seed])
@@ -586,6 +588,9 @@ func _ready() -> void:
 	ultra = ql == 3
 	_rs(1)
 	_setup()
+	if nomach:
+		# erst nach dem Aufbau entfernen, damit der Zufall und damit die Karte bei allen gleich bleibt
+		en.clear()
 	if pvp:
 		_pvp_setup()
 		Sfx.pvp_music_start()
@@ -3308,7 +3313,8 @@ func _world_step(dt: float) -> void:
 	if co:
 		tgts = co.targets()
 	if auth:
-		_rein_step(dt)
+		if not nomach:
+			_rein_step(dt)
 		_ai_step(dt)
 	else:
 		co.puppets(dt)

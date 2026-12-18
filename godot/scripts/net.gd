@@ -42,6 +42,7 @@ var me := 1
 var peers := {}
 var map := 0              ## Gebiet, das der Gastgeber gewählt hat
 var stufe := 0            ## Schwierigkeit, die der Gastgeber gewählt hat (Data.STUFEN)
+var no_mach := false      ## PvP ohne Maschinen-Gegner (Ernter, Drohnen, Geschütze); wählt der Gastgeber (1.00074)
 ## "pve" = gemeinsam gegen die Ernter, "pvp" = jeder gegen jeden. Wählt der Gastgeber über den Menü-Reiter.
 var mode := "pve"
 const PVP_MIN := 2        ## so viele Spieler braucht eine PvP-Runde
@@ -476,13 +477,14 @@ func _reject(why: String) -> void:
 	_fail(why)
 
 func _send_lobby() -> void:
-	_lobby.rpc(peers, map, in_round, stufe, mode, board)
+	_lobby.rpc(peers, map, in_round, stufe, mode, board, no_mach)
 	changed.emit()
 
 @rpc("authority", "reliable")
-func _lobby(pp: Dictionary, m: int, ir: bool, st := 0, md := "pve", bd := {}) -> void:
+func _lobby(pp: Dictionary, m: int, ir: bool, st := 0, md := "pve", bd := {}, nm := false) -> void:
 	peers = pp
 	board = bd
+	no_mach = nm
 	map = clampi(m, 0, Data.MAPS.size() - 1)
 	stufe = clampi(st, 0, Data.STUFEN.size() - 1)
 	mode = "pvp" if md == "pvp" else "pve"
@@ -497,6 +499,13 @@ func set_stufe(st: int) -> void:
 		stufe = clampi(st, 0, Data.STUFEN.size() - 1)
 		Data.S.stufe = stufe
 		Data.save()
+		_send_lobby()
+
+## Gastgeber schaltet im PvP die Maschinen-Gegner ab oder wieder ein
+func set_no_mach(v: bool) -> void:
+	if is_host and not in_round and v != no_mach:
+		no_mach = v
+		klog("PvP ohne Maschinen" if v else "PvP mit Maschinen")
 		_send_lobby()
 
 func set_map(m: int) -> void:
@@ -634,7 +643,8 @@ func start_round() -> bool:
 		cfg.stufe = 0
 		cfg.rank = 0
 		cfg.pvp = true
-	klog("Runde startet: %s, Reiter-Modus %s" % ["PvP" if cfg.get("pvp", false) else "PvE", mode])
+		cfg.nomach = no_mach
+	klog("Runde startet: %s, Reiter-Modus %s" % ["PvP" + (" ohne Maschinen" if cfg.get("nomach", false) else "") if cfg.get("pvp", false) else "PvE", mode])
 	_start.rpc(cfg)
 	round_start.emit(cfg)
 	return true
