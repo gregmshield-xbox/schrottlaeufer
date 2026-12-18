@@ -280,6 +280,9 @@ class Player:
 	var cr := 0.0
 	var spd_a := 0.0
 	var seen := false
+	## Schritt-Takt und Sprung-Erkennung für Klänge der Mitspieler
+	var st_t := 0.0
+	var air := false
 	func act() -> bool:
 		return not down and out == 0 and not beam
 	## Augenhöhe, auf die Ernter zielen
@@ -450,6 +453,10 @@ var lpx := 0.0
 var lpy := 0.0
 var br_t := 0.0
 var step_t := 0.0
+## Abstand der Schritte in Sekunden: Gehen, Rennen, Schleichen
+const STEP_T := 0.44
+const STEP_T_SPR := 0.31
+const STEP_T_CR := 0.62
 var say_t := 0
 var src_now: Ent = null
 var g_on := false
@@ -3107,7 +3114,8 @@ func _player_step(dt: float) -> void:
 		if vault_t <= 0.0:
 			jz = 0.0
 			jump_cd = 0.2
-			Sfx.play("swap")
+			Sfx.step(0.7, 0.85)
+			step_t = STEP_T
 			Sfx.rumble(0.3, 0.15, 90)
 			noise_at(120.0)
 	elif want_jump and win_near >= 0 and jz <= 0.0 and heal_t <= 0 and sta >= 8:
@@ -3124,7 +3132,7 @@ func _player_step(dt: float) -> void:
 		p.crouch = false
 		sta -= 8
 		sta_d = 0.6
-		Sfx.play("mech_bolt", 0.6, 0.8)
+		Sfx.play("jump", 0.75)
 		vaulting = true
 	elif want_jump and jz <= 0.0 and jv <= 0.0 and jump_cd <= 0.0 and heal_t <= 0 and sta >= 6 and (not falling or coyote_t > 0.0):
 		jv = JUMP_V
@@ -3136,7 +3144,7 @@ func _player_step(dt: float) -> void:
 		p.crouch = false
 		sta -= 6
 		sta_d = 0.6
-		Sfx.play("swap")
+		Sfx.play("jump", 0.75)
 	if not vaulting and (jz > 0.0 or jv > 0.0):
 		# oben kurz schweben, beim Fallen etwas schneller: fühlt sich weicher und satter an
 		var g := JUMP_G_UP if jv > 0.0 else JUMP_G_DOWN
@@ -3152,13 +3160,20 @@ func _player_step(dt: float) -> void:
 			if not falling:
 				# Landung: Geräusch lockt Gegner in der Nähe an
 				_land_dip(clampf(hard * 0.018, 1.5, 3.5))
+				Sfx.step(clampf(hard * 0.004, 0.45, 0.8), 0.85)
+				step_t = STEP_T
 				Sfx.rumble(0.25, 0.1, 70)
 				noise_at(130.0)
-	if sprint and Sfx.pad_on:
-		step_t -= dt
+	# Schritte (Gregs Aufnahme laufen.mp3): nur am Boden und in Bewegung
+	if il > 0.25 and jz <= 0.0 and not vaulting and not falling and not paused:
+		step_t -= dt * (1.0 if il > 0.6 else 0.75)
 		if step_t <= 0:
-			step_t = 0.3
-			Sfx.rumble(0.08, 0.12, 40)
+			step_t = STEP_T_SPR if sprint else (STEP_T_CR if p.crouch else STEP_T)
+			Sfx.step(0.6 if sprint else (0.22 if p.crouch else 0.42))
+			if sprint and Sfx.pad_on:
+				Sfx.rumble(0.08, 0.12, 40)
+	else:
+		step_t = minf(step_t, 0.12)
 	var spd := p.spd * (0.8 if auf and auf.carry == "kern" else 1.0) * (1 - 0.45 * ads) * (0.6 if heal_t > 0 else 1.0) * (0.55 if p.crouch else 1.0) * (1.6 if sprint else 1.0)
 	if not vaulting:
 		_move_player((-ca * iy - sa * ix) * spd * dt, (-sa * iy + ca * ix) * spd * dt)

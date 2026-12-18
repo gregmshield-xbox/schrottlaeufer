@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00080 – Neue Geräusche für Laufen und Springen
+- Schritte nach Gregs Aufnahme: Beim Gehen, Rennen und Schleichen hört man jetzt echte Schritte (8 verschiedene, nie zweimal derselbe hintereinander). Rennen ist schneller und lauter, Schleichen langsam und leise, im Stillstand und in der Luft ist Ruhe
+- Sprung nach Gregs Aufnahme: neuer Klang beim Absprung und beim Sprung durchs Fenster (statt des alten Waffenwechsel-Klangs). Die Landung ist als kräftiger Schritt zu hören
+- Koop und PvP: Schritte und Sprünge der Mitspieler hört man an ihrer Stelle, mit Abstand leiser
+- Im Koop passen 1.00077 bis 1.00080 zusammen
+
 ## 1.00079 – Grauhang heller, Aufgaben-Objekte mit Details
 - Sendeanlage Grauhang ist deutlich heller: wärmeres Abendlicht statt Rot, mehr Licht vom Himmel, heller Nebel. Die Dämmerung mit Sternen bleibt
 - Die Objekte der Gebietsaufgaben sehen jetzt aus wie der Rest der Welt (echte Beton-, Stahl-, Ziegel-, Holz- und Stofftexturen) und haben viel mehr Einzelteile:

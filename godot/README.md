@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00079** · ein Spiel von **Nebelwand**
+Version **1.00080** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -50,6 +50,7 @@ Alles aus der Web-Fassung 0.90006:
 - Sechs Gebiete mit eigener Tageszeit, Nebel und Himmel
 - Ernter (Drohnen und Wächter) mit Sichtkegel, Schleichen, Büsche, Lärm, Verstärkung
 - Andere Läufer, freundlich oder feindlich, mit Sprachaufnahmen (seit 1.00078: `assets/audio/stimmen/NN_w.wav` / `NN_m.wav`, Satz → Nummer in `Data.VOICE`, abgespielt über `Sfx.voice_key` in `raid.say`; ohne Aufnahme Windows-Sprachausgabe). Neuer Satz = neue Zeile in `Data.VOICE` + zwei Aufnahmen. Test: `tests/stimmen.tscn`, `tests/stimmen_raid.tscn` (auch ROLE/NR/N)
+- Schritte und Sprung (seit 1.00080, aus Gregs `laufen.mp3`/`jump.mp3`): `tests/make_schritte.py` zerlegt `tests/laufen_vorlage.mp3` in `assets/audio/step_0..7.wav` und macht `jump.wav`. Eigene Schritte `Sfx.step` im Takt `raid.STEP_T` / `STEP_T_SPR` / `STEP_T_CR` (nur am Boden und in Bewegung), Landung = kräftiger Schritt, Absprung und Fenstersprung = `jump`. Mitspieler: `co._mate_steps` spielt Schritte und Sprung als 3D-Klang aus `mov`/`spr`/`crouch`/`tjz`, ohne Netzcode. Schritte nutzen eigenen Zufall (`Sfx._rng`), nie den der Karte. Test: `tests/schritte.tscn` (solo oder ROLE/NR/N)
 - Vier Waffen, Zielen über die Schulter, Zielhilfe, Zielfernrohr
 - Ausgänge A, B (Zeitsperre), C (Strom vom Generator) und Notluke
 - Treffer-Richtung, Schützen-Markierung, Treffermarker, Minikarte

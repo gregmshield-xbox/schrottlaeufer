@@ -3,7 +3,10 @@ extends Node
 
 const NAMES := ["gun_rf", "gun_ar", "gun_rl", "gun_sg", "gun_sn", "mech_pump", "mech_bolt", "reload_a", "reload_b", "reload_rf", "reload_ar", "reload_rl", "reload_sg", "reload_sn", "swap", "empty",
 	"enemy_w", "enemy_d", "npc_shot", "boom", "explo", "alert", "breath", "hurt", "heal", "loot", "pickup", "fanfare", "emp_charge", "emp_blast", "beep", "win", "fog", "impact",
-	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "ar_loop", "ar_tail", "flame", "whiz", "siren", "nuke_fall", "nuke", "pvp_kill", "pvp_double", "pvp_multi"]
+	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "ar_loop", "ar_tail", "flame", "whiz", "siren", "nuke_fall", "nuke", "pvp_kill", "pvp_double", "pvp_multi", "jump"]
+
+## Anzahl der Schritt-Klänge step_0 … (aus Gregs laufen.mp3, tests/make_schritte.py)
+const STEPS := 8
 
 ## Lautstärke der PvP-Musik (leiser als Schüsse)
 const PVP_MUS_DB := -9.0
@@ -30,6 +33,10 @@ func _ready() -> void:
 		var s = load("res://assets/audio/%s.wav" % n)
 		if s:
 			streams[n] = s
+	for i in STEPS:
+		var s = load("res://assets/audio/step_%d.wav" % i)
+		if s:
+			streams["step_%d" % i] = s
 	for nr in Data.VOICE.values():
 		for g in ["w", "m"]:
 			var vs = load("res://assets/audio/stimmen/%s_%s.wav" % [nr, g])
@@ -117,6 +124,31 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 	best.volume_db = linear_to_db(maxf(vol, 0.0001))
 	best.pitch_scale = pitch
 	best.play()
+
+var _last_step := -1
+## eigener Zufall, damit die Schritte nie den Zufall der Karte verschieben (Koop)
+var _rng := RandomNumberGenerator.new()
+## gespielte Schritte (eigene, Mitspieler) – nur für tests/schritte.gd
+var n_step := 0
+var n_step_at := 0
+
+## Zufälliger Schritt, nie zweimal derselbe hintereinander, Tonhöhe leicht verschieden
+func _step_name() -> String:
+	var i := _rng.randi() % STEPS
+	if i == _last_step:
+		i = (i + 1) % STEPS
+	_last_step = i
+	return "step_%d" % i
+
+## eigener Schritt (seit 1.00080)
+func step(vol := 0.45, pitch := 1.0) -> void:
+	n_step += 1
+	play(_step_name(), vol, pitch * _rng.randf_range(0.94, 1.06))
+
+## Schritt eines Mitspielers an seiner Stelle
+func step_at(parent: Node3D, pos: Vector3, vol := 0.55) -> void:
+	n_step_at += 1
+	play_at(parent, _step_name(), pos, vol)
 
 ## Geräusch an einer Stelle der Welt (Raid). parent = 3D-Szene.
 func play_at(parent: Node3D, n: String, pos: Vector3, vol := 1.0) -> void:

@@ -705,6 +705,28 @@ func tick(dt: float) -> void:
 		q.ang += R.wrapa(q.tang - q.ang) * minf(1.0, dt * 16.0)
 		q.pitch = lerpf(q.pitch, q.tpitch, minf(1.0, dt * 16.0))
 		q.cr += ((1.0 if q.crouch else 0.0) - q.cr) * minf(1.0, dt * 8.0)
+		_mate_steps(q, dt)
+
+## Schritte und Sprung der Mitspieler hören (seit 1.00080), am Ort der Figur.
+## Kein Netzcode: kommt aus mov/spr/crouch und der Sprunghöhe, die ohnehin ankommen.
+func _mate_steps(q, dt: float) -> void:
+	if q.down:
+		return
+	var pos := Vector3(q.x, R.gh(q.x, q.y) + q.el + 4.0, q.y)
+	var up: bool = q.tjz > 2.0
+	if up and not q.air:
+		Sfx.play_at(R, "jump", pos, 0.8)
+	elif q.air and not up:
+		Sfx.step_at(R, pos, 0.7)
+		q.st_t = R.STEP_T
+	q.air = up
+	if q.mov and not up:
+		q.st_t -= dt
+		if q.st_t <= 0.0:
+			q.st_t = R.STEP_T_SPR if q.spr else (R.STEP_T_CR if q.crouch else R.STEP_T)
+			Sfx.step_at(R, pos, 0.75 if q.spr else (0.3 if q.crouch else 0.55))
+	else:
+		q.st_t = minf(q.st_t, 0.12)
 
 # ---------- Am Boden, Aufrichten, Ausscheiden ----------
 ## raid.end() landet im Koop hier: erst am Boden, dann ausgeschieden
