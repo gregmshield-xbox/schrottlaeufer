@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.00076 – Freigabe des Senderteils im Menü
+- Reiter „Raid“: Beim eigenen Gebiet steht jetzt „frei nach 7 Maschinen“ (je nach Gebiet 3 bis 13)
+- Reiter „PvE“: Beim gewählten Gebiet steht, nach wie vielen zerstörten Maschinen das Senderteil frei wird und dass die Gruppe zusammen zählt
+- Auch die Hinweise und die Hilfe („Ziel“) erklären die Bedingung
+- Koop: 1.00076 passt zu 1.00075
+
 ## 1.00075 – PvP ohne Maschinen: auch ohne andere Menschen
 - Steht im PvP „Maschinen-Gegner: aus“, sind jetzt auch die anderen Menschen im Raid weg. Es gibt nur noch euch Spieler
 - Mit „an“ bleibt alles wie bisher

@@ -497,7 +497,7 @@ func _koop_lobby() -> void:
 		hb3.add_child(sr)
 	b.add_child(hb3)
 	_para(b, Data.STUFEN[Net.stufe].d)
-	_para(b, "Das Senderteil zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer.")
+	_para(b, "Senderteil erst nach %d zerstörten Maschinen (große Ernter zählen 2, alle Abschüsse der Gruppe zählen zusammen). Es zählt für alle, die damit entkommen und dieses Gebiet gerade brauchen. Beute gibt es immer." % Data.part_need(Net.map))
 	if not Net.is_host:
 		_para(b, "Der Gastgeber wählt Gebiet und Schwierigkeit und startet den Raid, sobald alle bereit sind. Melde dich mit dem Knopf unten bereit; noch einmal drücken nimmt es zurück.")
 		return
@@ -1340,7 +1340,7 @@ func _raid_tab() -> void:
 	var cs := _cols(2)
 	var v := _card(cs[0], "Einsatzgebiet")
 	v.add_theme_constant_override("separation", 6)   # sechs Gebiete passen so ohne Scrollen
-	v.get_parent().tooltip_text = "Du bleibst im selben Gebiet, bis du sein Senderteil nach Tiefstadt gebracht hast. Dann ist das Gebiet geschafft und das nächste beginnt.\nJeder Raid dauert höchstens 10 Minuten – danach fällt die Bombe."
+	v.get_parent().tooltip_text = "Du bleibst im selben Gebiet, bis du sein Senderteil nach Tiefstadt gebracht hast. Dann ist das Gebiet geschafft und das nächste beginnt.\nDas Senderteil wird erst frei, wenn im Raid genug Maschinen zerstört sind: 3, 5, 7, 9, 11, 13 je Gebiet. Drohnen und Geschütze zählen 1, Ernter-Läufer und Koloss 2.\nJeder Raid dauert höchstens 10 Minuten – danach fällt die Bombe."
 	var g := v
 	var cur := Data.cur_map()
 	for i in Data.MAPS.size():
@@ -1350,7 +1350,7 @@ func _raid_tab() -> void:
 		var bt: String
 		var var_ := ""
 		if i == cur:
-			sub = "[color=#f2c46b]Dein Gebiet[/color] · " + _mute("Senderteil fehlt")
+			sub = "[color=#f2c46b]Dein Gebiet[/color] · " + _mute("Senderteil fehlt") + " · [color=#f2a33a]frei nach %d Maschinen[/color]" % Data.part_need(i)
 			bt = "Einsatz ✓"
 			var_ = "Ziel"
 		elif Data.part_done(i):
@@ -1857,7 +1857,7 @@ func _opt_tab() -> void:
 	a.add_child(cb)
 	var r := _card(cs[3], "Hilfe")
 	var rules := [
-		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – du steigst einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
+		["Ziel", "Projekt Prometheus: In der Mitte jedes Gebiets liegt ein Senderteil, bewacht von Drohnen. Es wird erst frei, wenn im Raid genug Maschinen zerstört sind (3 im ersten Gebiet, dann je 2 mehr; große Ernter zählen 2). Nimm es auf und entkomme über einen Ausgang – erst dann ist das Gebiet geschafft. Fällst du mit dem Teil, ist es wieder weg. Mit allen 6 Teilen zündet Mara den Sender und schaltet AION ab: Sieg. Doch AION startet neu – du steigst einen Rang auf und alles beginnt von vorn, mit härteren Maschinen."],
 		["Beute", "Kisten plündern und über einen Ausgang entkommen. Was du oben findest, gehört dir erst, wenn du unten bist."],
 		["Ausgänge", "A immer offen · B nach 75 s · C braucht Strom · Notluke braucht einen Schlüssel (gibt es ab Ausrüstung Stufe 1). Der Ruf lockt Ernter an."],
 		["Verstecken", "Geduckt direkt an einem Busch fast unsichtbar. Blau = ruhig, Gelb = misstrauisch, Rot = Jagd."],

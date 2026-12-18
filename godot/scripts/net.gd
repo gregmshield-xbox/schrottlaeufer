@@ -29,7 +29,8 @@ const MAX_PL := 4
 ## 1.00071: nur PvP-Musik und Kill-Klänge (jeder PC für sich), Meldungen gleich
 ## 1.00072: nur Menü (Reiter bestimmt den Modus sicher) und Protokoll, Meldungen gleich
 ## 1.00073: Senderteil erst nach zerstörten Maschinen (Gastgeber prüft beim Aufnehmen) – passt nicht zu älteren
-const COMPAT := []
+## 1.00076: nur Menütexte (Bedingung für das Senderteil), Raid und Meldungen gleich wie 1.00075
+const COMPAT := ["1.00075"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]
