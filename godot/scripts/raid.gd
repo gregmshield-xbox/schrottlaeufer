@@ -584,6 +584,7 @@ func _ready() -> void:
 	_setup()
 	if pvp:
 		_pvp_setup()
+		Sfx.pvp_music_start()
 	_finish_lvls()
 	Net.klog("Grundriss fertig")
 	_rs(2)
@@ -623,6 +624,7 @@ func _ready() -> void:
 		hum.play()
 
 func _exit_tree() -> void:
+	Sfx.pvp_music_stop()
 	Data.raid_rank = -1
 	Data.raid_stufe = -1
 
@@ -725,6 +727,7 @@ func pvp_end(rows: Array, winner := 0, wname := "", how := 1) -> void:
 		return
 	over = true
 	Sfx.hush()
+	Sfx.pvp_music_stop()
 	if hum:
 		hum.stop()
 	_ar_sound(false)

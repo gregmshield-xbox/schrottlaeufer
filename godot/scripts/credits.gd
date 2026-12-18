@@ -26,6 +26,7 @@ const SECTIONS := [
 		"Aufbereitet (Größe, Griffpunkt, Texturen, Zubehör entfernt) von Christian Deacon · github.com/zees-games/fc-weapons",
 		"Lizenz CC BY 4.0: creativecommons.org/licenses/by/4.0"]],
 	["GEBÄUDE", ["Kenney", "Starter Kit City Builder · MIT-Lizenz · kenney.nl"]],
+	["PVP-MUSIK UND KILL-KLÄNGE", ["Voicy · voicy.network (ausgewählt von Nebelwand)", "„Head shot“, „Double kill“, „Multi kill“ · Musik: Unreal-Tournament-Thema (Epic Games)", "nur für private Runden unter Freunden"]],
 	["SCHRIFTEN", ["Inter – The Inter Project Authors", "Barlow Condensed – The Barlow Project Authors", "Big Shoulders Stencil – The Big Shoulders Project Authors", "Chakra Petch – The Chakra Petch Project Authors", "SIL Open Font License 1.1"]],
 	["SPRACHAUSGABE", ["Systemstimmen von Windows (Microsoft)", "über die Sprachausgabe der Godot Engine"]],
 	["VIDEO- UND TONFORMATE", ["Ogg Theora und Vorbis – Xiph.Org Foundation", "in der Godot Engine enthalten"]],

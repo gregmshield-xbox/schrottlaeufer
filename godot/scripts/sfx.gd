@@ -3,13 +3,19 @@ extends Node
 
 const NAMES := ["gun_rf", "gun_ar", "gun_rl", "gun_sg", "gun_sn", "mech_pump", "mech_bolt", "reload_a", "reload_b", "reload_rf", "reload_ar", "reload_rl", "reload_sg", "reload_sn", "swap", "empty",
 	"enemy_w", "enemy_d", "npc_shot", "boom", "explo", "alert", "breath", "hurt", "heal", "loot", "pickup", "fanfare", "emp_charge", "emp_blast", "beep", "win", "fog", "impact",
-	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "ar_loop", "ar_tail", "flame", "whiz", "siren", "nuke_fall", "nuke"]
+	"hit_0", "hit_1", "hit_2", "hit_h_0", "hit_h_1", "hit_h_2", "bimp_0", "bimp_1", "bimp_2", "bimp_3", "hum", "laser_charge", "laser", "rocket", "rocket_hit", "mg", "mg_0", "mg_1", "mg_2", "mg_3", "mg_loop", "mg_tail", "ar_loop", "ar_tail", "flame", "whiz", "siren", "nuke_fall", "nuke", "pvp_kill", "pvp_double", "pvp_multi"]
+
+## Lautstärke der PvP-Musik (leiser als Schüsse)
+const PVP_MUS_DB := -9.0
 
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
 var pool3d: Array[AudioStreamPlayer3D] = []
 var music: AudioStreamPlayer
 var music_tw: Tween
+## Hintergrundmusik im PvP-Raid (seit 1.00071)
+var pvp_mus: AudioStreamPlayer
+var pvp_tw: Tween
 var voices: Array = []
 var pad_dev := -1          ## zuletzt benutzter Controller
 var pad_on := false
@@ -41,6 +47,13 @@ func _ready() -> void:
 		music.stream = m
 	music.volume_db = -80
 	add_child(music)
+	pvp_mus = AudioStreamPlayer.new()
+	var pm = load("res://assets/audio/pvp_musik.ogg")
+	if pm:
+		pm.loop = true
+		pvp_mus.stream = pm
+	pvp_mus.volume_db = -80
+	add_child(pvp_mus)
 	apply_sound()
 	_load_voices()
 	Input.joy_connection_changed.connect(_on_joy)
@@ -153,6 +166,30 @@ func music_stop() -> void:
 	music_tw = create_tween()
 	music_tw.tween_property(music, "volume_db", -60.0, 1.2)
 	music_tw.tween_callback(music.stop)
+
+## PvP-Raid: eigene Musik in Schleife (Schalter „Musik“ gilt auch hier)
+func pvp_music_start() -> void:
+	if not Data.S.snd or Data.S.get("mus", true) == false or pvp_mus.stream == null:
+		return
+	if pvp_tw:
+		pvp_tw.kill()
+	if not pvp_mus.playing:
+		pvp_mus.play()
+	pvp_tw = create_tween()
+	pvp_tw.tween_property(pvp_mus, "volume_db", PVP_MUS_DB, 1.5).from(-40.0)
+
+func pvp_music_stop() -> void:
+	if not pvp_mus.playing:
+		return
+	if pvp_tw:
+		pvp_tw.kill()
+	pvp_tw = create_tween()
+	pvp_tw.tween_property(pvp_mus, "volume_db", -60.0, 1.5)
+	pvp_tw.tween_callback(pvp_mus.stop)
+
+## Kill an einem Mitspieler: 1 = Kill, 2 = Double-Kill, ab 3 = Multi-Kill
+func pvp_streak(n: int) -> void:
+	play("pvp_kill" if n <= 1 else ("pvp_double" if n == 2 else "pvp_multi"), 1.0)
 
 # ---------- Sprachausgabe ----------
 func _load_voices() -> void:

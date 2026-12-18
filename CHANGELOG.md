@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00071 – PvP: Musik und Kill-Klänge
+- Im PvP-Raid läuft eigene Hintergrundmusik (Schalter „Musik“ im Reiter „Mehr“ gilt auch hier)
+- Kill an einem Mitspieler: Kill-Klang. Der 2. Kill ohne selbst zu sterben: „Double Kill“, jeder weitere: „Multi Kill“ (mit Schrift im Bild)
+- Kills an Maschinen lösen keinen dieser Klänge aus. Wer stirbt, fängt wieder bei null an
+- Die Klänge kommen aus Gregors Dateien (Voicy), Hinweis in den Credits
+- Koop: 1.00071 passt zu 1.00070
+
 ## 1.00070 – PvP: ganze Figur treffbar, 2 Leben, Rangliste
 - Schüsse treffen jetzt die ganze Figur des Gegners (Kopf bis Füße, auch die Ränder), nicht mehr nur die Mitte
 - Jeder hat im PvP 2 Leben. Wer beide verloren hat, scheidet aus und schaut zu. Die Herzen neben dem Namen zeigen die übrigen Leben

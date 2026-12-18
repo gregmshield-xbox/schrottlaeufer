@@ -26,7 +26,8 @@ const MAX_PL := 4
 ## 1.00068: nur die Waffenmodelle sind neu (Aussehen), Raid und Meldungen gleich
 ## 1.00069: PvP-Modus (Lobby kennt PvE/PvP, neue Meldungen „ph“, „pk“, „pfin“), ältere Versionen passen nicht
 ## 1.00070: PvP mit 2 Leben, Sieg durch Ausschalten („pfin“ hat 3 Werte), Rangliste in der Lobby – passt nicht zu 1.00069
-const COMPAT := []
+## 1.00071: nur PvP-Musik und Kill-Klänge (jeder PC für sich), Meldungen gleich
+const COMPAT := ["1.00070"]
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
 const COL_N := ["Bernstein", "Blau", "Grün", "Pink"]

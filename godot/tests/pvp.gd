@@ -155,6 +155,8 @@ func run() -> void:
 		mind = minf(mind, r.dist_p(q))
 	check(mind > 600.0, "Startplätze weit auseinander (%.0f)" % mind)
 	await shot("start")
+	check(Sfx.pvp_mus.playing and Sfx.pvp_mus.stream != null, "PvP-Musik läuft")
+	check(not Sfx.music.playing or Sfx.music.volume_db < -30.0, "Menümusik aus")
 	if role == "host" and kill_mode:
 		if not await until(func(): return r.p.down, 300, "1. Mal ausgeschaltet"): _end(); return
 		if not await until(func(): return not r.p.down, 120, "wieder auf"): _end(); return
@@ -181,6 +183,7 @@ func run() -> void:
 		r.co.pvp_hit(c, 999.0)
 		if not await until(func(): return not r.part_gone, 60, "Senderteil fällt"): _end(); return
 		check(r.co.kills[1] == 1, "mein Abschuss gezählt")
+		check(r.co.streak == 1, "Kill-Klang (Serie 1 nach eigenem Tod)")
 		check(r.part_p.distance_to(Vector2(c.x, c.y)) < 80.0, "Teil liegt beim Gefallenen")
 	elif nr == 1:
 		if not await until(func(): return host_pl() != null and host_pl().seen, 120, "Gastgeber zu sehen"): _end(); return
@@ -214,12 +217,14 @@ func run() -> void:
 		check(true, "Druckwelle trifft den Gastgeber: %.0f Leben" % h.hp)
 		r.co.pvp_hit(h, 999.0)
 		if not await until(func(): return r.co.kills[Net.me] == 1, 60, "Abschuss gezählt"): _end(); return
+		check(r.co.streak == 1, "Serie 1: Kill-Klang")
 		await shot("abschuss")
 		if kill_mode:
 			if not await until(func(): return not h.down and h.seen, 120, "Gastgeber wieder da"): _end(); return
 			await wait(Data.PVP_SAFE + 1.5)
 			r.co.pvp_hit(h, 999.0)
 			if not await until(func(): return r.co.kills[Net.me] == 2, 60, "2. Abschuss"): _end(); return
+			check(r.co.streak == 2, "Serie 2: Double-Kill")
 	if nr == 1 and not kill_mode:
 		var h = host_pl()
 		if not await until(func(): return not h.down, 120, "Gastgeber wieder da"): _end(); return
@@ -227,6 +232,7 @@ func run() -> void:
 		await go_part()
 		check(r.carry and r.avail(r.lifts[0]), "mit Teil: Ausgang offen")
 		if not await until(func(): return r.p.down, 240, "vom Gastgeber ausgeschaltet"): _end(); return
+		check(r.co.streak == 0, "eigener Tod setzt die Serie zurück")
 		if not await until(func(): return not r.part_gone and not r.carry, 60, "Teil fallen gelassen"): _end(); return
 		check(true, "Teil liegt wieder (%.0f, %.0f)" % [r.part_p.x, r.part_p.y])
 		if not await until(func(): return not r.p.down, 120, "wieder aufgestanden"): _end(); return
@@ -249,7 +255,8 @@ func run() -> void:
 	await shot("ende")
 	main.back_to_hub()
 	if not await until(func(): return not Net.in_round, 60, "Runde in der Lobby beendet"): _end(); return
-	await wait(1.0)
+	await wait(2.0)
+	check(not Sfx.pvp_mus.playing, "PvP-Musik nach der Runde aus")
 	var bd: Dictionary = Net.board
 	say("Rangliste: %s" % [Net.board_rows()])
 	check(bd.has("Alex") and int(bd.Alex.w) == 1, "Rangliste: Alex 1 Sieg")

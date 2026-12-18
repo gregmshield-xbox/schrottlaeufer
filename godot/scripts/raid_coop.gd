@@ -1014,6 +1014,8 @@ func _pvp_kill(victim: int, by: int) -> void:
 		return
 	deaths[victim] = int(deaths.get(victim, 0)) + 1
 	var vn: String = all_p[victim].name
+	if victim == Net.me:
+		streak = 0
 	# Gastgeber: wer mit dem Senderteil fällt, lässt es liegen
 	if Net.is_host and _carrier == victim:
 		_carrier = 0
@@ -1025,7 +1027,10 @@ func _pvp_kill(victim: int, by: int) -> void:
 		var bn: String = all_p[by].name
 		if by == Net.me:
 			R.fx(R.p.x, R.p.y - 30, "Du hast %s ausgeschaltet!" % vn, "#f2c94c")
-			Sfx.play("pickup")
+			streak += 1
+			Sfx.pvp_streak(streak)
+			if streak >= 2:
+				R.fx(R.p.x, R.p.y - 60, "DOUBLE-KILL!" if streak == 2 else "MULTI-KILL! (%d)" % streak, "#ff9f1c")
 		elif victim == Net.me:
 			R.fx(R.p.x, R.p.y - 30, "%s hat dich ausgeschaltet" % bn, "#ff5a4d")
 		else:
@@ -1041,6 +1046,8 @@ func _pvp_kill(victim: int, by: int) -> void:
 
 ## Meldungen oben rechts (wer wen ausgeschaltet hat)
 var feed := []
+## eigene Kills an Mitspielern seit dem letzten eigenen Tod (für Double-/Multi-Kill, Ernter zählen nicht)
+var streak := 0
 
 ## Gastgeber: Ende, wenn nur noch einer übrig ist (er gewinnt), keiner mehr mitspielt,
 ## die Zeit um ist oder alle anderen die Gruppe verlassen haben (dann ohne Sieger)
