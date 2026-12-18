@@ -25,6 +25,7 @@ const MAX_PL := 4
 ## 1.00067: nur die Reihenfolge der Menü-Reiter ist neu (Koop vor Raid), Raid und Meldungen gleich
 ## 1.00068: nur die Waffenmodelle sind neu (Aussehen), Raid und Meldungen gleich
 ## 1.00069: PvP-Modus (Lobby kennt PvE/PvP, neue Meldungen „ph“, „pk“, „pfin“), ältere Versionen passen nicht
+## 1.00070: PvP mit 2 Leben, Sieg durch Ausschalten („pfin“ hat 3 Werte), Rangliste in der Lobby – passt nicht zu 1.00069
 const COMPAT := []
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COLORS := [0xe8a33a, 0x4fb3e8, 0x8fd45a, 0xe06ac8]
@@ -41,6 +42,9 @@ var stufe := 0            ## Schwierigkeit, die der Gastgeber gewählt hat (Data
 ## "pve" = gemeinsam gegen die Ernter, "pvp" = jeder gegen jeden. Wählt der Gastgeber über den Menü-Reiter.
 var mode := "pve"
 const PVP_MIN := 2        ## so viele Spieler braucht eine PvP-Runde
+## PvP-Rangliste dieser Sitzung (nur solange die Gruppe besteht, wird nicht gespeichert):
+## {Name: {"w": Siege, "k": Abschüsse, "d": Tode}}. Führt der Gastgeber, geht mit _lobby an alle.
+var board := {}
 var in_round := false
 var ext_ip := ""          ## öffentliche Adresse laut Router
 var upnp_state := ""      ## "", "such", "ok" (offen), "unklar", "zu" (Adresse unbekannt), "privat"
@@ -230,6 +234,7 @@ func host() -> bool:
 	map = Data.cur_map()
 	stufe = Data.stufe()
 	mode = "pve"
+	board = {}
 	peers = {1: _info(0)}
 	klog("Gruppe eröffnet")
 	last_err = ""
@@ -272,6 +277,7 @@ func leave() -> void:
 	peers = {}
 	me = 1
 	mode = "pve"
+	board = {}
 	if was_host and _mapped and _upnp:
 		_wait_task()
 		_mapped = false
@@ -464,12 +470,13 @@ func _reject(why: String) -> void:
 	_fail(why)
 
 func _send_lobby() -> void:
-	_lobby.rpc(peers, map, in_round, stufe, mode)
+	_lobby.rpc(peers, map, in_round, stufe, mode, board)
 	changed.emit()
 
 @rpc("authority", "reliable")
-func _lobby(pp: Dictionary, m: int, ir: bool, st := 0, md := "pve") -> void:
+func _lobby(pp: Dictionary, m: int, ir: bool, st := 0, md := "pve", bd := {}) -> void:
 	peers = pp
+	board = bd
 	map = clampi(m, 0, Data.MAPS.size() - 1)
 	stufe = clampi(st, 0, Data.STUFEN.size() - 1)
 	mode = "pvp" if md == "pvp" else "pve"
@@ -505,6 +512,27 @@ func set_mode(md: String) -> void:
 		map = Data.cur_map()
 	klog("Modus " + mode)
 	_send_lobby()
+
+## Gastgeber: Ergebnis einer PvP-Runde in die Rangliste der Sitzung eintragen.
+## l = [[Spieler-Nummer, Abschüsse, Tode], …], names = {Nummer: Name}
+func pvp_tally(winner: int, l: Array, names: Dictionary) -> void:
+	for e in l:
+		var id := int(e[0])
+		var n := str(names.get(id, "?"))
+		var r: Dictionary = board.get(n, {"w": 0, "k": 0, "d": 0})
+		r.k = int(r.k) + int(e[1])
+		r.d = int(r.d) + int(e[2])
+		if id == winner:
+			r.w = int(r.w) + 1
+		board[n] = r
+
+## Rangliste sortiert: Siege, dann Abschüsse, dann weniger Tode. [[Name, {w,k,d}], …]
+func board_rows() -> Array:
+	var l := []
+	for n in board:
+		l.append([n, board[n]])
+	l.sort_custom(func(a, b): return a[1].w > b[1].w or (a[1].w == b[1].w and (a[1].k > b[1].k or (a[1].k == b[1].k and a[1].d < b[1].d))))
+	return l
 
 func pvp() -> bool:
 	return active and mode == "pvp"

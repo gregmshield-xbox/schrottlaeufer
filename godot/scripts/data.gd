@@ -1,7 +1,7 @@
 extends Node
 ## Spieldaten, Spielstand und Einstellungen (Autoload "Data").
 
-const VERSION := "1.00069"
+const VERSION := "1.00070"
 const SAVE_PATH := "user://schrott1.json"
 
 const MN := {"s": "Schrott", "e": "Elektronik", "k": "Glutkern"}
@@ -364,6 +364,7 @@ const RAID_T := 600.0
 const PVP_T := RAID_T
 const PVP_HP := 200.0
 const PVP_RESPAWN := 5.0
+const PVP_LIVES := 2         ## so oft darf man fallen; danach schaut man nur noch zu
 const PVP_SAFE := 2.0        ## so lange ist man nach dem Aufstehen unverwundbar
 const PVP_AMMO := 300        ## Patronen
 const PVP_SP := 60           ## Sondermunition

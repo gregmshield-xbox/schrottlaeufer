@@ -448,7 +448,7 @@ func recv(id: int, k: String, a: Array) -> void:
 ## Aufbau der Nachrichten: Zahl der Werte und Typen ("i" Zahl, "v" Vektor, "s" Text, "a" Liste, "b" ja/nein, "f" Kugeln)
 const SHAPE := {"rdy": "i", "go": "", "b": "f", "hit": "a", "ns": "i", "die": "iviii", "hd": "iiiii", "sp": "iiiis", "lc": "ivi",
 	"lf": "ivv", "rk": "ivvii", "st": "i", "rev": "ii", "say": "is", "cr": "ii", "gen": "", "lu": "i", "pq": "", "pt": "i", "pd": "ii",
-	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv", "ph": "iii", "pk": "ii", "pfin": "ia"}
+	"dn": "", "rv": "", "out": "ibii", "fin": "b", "bm": "", "rl": "", "pr": "vv", "ph": "iii", "pk": "ii", "pfin": "iai"}
 
 func _valid(k: String, a: Array) -> bool:
 	if not SHAPE.has(k) or a.size() != SHAPE[k].length():
@@ -598,7 +598,7 @@ func _recv(id: int, k: String, a: Array) -> void:
 		"pk":
 			_pvp_kill(int(a[0]), int(a[1]))
 		"pfin":
-			_pvp_fin(int(a[0]), a[1])
+			_pvp_fin(int(a[0]), a[1], int(a[2]))
 
 ## Ernter nach Nummer; beim Gastgeber auch Nachschub-Drohnen, die erst im Raid dazukamen
 func _ent(id: int):
@@ -999,6 +999,14 @@ func _pvp_die() -> void:
 	_send_me()
 	all("pk", [Net.me, by])
 	_pvp_kill(Net.me, by)
+	# alle Leben verbraucht: ausgeschieden, nur noch zuschauen
+	if lives_left(Net.me) <= 0:
+		p.down = false
+		me_out(2, "Ausgeschaltet")
+
+## Wie viele Leben hat der Spieler noch?
+func lives_left(id: int) -> int:
+	return maxi(0, Data.PVP_LIVES - int(deaths.get(id, 0)))
 
 ## Abschuss zählen (auf allen PCs gleich, die Meldung kommt vom Getroffenen)
 func _pvp_kill(victim: int, by: int) -> void:
@@ -1026,34 +1034,45 @@ func _pvp_kill(victim: int, by: int) -> void:
 		R.fx(R.p.x, R.p.y - 30, "Du bist gefallen", "#ff5a4d")
 	else:
 		R.fx(R.p.x, R.p.y - 30, "%s ist gefallen" % vn, "#d8d2c4")
+	if lives_left(victim) <= 0 and victim == Net.me:
+		R.fx(R.p.x, R.p.y - 60, "Keine Leben mehr: du bist ausgeschieden", "#ff5a4d")
 	feed.push_front({"t": 5.0, "txt": ("%s  ⟶  %s" % [all_p[by].name, vn]) if by != 0 and by != victim and all_p.has(by) else "✝  %s" % vn})
 	feed = feed.slice(0, 4)
 
 ## Meldungen oben rechts (wer wen ausgeschaltet hat)
 var feed := []
 
-## Gastgeber: Ende ohne Sieger, wenn die Zeit um ist, keiner mehr mitspielt
-## oder alle anderen die Gruppe verlassen haben
+## Gastgeber: Ende, wenn nur noch einer übrig ist (er gewinnt), keiner mehr mitspielt,
+## die Zeit um ist oder alle anderen die Gruppe verlassen haben (dann ohne Sieger)
 func _pvp_host_step() -> void:
 	if _pfin_sent or fin:
 		return
-	var n := 0
+	var alive := []
 	for id in all_p:
-		if all_p[id].out == 0:
-			n += 1
-	if R.t >= Data.PVP_T or n == 0 or all_p.size() <= 1:
+		if all_p[id].out == 0 and lives_left(id) > 0:
+			alive.append(id)
+	if alive.size() == 1 and all_p.size() > 1 and _others_dead(alive[0]):
+		_pvp_over(alive[0], 2)
+	elif R.t >= Data.PVP_T or alive.is_empty() or all_p.size() <= 1:
 		_pvp_over(0)
 
+## Sind alle außer id durch Ausschalten (alle Leben weg) oder Aufgeben raus?
+func _others_dead(id: int) -> bool:
+	for k in all_p:
+		if k != id and all_p[k].out != 2:
+			return false
+	return true
+
 ## Gastgeber: Runde beenden (winner = Spieler-Nummer, 0 = niemand) und allen melden
-func _pvp_over(winner: int) -> void:
+func _pvp_over(winner: int, how := 1) -> void:
 	if _pfin_sent or fin:
 		return
 	_pfin_sent = true
 	var l := []
 	for id in all_p:
 		l.append([id, int(kills.get(id, 0)), int(deaths.get(id, 0))])
-	ev("pfin", [winner, l])
-	_pvp_fin(winner, l)
+	ev("pfin", [winner, l, how])
+	_pvp_fin(winner, l, how)
 
 ## Rangliste nach Abschüssen (bei Gleichstand: weniger Tode zuerst)
 func pvp_rows(l = null) -> Array:
@@ -1071,14 +1090,21 @@ func pvp_rows(l = null) -> Array:
 	rows.sort_custom(func(x, y): return x.k > y.k or (x.k == y.k and x.d < y.d))
 	return rows
 
-func _pvp_fin(winner: int, l: Array) -> void:
+## how: 1 = Senderteil hinausgebracht, 2 = alle Gegner ausgeschaltet
+func _pvp_fin(winner: int, l: Array, how := 1) -> void:
 	if fin:
 		return
 	fin = true
 	Net.klog("PvP-Runde zu Ende, Sieger %d" % winner)
+	# Rangliste der Sitzung (führt der Gastgeber, geht mit der Lobby an alle)
+	if Net.is_host:
+		var names := {}
+		for id in all_p:
+			names[id] = all_p[id].name
+		Net.pvp_tally(winner, l, names)
 	Net.round_over()
 	var q = all_p.get(winner)
 	var rows := pvp_rows(l)
 	# wer das Senderteil hinausgebracht hat, steht oben
 	rows.sort_custom(func(x, y): return int(x.id == winner) > int(y.id == winner))
-	R.pvp_end(rows, winner if q else 0, q.name if q else "")
+	R.pvp_end(rows, winner if q else 0, q.name if q else "", how)

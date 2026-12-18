@@ -8,6 +8,7 @@ var nr := int(OS.get_environment("NR"))
 var n := int(OS.get_environment("N"))
 var fails := 0
 var r
+var kill_mode := OS.get_environment("WIN") == "kill"   ## Sieg durch Ausschalten aller Gegner (N=2)
 
 func say(t) -> void:
 	print("[%s%d] %s" % [role, nr, t])
@@ -57,6 +58,43 @@ func go_part() -> void:
 		if await until(func(): return r.carry, 30, "Senderteil aufgenommen"):
 			break
 	check(r.carry, "Senderteil aufgenommen")
+
+## Fadenkreuz über die ganze Figur führen (Kopf, Beine, Ränder): jeder Punkt auf der Figur muss treffen
+func edge_check(h) -> void:
+	var a0: float = r.p.ang
+	var p0: float = r.p.pitch
+	var on := 0
+	var hit := 0
+	for i in range(-12, 13):
+		for j in range(-12, 13):
+			r.p.ang = a0 + i * 0.006
+			r.p.pitch = p0 + j * 0.012
+			var rc: Dictionary = r.rig_c()
+			var c: Vector3 = rc.cam
+			var d: Vector3 = rc.dir
+			# liegt das Fadenkreuz auf der Figur? (etwas kleiner als die Trefferfläche)
+			var o := Vector2(c.x - h.x, c.z - h.y)
+			var d2 := Vector2(d.x, d.z)
+			var tt := -o.dot(d2) / d2.length_squared()
+			var cl := o + d2 * tt
+			var hy: float = c.y + d.y * tt
+			if cl.length() > 11.0 or hy < h.el + 4.0 or hy > h.el + 54.0:
+				continue
+			on += 1
+			var ap: Vector3 = r.aim_t(rc).p
+			var ca := cos(r.p.ang)
+			var sa := sin(r.p.ang)
+			var w: Dictionary = Data.WP.ar
+			var L: float = 8 + w.mz
+			var x0: float = r.p.x + ca * L - sa * 2.2
+			var z0: float = r.p.y + sa * L + ca * 2.2
+			var h0: float = 34 - 12 * r.cr + r.jz + r.el
+			var dv := Vector3(ap.x - x0, ap.y - h0, ap.z - z0).normalized()
+			if r._trace_shot(x0, z0, h0, dv, w.range).e == h:
+				hit += 1
+	r.p.ang = a0
+	r.p.pitch = p0
+	check(on > 20 and hit == on, "Fadenkreuz auf der Figur trifft überall: %d von %d Punkten" % [hit, on])
 
 func host_pl():
 	return r.co.all_p.get(1)
@@ -117,7 +155,13 @@ func run() -> void:
 		mind = minf(mind, r.dist_p(q))
 	check(mind > 600.0, "Startplätze weit auseinander (%.0f)" % mind)
 	await shot("start")
-	if role == "host":
+	if role == "host" and kill_mode:
+		if not await until(func(): return r.p.down, 300, "1. Mal ausgeschaltet"): _end(); return
+		if not await until(func(): return not r.p.down, 120, "wieder auf"): _end(); return
+		check(r.co.lives_left(Net.me) == 1, "noch 1 Leben")
+		if not await until(func(): return r.p.out == 2, 300, "2. Mal: ausgeschieden"): _end(); return
+		check(true, "nach dem 2. Tod ausgeschieden, schaut zu")
+	elif role == "host":
 		# warten, bis Gast 1 getroffen, ausgeschaltet und ich wieder aufgestanden bin
 		if not await until(func(): return r.p.hp < Data.PVP_HP, 240, "Treffer vom Gast"): _end(); return
 		say("Leben nach Treffer: %.0f" % r.p.hp)
@@ -158,6 +202,7 @@ func run() -> void:
 		r._build_gun()
 		r.p.pitch = -0.08
 		await wait(0.6)
+		edge_check(h)
 		for i in 6:
 			r.fire_p(Data.WP.ar)
 			await wait(0.1)
@@ -170,6 +215,13 @@ func run() -> void:
 		r.co.pvp_hit(h, 999.0)
 		if not await until(func(): return r.co.kills[Net.me] == 1, 60, "Abschuss gezählt"): _end(); return
 		await shot("abschuss")
+		if kill_mode:
+			if not await until(func(): return not h.down and h.seen, 120, "Gastgeber wieder da"): _end(); return
+			await wait(Data.PVP_SAFE + 1.5)
+			r.co.pvp_hit(h, 999.0)
+			if not await until(func(): return r.co.kills[Net.me] == 2, 60, "2. Abschuss"): _end(); return
+	if nr == 1 and not kill_mode:
+		var h = host_pl()
 		if not await until(func(): return not h.down, 120, "Gastgeber wieder da"): _end(); return
 		# Senderteil holen
 		await go_part()
@@ -189,13 +241,21 @@ func run() -> void:
 	var title: String = main.res_t.text
 	say("Ergebnis: %s | %s" % [title, main.res_p.text.replace("\n", " / ")])
 	if nr == 1:
-		check(title == "SIEG!", "Gast 1 gewinnt mit dem Senderteil")
+		check(title == "SIEG!", "Gast 1 gewinnt")
+		check(main.res_p.text.contains("ausgeschaltet" if kill_mode else "Senderteil"), "Grund des Siegs")
 	else:
 		check(title == "NIEDERLAGE", "die anderen verlieren: " + title)
 	check(Data.S.raids == 1 and Data.S.log.is_empty() and Data.parts_found() == 0, "Spielstand unverändert")
 	await shot("ende")
 	main.back_to_hub()
 	if not await until(func(): return not Net.in_round, 60, "Runde in der Lobby beendet"): _end(); return
+	await wait(1.0)
+	var bd: Dictionary = Net.board
+	say("Rangliste: %s" % [Net.board_rows()])
+	check(bd.has("Alex") and int(bd.Alex.w) == 1, "Rangliste: Alex 1 Sieg")
+	check(bd.has("Gregor") and int(bd.Gregor.d) == (2 if kill_mode else 1), "Rangliste: Gregors Tode")
+	main.hub._tab("pvp", false)
+	await shot("rangliste")
 	if role == "host":
 		await wait(1.0)
 		main.hub._tab("koop", false)

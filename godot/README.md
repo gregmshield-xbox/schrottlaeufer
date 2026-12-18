@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00069** · ein Spiel von **Nebelwand**
+Version **1.00070** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -168,7 +168,10 @@ Reiter „PvP“ (seit 1.00069): dieselbe Gruppe wie bei PvE (`Net.mode` = "pve"
 - Treffer auf Spieler: `_trace_shot` und `_rl_blast` prüfen im PvP auch `co.mates`; der Schütze meldet mit `co.pvp_hit` → Nachricht `ph` an den Getroffenen, dessen PC zieht das Leben ab (`_pvp_hurt` → `hurt_p`). Raketen an Spielern × `PVP_RL`.
 - Tod: `on_end` → `_pvp_die` → `pk` [Opfer, Schütze] an alle, `_pvp_kill` zählt `kills`/`deaths`. Der Gastgeber lässt das Senderteil des Opfers fallen (`pd`). Aufstehen nach `PVP_RESPAWN` in `idle` → `raid.pvp_respawn`, danach `safe_t`.
 - Ausgänge: `avail()` nur mit `carry`. Entkommt der Träger, ruft `_carrier_out` → `_pvp_over(id)`; der Gastgeber schickt `pfin` [Sieger, Liste] an alle, `raid.pvp_end` zeigt das Ergebnis. Nach `PVP_T` ohne Sieger. Kein Speichern.
-- HUD: `_draw_pvp` in `raid_hud.gd`. Test: `tests/pvp.tscn` (ROLE/NR/N, Gast 1 schießt, holt das Teil, entkommt).
+- Trefferfläche (seit 1.00070): Zylinder um die Figur (`raid.PL_R`, Höhe `raid.pl_top`), in `aim_t` und `_trace_shot`. `aim_t` prüft im PvP den Kamerastrahl gegen die Mitspieler, damit der Lauf genau dorthin zielt, wo das Fadenkreuz die Figur berührt.
+- Leben (seit 1.00070): `Data.PVP_LIVES` (2). `co.lives_left(id)`; wer keine mehr hat, ist raus (`out` = 2) und schaut zu. Der Gastgeber beendet die Runde in `_pvp_host_step`: ist nur noch einer übrig, gewinnt er (`_pvp_over(id, 2)`), `pfin` [Sieger, Liste, Art 1 = Senderteil, 2 = ausgeschaltet].
+- Rangliste der Sitzung: `Net.board` ({Name: {w, k, d}}), nur im Speicher. Der Gastgeber zählt in `_pvp_fin` mit `Net.pvp_tally` und schickt sie mit `_lobby` an alle; `hub` zeigt sie in der Gruppenliste (Siege, Kills, Tode). Neue Gruppe = neue Rangliste.
+- HUD: `_draw_pvp` in `raid_hud.gd`. Test: `tests/pvp.tscn` (ROLE/NR/N, Gast 1 schießt, holt das Teil, entkommt; WIN=kill mit N=2: Gast 1 schaltet den Gastgeber zweimal aus).
 
 ## Schwierigkeit
 

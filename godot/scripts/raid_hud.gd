@@ -202,7 +202,7 @@ func _process(_dt: float) -> void:
 		p_bar.size.x = 0
 	elif raid.pvp and raid.p.down:
 		prompt.visible = true
-		p_txt.text = "AUSGESCHALTET · du stehst in %d s woanders wieder auf" % ceili(maxf(0.0, raid.co.respawn))
+		p_txt.text = "AUSGESCHALTET · du stehst in %d s woanders wieder auf · noch %d Leben" % [ceili(maxf(0.0, raid.co.respawn)), raid.co.lives_left(Net.me)]
 		p_bar.size.x = 340 * clampf(1.0 - raid.co.respawn / Data.PVP_RESPAWN, 0.0, 1.0)
 	elif raid.pvp and raid.co.safe_t > 0.0:
 		prompt.visible = true
@@ -549,7 +549,7 @@ func _draw_pvp() -> void:
 		var me: bool = q == R.p
 		draw_rect(Rect2(10, y, 168, 24), Color(0.12, 0.1, 0.07, 0.85) if me else Color(0.05, 0.043, 0.035, 0.72))
 		draw_rect(Rect2(10, y, 4, 24), c)
-		var st: String = (" ◆" if q.part else "") if q.out == 0 else " (raus)"
+		var st: String = ((" ◆" if q.part else "") + " " + "♥".repeat(co.lives_left(q.id))) if q.out == 0 else (" (entkommen)" if q.out == 1 else " (raus)")
 		draw_string(font, Vector2(20, y + 16), String(q.name) + st, HORIZONTAL_ALIGNMENT_LEFT, 100, 12, Color.WHITE if q.out == 0 and not q.down else Data.C_MUTE)
 		draw_string(font, Vector2(120, y + 16), "%d / %d" % [r.k, r.d], HORIZONTAL_ALIGNMENT_RIGHT, 52, 12, Color("#f2c94c") if me else Color.WHITE)
 		y += 27.0

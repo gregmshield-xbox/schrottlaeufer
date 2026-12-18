@@ -59,6 +59,7 @@ func _ready() -> void:
 	Net.upnp_state = "unklar"
 	Net.ext_ip = "1.2.3.4"
 	Net.mode = "pvp"
+	Net.board = {"Spieler": {"w": 2, "k": 9, "d": 3}, "Alex": {"w": 1, "k": 7, "d": 4}, "Sam": {"w": 0, "k": 3, "d": 5}, "Kim": {"w": 0, "k": 1, "d": 6}}
 	main.hub.cur_tab = "pvp"
 	main.hub.refresh(false)
 	for i in 6:
@@ -71,6 +72,7 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out + "pvp_lobby.png")
 	Net.mode = "pve"
+	Net.board = {}
 	Net.active = false
 	Net.peers = {}
 	print("STUFE_MENU Fehler: ", fehler)

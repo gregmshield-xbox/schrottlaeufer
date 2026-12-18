@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 1.00070 – PvP: ganze Figur treffbar, 2 Leben, Rangliste
+- Schüsse treffen jetzt die ganze Figur des Gegners (Kopf bis Füße, auch die Ränder), nicht mehr nur die Mitte
+- Jeder hat im PvP 2 Leben. Wer beide verloren hat, scheidet aus und schaut zu. Die Herzen neben dem Namen zeigen die übrigen Leben
+- Neuer Sieg: Wer als Letzter übrig ist, gewinnt („hat alle Gegner ausgeschaltet“). Das Senderteil hinausbringen gewinnt weiterhin
+- Rangliste im Reiter „PvP“: Siege, Kills und Tode jedes Spielers. Sie gilt nur, solange die Gruppe besteht
+- Koop: nur 1.00070 mit 1.00070
+
 ## 1.00069 – PvP-Modus
 - Neuer Menü-Reiter „PvP“: Mit Freunden (2 bis 4 Spieler) jeder gegen jeden; der Reiter „Koop“ heißt jetzt „PvE“
 - Beide Reiter nutzen dieselbe Gruppe und denselben Code. Der Gastgeber bestimmt mit seinem Reiter, ob PvE oder PvP gespielt wird; die Gäste wechseln automatisch mit

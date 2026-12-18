@@ -720,7 +720,7 @@ func _pvp_loot(c: Crate) -> void:
 		fx(c.x, y, "+1 Verband", "#5fe08a")
 
 ## Runde vorbei: Rangliste zeigen. Am Spielstand ändert sich nichts.
-func pvp_end(rows: Array, winner := 0, wname := "") -> void:
+func pvp_end(rows: Array, winner := 0, wname := "", how := 1) -> void:
 	if over:
 		return
 	over = true
@@ -738,11 +738,11 @@ func pvp_end(rows: Array, winner := 0, wname := "") -> void:
 	var title := "Sieg!" if win else ("Niederlage" if wn != 0 else "Kein Sieger")
 	var head := ""
 	if win:
-		head = "Du hast das Senderteil hinausgebracht!\n\n"
+		head = "Du hast das Senderteil hinausgebracht!\n\n" if how == 1 else "Du hast alle Gegner ausgeschaltet!\n\n"
 	elif wn != 0:
-		head = "%s hat das Senderteil hinausgebracht.\n\n" % wname
+		head = ("%s hat das Senderteil hinausgebracht.\n\n" if how == 1 else "%s hat alle Gegner ausgeschaltet.\n\n") % wname
 	else:
-		head = "Niemand hat das Senderteil rechtzeitig hinausgebracht.\n\n"
+		head = "Niemand hat gewonnen.\n\n"
 	txt = head + "Abschüsse:\n" + txt
 	if win:
 		Sfx.play("win")
@@ -2448,6 +2448,35 @@ func aim_t(rc: Dictionary) -> Dictionary:
 		if q.length_squared() < lim * lim:
 			bt = tt
 			bp = Vector3(h.x, 34.0, h.y)
+	# PvP: Strahl aus der Kamera gegen die Figur der anderen Spieler (stehende Säule).
+	# Ziel ist genau der Punkt unter dem Fadenkreuz, damit Kopf, Arme und Beine treffen, nicht nur die Mitte.
+	if pvp:
+		var d2 := Vector2(d.x, d.z)
+		var a2 := d2.length_squared()
+		for q in co.mates:
+			if not q.act() or a2 < 1e-6:
+				continue
+			var o := Vector2(c.x - q.x, c.z - q.y)
+			var b2 := 2.0 * o.dot(d2)
+			var c2 := o.length_squared() - PL_R * PL_R
+			var disc := b2 * b2 - 4.0 * a2 * c2
+			if disc < 0.0:
+				continue
+			var t0 := (-b2 - sqrt(disc)) / (2.0 * a2)
+			var t1 := (-b2 + sqrt(disc)) / (2.0 * a2)
+			var lo_h: float = q.jz + q.el
+			var hi_h: float = pl_top(q)
+			for tt in [t0, (t0 + t1) / 2.0]:
+				if tt < 20 or tt > 1400 or tt >= bt:
+					continue
+				var hy: float = c.y + d.y * tt
+				if hy >= lo_h and hy <= hi_h:
+					bt = tt
+					bp = c + d * tt
+					# etwas in die Figur hinein, damit die Linie von der Mündung sie sicher schneidet
+					bp.x = lerpf(bp.x, q.x, 0.5)
+					bp.z = lerpf(bp.z, q.y, 0.5)
+					break
 	if bt < 1e8:
 		return {"p": bp, "lock": true}
 	var tt := 780.0
@@ -2641,7 +2670,7 @@ func _trace_shot(x0: float, z0: float, h0: float, dv: Vector3, L: float) -> Dict
 		for q in co.mates:
 			if not q.act():
 				continue
-			if hit_body(x0, z0, h0, sb, q.x, q.y, 14.0, (36.0 if q.crouch else 54.0) + q.jz + q.el, q.jz + q.el):
+			if hit_body(x0, z0, h0, sb, q.x, q.y, PL_R, pl_top(q), q.jz + q.el):
 				var tt := clampf((q.x - x0) * dv.x + (q.y - z0) * dv.z, 0.0, L)
 				if tt < best or be == null:
 					best = tt; be = q; bhu = false
@@ -2663,6 +2692,11 @@ func _my_hit_e(e: Ent, dmg: float, pos: Vector3, dir: Vector3) -> void:
 	else:
 		e.hit = 0.08
 		co.hit("e", e.id, dm, dir)
+
+## PvP: Trefferfläche der anderen Spieler (Säule um die ganze Figur, Kopf inklusive)
+const PL_R := 16.0
+func pl_top(q: Player) -> float:
+	return (42.0 if q.crouch else 60.0) + q.jz + q.el
 
 ## PvP: eigener Treffer an einem anderen Spieler. Den Schaden rechnet sein PC (Meldung „ph“).
 func _my_hit_pl(q: Player, dmg: float, pos: Vector3) -> void:
