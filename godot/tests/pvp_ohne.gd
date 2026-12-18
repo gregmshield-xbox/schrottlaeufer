@@ -1,6 +1,6 @@
 extends Node
 ## PvP ohne Maschinen (1.00074): Gastgeber schaltet die Maschinen-Gegner ab, Gäste sehen die Wahl,
-## im Raid gibt es bei allen keine Ernter, Drohnen, Geschütze und keinen Nachschub; Karte gleich.
+## im Raid gibt es bei allen keine Ernter, Drohnen, Geschütze, keinen Nachschub und keine anderen Menschen (1.00075); Karte gleich.
 ## ROLE=host|gast, NR, N (zählt Gastgeber mit). SHOT=Ordner für Bilder.
 var main
 var role := OS.get_environment("ROLE")
@@ -94,7 +94,7 @@ func run() -> void:
 	r = main.raid
 	check(r.pvp and r.nomach, "Raid: PvP ohne Maschinen")
 	check(r.en.is_empty(), "keine Maschinen (%d)" % r.en.size())
-	check(r.hu.size() > 0, "andere Menschen sind da (%d)" % r.hu.size())
+	check(r.hu.is_empty(), "keine anderen Menschen (%d)" % r.hu.size())
 	check(r.part_n != null and not r.part_gone, "Senderteil liegt da")
 	say("Karte: Wände %d, Kisten %d, Teil (%.0f, %.0f)" % [r.walls.size(), r.crates.size(), r.part_p.x, r.part_p.y])
 	if role == "host":

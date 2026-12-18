@@ -307,7 +307,7 @@ var co: Node = null
 var auth := true
 ## PvP: jeder gegen jeden, dazu die Ernter wie im Raid. Wer das Senderteil durch einen Ausgang bringt, gewinnt.
 var pvp := false
-var nomach := false   ## PvP ohne Maschinen-Gegner (vom Gastgeber gewählt, gilt auf allen PCs)
+var nomach := false   ## PvP ohne Maschinen und andere Menschen (vom Gastgeber gewählt, gilt auf allen PCs)
 ## Spieler, die Ernter und Läufer gerade angreifen können
 var tgts: Array = []
 var nobody := Player.new()
@@ -591,6 +591,7 @@ func _ready() -> void:
 	if nomach:
 		# erst nach dem Aufbau entfernen, damit der Zufall und damit die Karte bei allen gleich bleibt
 		en.clear()
+		hu.clear()   # auch keine anderen Menschen (Greg, 1.00075)
 	if pvp:
 		_pvp_setup()
 		Sfx.pvp_music_start()

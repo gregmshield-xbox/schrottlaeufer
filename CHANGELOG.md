@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 1.00075 – PvP ohne Maschinen: auch ohne andere Menschen
+- Steht im PvP „Maschinen-Gegner: aus“, sind jetzt auch die anderen Menschen im Raid weg. Es gibt nur noch euch Spieler
+- Mit „an“ bleibt alles wie bisher
+- Koop: alle brauchen 1.00075
+
 ## 1.00074 – PvP ohne Maschinen
 - In der PvP-Gruppe gibt es neben dem Gebiet die Zeile „Maschinen-Gegner: an/aus“. Der Gastgeber schaltet sie mit einem Knopf um, die Gäste sehen die Wahl
 - Bei „aus“ gibt es im PvP-Raid keine Ernter, Drohnen, Geschütze und keinen Koloss, auch keinen Drohnen-Nachschub. Die Karte bleibt sonst genau gleich, die anderen Menschen im Raid sind weiter da

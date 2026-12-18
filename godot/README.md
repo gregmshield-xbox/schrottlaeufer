@@ -1,7 +1,7 @@
 # Schrottläufer – Godot-Fassung
 
 Das komplette Spiel aus `index.html`, umgebaut als Projekt für die **Godot Engine 4.7**.
-Version **1.00074** · ein Spiel von **Nebelwand**
+Version **1.00075** · ein Spiel von **Nebelwand**
 
 ## Spielen am PC
 
@@ -173,7 +173,7 @@ Reiter „PvP“ (seit 1.00069): dieselbe Gruppe wie bei PvE (`Net.mode` = "pve"
 - Leben (seit 1.00070): `Data.PVP_LIVES` (2). `co.lives_left(id)`; wer keine mehr hat, ist raus (`out` = 2) und schaut zu. Der Gastgeber beendet die Runde in `_pvp_host_step`: ist nur noch einer übrig, gewinnt er (`_pvp_over(id, 2)`), `pfin` [Sieger, Liste, Art 1 = Senderteil, 2 = ausgeschaltet].
 - Rangliste der Sitzung: `Net.board` ({Name: {w, k, d}}), nur im Speicher. Der Gastgeber zählt in `_pvp_fin` mit `Net.pvp_tally` und schickt sie mit `_lobby` an alle; `hub` zeigt sie in der Gruppenliste (Siege, Kills, Tode). Neue Gruppe = neue Rangliste.
 - Klänge (seit 1.00071): `Sfx.pvp_music_start/stop` (`pvp_musik.ogg`, Schleife) beim Raid-Start mit `pvp`, in `pvp_end` und `_exit_tree`. Kill-Serie `co.streak` in `_pvp_kill` (eigener Tod = 0), `Sfx.pvp_streak` spielt `pvp_kill`/`pvp_double`/`pvp_multi`. Erzeugt mit `tests/make_pvp_klang.py` aus `tests/pvp_*_vorlage.mp3`.
-- Ohne Maschinen (seit 1.00074): `Net.no_mach` (Gastgeber, `Net.set_no_mach`, geht mit `_lobby` an alle), im Raid-Start `cfg.nomach`. `raid.nomach` leert `en` direkt nach `_setup()` (Zufall bleibt gleich, also gleiche Karte) und schaltet `_rein_step` ab. Knopf `machBtn` in `hub._pvp_lobby`. Test `tests/pvp_ohne.tscn`.
+- Ohne Maschinen (seit 1.00074): `Net.no_mach` (Gastgeber, `Net.set_no_mach`, geht mit `_lobby` an alle), im Raid-Start `cfg.nomach`. `raid.nomach` leert `en` und (seit 1.00075) `hu` direkt nach `_setup()` (Zufall bleibt gleich, also gleiche Karte) und schaltet `_rein_step` ab. Knopf `machBtn` in `hub._pvp_lobby`. Test `tests/pvp_ohne.tscn`.
 - HUD: `_draw_pvp` in `raid_hud.gd`. Test: `tests/pvp.tscn` (ROLE/NR/N, Gast 1 schießt, holt das Teil, entkommt; WIN=kill mit N=2: Gast 1 schaltet den Gastgeber zweimal aus).
 
 ## Schwierigkeit

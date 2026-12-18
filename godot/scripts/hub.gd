@@ -560,7 +560,7 @@ func _pvp_lobby() -> void:
 	if Net.is_host and not Net.in_round:
 		hm.add_child(_sbtn("Einschalten" if Net.no_mach else "Ausschalten", func(): Net.set_no_mach(not Net.no_mach), "", "machBtn"))
 	b.add_child(hm)
-	_para(b, ("Jeder gegen jeden, ohne Ernter, Drohnen und Geschütze." if Net.no_mach else "Jeder gegen jeden, dazu die Ernter.") + " Es gewinnt, wer das Senderteil durch einen Ausgang bringt oder als Letzter übrig ist. Jeder hat %d Leben." % Data.PVP_LIVES)
+	_para(b, ("Jeder gegen jeden, ohne Ernter, Drohnen, Geschütze und andere Menschen." if Net.no_mach else "Jeder gegen jeden, dazu die Ernter.") + " Es gewinnt, wer das Senderteil durch einen Ausgang bringt oder als Letzter übrig ist. Jeder hat %d Leben." % Data.PVP_LIVES)
 	b.get_child(b.get_child_count() - 1).tooltip_text = "Für alle gleich: %d Lebenspunkte, Sturmgewehr plus Waffe aus Slot 2.\nAusgänge öffnen sich nur für den, der das Senderteil trägt. Wer damit fällt, lässt es liegen.\nIn den Kisten liegen Munition und Verbände. Wer fällt, steht nach %d Sekunden woanders wieder auf, solange er noch ein Leben hat.\nNach %d Minuten ist Schluss, dann gewinnt niemand. Dein Fortschritt bleibt unberührt." % [int(Data.PVP_HP), int(Data.PVP_RESPAWN), int(Data.PVP_T / 60.0)]
 	b.get_child(b.get_child_count() - 1).mouse_filter = Control.MOUSE_FILTER_PASS
 	if not Net.is_host:
